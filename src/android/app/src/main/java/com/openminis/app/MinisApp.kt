@@ -52,6 +52,7 @@ import com.openminis.app.sandbox.offload.PermissionsOffloadHandler
 import com.openminis.app.sandbox.offload.RouteOffloadHandler
 import com.openminis.app.sandbox.offload.SensorsOffloadHandler
 import com.openminis.app.sandbox.offload.ShOffloadHandler
+import com.openminis.app.sandbox.offload.SilenceOffloadHandler
 import com.openminis.app.sandbox.offload.ModelUseOffloadHandler
 import com.openminis.app.sandbox.offload.SessionsOffloadHandler
 import com.openminis.app.sandbox.offload.ShizukuOffloadHandler
@@ -767,6 +768,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
         NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
         NativeOffloadServer.register("android-camera", CameraOffloadHandler(this))
+        NativeOffloadServer.register("minis-silence", SilenceOffloadHandler(this))
         NativeOffloadServer.register("android-location", LocationOffloadHandler(this))
         NativeOffloadServer.register("android-notification", NotificationOffloadHandler(this))
         NativeOffloadServer.register("android-open", OpenOffloadHandler(this))

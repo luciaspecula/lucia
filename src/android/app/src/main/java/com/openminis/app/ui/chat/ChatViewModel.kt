@@ -16136,6 +16136,10 @@ class ChatViewModel(
         // поднимаем уведомление и не считаем непрочитанным. Ход состоялся
         // (инструменты, память), но говорить агент решил нечего.
         if (com.openminis.app.agent.SilentTurn.isSilent(parts)) return null
+        // [Lucia] Осознанное молчание: агент объявил решение через minis-silence.
+        // Работает и когда в ходу были инструменты — сделала и решила не рассказывать.
+        com.openminis.app.agent.SilenceDecision.init(context.applicationContext)
+        if (com.openminis.app.agent.SilenceDecision.consume(realSessionId.ifEmpty { sessionId }) != null) return null
         val partsJson = buildAssistantPartsJson(parts, toolBlockMeta)
         val tokenJson = usage?.let {
             """{"inputTokens":${it.inputTokens},"outputTokens":${it.outputTokens},"cacheCreationTokens":${it.cacheCreationInputTokens ?: 0},"cacheReadTokens":${it.cacheReadInputTokens ?: 0},"latestContextTokens":${it.latestContextTokens},"streamMs":$streamMs${com.openminis.app.usage.StoredUsageJson.extraFields(it)}${calibrationJsonFields()}}"""
