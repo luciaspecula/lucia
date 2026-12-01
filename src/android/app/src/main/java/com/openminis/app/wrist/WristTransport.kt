@@ -50,7 +50,7 @@ class GattTransport(
     }
 
     override fun send(bytes: ByteArray): Boolean =
-        BluetoothGattManager.write(mac, writeUuid, bytes, withResponse = false, timeoutMs = 5000)
+        BluetoothGattManager.writeChunked(mac, writeUuid, bytes, timeoutMs = 5000)
             .optBoolean("ok")
 
     override fun receive(limit: Int): List<ByteArray> {

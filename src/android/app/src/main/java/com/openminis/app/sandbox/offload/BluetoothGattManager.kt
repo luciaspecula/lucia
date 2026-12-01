@@ -91,6 +91,10 @@ internal object BluetoothGattManager {
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) {
                 finish(mac, "cccd:" + d.characteristic.uuid.toString(), ByteArray(0), status)
             }
+
+            override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                if (status == BluetoothGatt.GATT_SUCCESS) holder[0]?.mtu = mtu
+            }
         }
 
         val gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
@@ -100,7 +104,11 @@ internal object BluetoothGattManager {
         links[mac] = link
         val ok = link.ready.await(timeoutMs, TimeUnit.MILLISECONDS) && link.servicesDiscovered
         if (!ok) { close(mac); return JSONObject().put("error", "timeout_or_discovery_failed") }
-        return JSONObject().put("ok", true).put("mac", mac).put("services", link.gatt.services.size)
+        // MTU: без него каждая запись — 20 байт. Просим максимум, сколько дадут.
+        runCatching { link.gatt.requestMtu(517) }
+        Thread.sleep(120)
+        return JSONObject().put("ok", true).put("mac", mac)
+            .put("services", link.gatt.services.size).put("mtu", link.mtu)
     }
 
     private fun finish(mac: String, key: String, value: ByteArray, status: Int) {
@@ -194,6 +202,28 @@ internal object BluetoothGattManager {
         if (p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) a.put("notify")
         if (p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) a.put("indicate")
         return a
+    }
+
+    /** Полезная нагрузка одной записи: MTU минус 3 байта ATT-заголовка. */
+    fun chunkSize(mac: String): Int = ((links[mac.uppercase()]?.mtu ?: 23) - 3).coerceIn(20, 512)
+
+    /**
+     * Пишет кадрами по MTU, последовательно и с подтверждением.
+     * Транспорт сам режет поток — кодек об этом не знает, как TCP не знает про приложения.
+     */
+    fun writeChunked(mac: String, uuid: String, payload: ByteArray, timeoutMs: Long): JSONObject {
+        val size = chunkSize(mac)
+        if (payload.size <= size) return write(mac, uuid, payload, true, timeoutMs)
+        var offset = 0
+        var parts = 0
+        while (offset < payload.size) {
+            val end = minOf(offset + size, payload.size)
+            val r = write(mac, uuid, payload.copyOfRange(offset, end), true, timeoutMs)
+            if (!r.optBoolean("ok")) return r.put("sent_bytes", offset).put("parts", parts)
+            offset = end
+            parts++
+        }
+        return JSONObject().put("ok", true).put("uuid", uuid).put("bytes", payload.size).put("parts", parts)
     }
 
     fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
