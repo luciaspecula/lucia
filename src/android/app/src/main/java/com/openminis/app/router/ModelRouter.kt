@@ -83,7 +83,17 @@ data class RouterPolicy(
     val models: Map<Tier, String> = emptyMap(),
     val maxCharsLocal: Int = 1500,
     val budgetLeftRatio: Float = 1f,        // остаток лимита: 0..1
-    val allowCloudForPrivate: Boolean = false,
+    /**
+     * Что делать с личным:
+     *   local  — только на устройстве (по умолчанию);
+     *   pinned — конкретной моделью, которую выбрал владелец (например, отечественной:
+     *            важно не «облако или нет», а куда уходят данные);
+     *   off    — по общим правилам, владелец не считает это чувствительным.
+     */
+    val privateMode: String = "local",
+    val privateModel: String? = null,
+    /** Провайдеры, которым владелец доверяет юрисдикционно. Роутер не проверяет их сам. */
+    val trustedProviders: List<String> = emptyList(),
 ) {
     companion object {
         fun fromJson(o: JSONObject): RouterPolicy {
@@ -96,7 +106,11 @@ data class RouterPolicy(
                 models = m,
                 maxCharsLocal = o.optInt("max_chars_local", 1500),
                 budgetLeftRatio = o.optDouble("budget_left_ratio", 1.0).toFloat(),
-                allowCloudForPrivate = o.optBoolean("allow_cloud_for_private", false),
+                privateMode = o.optString("private_mode", "local"),
+                privateModel = o.optString("private_model").takeIf { it.isNotEmpty() },
+                trustedProviders = o.optJSONArray("trusted_providers")?.let { a ->
+                    (0 until a.length()).map { a.getString(it) }
+                } ?: emptyList(),
             )
         }
     }
@@ -117,8 +131,19 @@ class ModelRouter(private val policy: RouterPolicy) {
         if (s.hasImage) return pick(Tier.VISION, "в запросе изображение", true)
         if (s.hasAudio) return pick(Tier.AUDIO, "в запросе звук", true)
 
-        if (s.privateMarkers && !policy.allowCloudForPrivate) {
-            return pick(Tier.LOCAL, "личные данные: только локально", false)
+        if (s.privateMarkers) {
+            when (policy.privateMode) {
+                "local" -> return pick(Tier.LOCAL, "личное: только на устройстве", false)
+                "pinned" -> {
+                    val id = policy.privateModel
+                    if (id != null) {
+                        return RouteDecision(Tier.STRONG, id,
+                            "личное: закреплённая модель $id (выбор владельца)", false)
+                    }
+                    return pick(Tier.LOCAL, "личное: режим pinned, но модель не назначена — страховка локально", false)
+                }
+                // "off" — идём дальше по общим правилам
+            }
         }
         if (policy.mode == "local-only") return pick(Tier.LOCAL, "режим local-only", false)
 

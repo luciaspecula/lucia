@@ -31,7 +31,7 @@ class RouteOffloadHandler(private val context: Context) : NativeOffloadHandler {
     private val logFile by lazy { File(context.filesDir, "router.log") }
 
     override fun handle(request: NativeOffloadRequest): NativeOffloadResult {
-        val args = OffloadArgs(request.argv.drop(1))
+        val args = OffloadArgs(request.argv.drop(1), booleanFlags = setOf("image", "audio", "remove"))
         if (args.hasFlag("h", "help")) return NativeOffloadResult(0, HELP)
         val sub = args.positional.firstOrNull() ?: "policy"
 
@@ -66,6 +66,36 @@ class RouteOffloadHandler(private val context: Context) : NativeOffloadHandler {
                     models.put(tier, model)
                     savePolicy(o)
                     ok(JSONObject().put("ok", true).put("tier", tier).put("model", model), args)
+                }
+                "privacy" -> {
+                    val mode = args.positional.getOrNull(1)?.lowercase()
+                        ?: return ok(JSONObject()
+                            .put("private_mode", readPolicyJson().optString("private_mode", "local"))
+                            .put("private_model", readPolicyJson().optString("private_model"))
+                            .put("trusted_providers", readPolicyJson().optJSONArray("trusted_providers") ?: JSONArray()), args)
+                    if (mode !in setOf("local", "pinned", "off")) return error("bad_mode", mode)
+                    val o = readPolicyJson().put("private_mode", mode)
+                    if (mode == "pinned") {
+                        val model = args.positional.getOrNull(2)
+                            ?: return error("model_required", "privacy pinned <model-id>")
+                        o.put("private_model", model)
+                    }
+                    savePolicy(o)
+                    ok(JSONObject().put("ok", true).put("private_mode", mode)
+                        .put("private_model", o.optString("private_model")), args)
+                }
+                "trust" -> {
+                    val provider = args.positional.getOrNull(1)
+                        ?: return error("provider_required", "trust <provider-id>")
+                    val o = readPolicyJson()
+                    val arr = o.optJSONArray("trusted_providers") ?: JSONArray().also { o.put("trusted_providers", it) }
+                    val existing = (0 until arr.length()).map { arr.getString(it) }
+                    if (args.hasFlag("remove")) {
+                        val kept = JSONArray(); existing.filter { it != provider }.forEach { kept.put(it) }
+                        o.put("trusted_providers", kept)
+                    } else if (provider !in existing) arr.put(provider)
+                    savePolicy(o)
+                    ok(JSONObject().put("ok", true).put("trusted_providers", o.optJSONArray("trusted_providers")), args)
                 }
                 "fail" -> {
                     val tier = args.positional.getOrNull(1)?.uppercase() ?: return error("bad_tier", "missing")
@@ -125,11 +155,15 @@ class RouteOffloadHandler(private val context: Context) : NativeOffloadHandler {
               android-route explain <text> [--image] [--audio]
               android-route policy | mode <auto|strong|economy|local-only|off>
               android-route set <local|cheap|strong|vision|audio> <model-id>
+              android-route privacy [local|off|pinned <model-id>]
+              android-route trust <provider-id> [--remove]
               android-route fail <tier>       mark a failure; next task goes one level up
               android-route log [--limit N]
 
-            Hard rules first: modality, then privacy (personal text stays local),
-            then budget, then difficulty. Every decision is logged with its reason.
+            Hard rules first: modality, then privacy, then budget, then difficulty.
+            Privacy is the owner's choice: local only, one pinned model (e.g. domestic
+            provider, no cross-border transfer), or off — general rules apply.
+            Every decision is logged with its reason.
         """.trimIndent()
     }
 }
