@@ -48,6 +48,7 @@ import com.openminis.app.sandbox.offload.BluetoothOffloadHandler
 import com.openminis.app.sandbox.offload.EmbedOffloadHandler
 import com.openminis.app.sandbox.offload.ModelSwitchOffloadHandler
 import com.openminis.app.sandbox.offload.PermissionsOffloadHandler
+import com.openminis.app.sandbox.offload.RouteOffloadHandler
 import com.openminis.app.sandbox.offload.SensorsOffloadHandler
 import com.openminis.app.sandbox.offload.ShOffloadHandler
 import com.openminis.app.sandbox.offload.ModelUseOffloadHandler
@@ -763,6 +764,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-bluetooth", BluetoothOffloadHandler(this))
         NativeOffloadServer.register("android-model", ModelSwitchOffloadHandler(this, chatRepository, providerRepository))
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
+        NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
         NativeOffloadServer.register("android-location", LocationOffloadHandler(this))
         NativeOffloadServer.register("android-notification", NotificationOffloadHandler(this))
         NativeOffloadServer.register("android-open", OpenOffloadHandler(this))
