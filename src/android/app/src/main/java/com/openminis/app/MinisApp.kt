@@ -44,6 +44,8 @@ import com.openminis.app.sandbox.offload.ClipboardOffloadHandler
 import com.openminis.app.sandbox.offload.ContactsOffloadHandler
 import com.openminis.app.sandbox.offload.DeviceOffloadHandler
 import com.openminis.app.sandbox.offload.LocationOffloadHandler
+import com.openminis.app.sandbox.offload.SensorsOffloadHandler
+import com.openminis.app.sandbox.offload.ShOffloadHandler
 import com.openminis.app.sandbox.offload.ModelUseOffloadHandler
 import com.openminis.app.sandbox.offload.SessionsOffloadHandler
 import com.openminis.app.sandbox.offload.ShizukuOffloadHandler
@@ -750,6 +752,9 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-clipboard", ClipboardOffloadHandler(this))
         NativeOffloadServer.register("android-contacts", ContactsOffloadHandler(this))
         NativeOffloadServer.register("android-device", DeviceOffloadHandler(this))
+        // Lucia: тело — прямой доступ к железу и к собственной консоли.
+        NativeOffloadServer.register("android-sh", ShOffloadHandler(this))
+        NativeOffloadServer.register("android-sensors", SensorsOffloadHandler(this))
         NativeOffloadServer.register("android-location", LocationOffloadHandler(this))
         NativeOffloadServer.register("android-notification", NotificationOffloadHandler(this))
         NativeOffloadServer.register("android-open", OpenOffloadHandler(this))
