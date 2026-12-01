@@ -16132,6 +16132,10 @@ class ChatViewModel(
         streamMs: Long = 0L,
     ): String? {
         if (parts.isEmpty()) return null
+        // [Lucia] Тишина — полноценный ответ: не пишем строку в ленту, не
+        // поднимаем уведомление и не считаем непрочитанным. Ход состоялся
+        // (инструменты, память), но говорить агент решил нечего.
+        if (com.openminis.app.agent.SilentTurn.isSilent(parts)) return null
         val partsJson = buildAssistantPartsJson(parts, toolBlockMeta)
         val tokenJson = usage?.let {
             """{"inputTokens":${it.inputTokens},"outputTokens":${it.outputTokens},"cacheCreationTokens":${it.cacheCreationInputTokens ?: 0},"cacheReadTokens":${it.cacheReadInputTokens ?: 0},"latestContextTokens":${it.latestContextTokens},"streamMs":$streamMs${com.openminis.app.usage.StoredUsageJson.extraFields(it)}${calibrationJsonFields()}}"""
