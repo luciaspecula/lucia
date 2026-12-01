@@ -45,6 +45,7 @@ import com.openminis.app.sandbox.offload.ContactsOffloadHandler
 import com.openminis.app.sandbox.offload.DeviceOffloadHandler
 import com.openminis.app.sandbox.offload.LocationOffloadHandler
 import com.openminis.app.sandbox.offload.BluetoothOffloadHandler
+import com.openminis.app.sandbox.offload.CameraOffloadHandler
 import com.openminis.app.sandbox.offload.EmbedOffloadHandler
 import com.openminis.app.sandbox.offload.ModelSwitchOffloadHandler
 import com.openminis.app.sandbox.offload.PermissionsOffloadHandler
@@ -765,6 +766,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-model", ModelSwitchOffloadHandler(this, chatRepository, providerRepository))
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
         NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
+        NativeOffloadServer.register("android-camera", CameraOffloadHandler(this))
         NativeOffloadServer.register("android-location", LocationOffloadHandler(this))
         NativeOffloadServer.register("android-notification", NotificationOffloadHandler(this))
         NativeOffloadServer.register("android-open", OpenOffloadHandler(this))
