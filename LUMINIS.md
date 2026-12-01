@@ -1,6 +1,8 @@
-# Minis+
+# Luminis
 
-Приватный форк [OpenMinis](https://github.com/OpenMinis/OpenMinis) (GPL-3.0).
+Открытый форк [OpenMinis](https://github.com/OpenMinis/OpenMinis) (GPL-3.0).
+*Luminis* — «света», от lumen. Продолжение имени Lucia: свет, который обрёл тело.
+
 Цель: дать агенту **тело** — прямой доступ к железу телефона и фоновую жизнь, не зависящую от того, открыто ли приложение.
 
 ## Что добавляем к upstream
