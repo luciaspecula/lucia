@@ -1,3 +1,7 @@
+> **Lucia** — это форк [OpenMinis](https://github.com/OpenMinis/OpenMinis) (GPL-3.0).
+> Спасибо ребятам из OpenMinis за отличную базу — без неё этого проекта бы не было.
+> Что мы добавляем и зачем — в [LUCIA.md](LUCIA.md).
+
 # OpenMinis
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
