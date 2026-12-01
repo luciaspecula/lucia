@@ -397,6 +397,8 @@ dependencies {
 
     // Core
     implementation("androidx.core:core-ktx:1.15.0")
+    // Lucia: локальные эмбеддинги. Рантайм ~15 МБ; сама модель в сборку не входит.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // ProcessLifecycleOwner — used by XAIOAuthManager to detect Custom
