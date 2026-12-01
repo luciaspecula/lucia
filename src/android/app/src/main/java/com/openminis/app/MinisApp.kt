@@ -44,6 +44,8 @@ import com.openminis.app.sandbox.offload.ClipboardOffloadHandler
 import com.openminis.app.sandbox.offload.ContactsOffloadHandler
 import com.openminis.app.sandbox.offload.DeviceOffloadHandler
 import com.openminis.app.sandbox.offload.LocationOffloadHandler
+import com.openminis.app.sandbox.offload.BluetoothOffloadHandler
+import com.openminis.app.sandbox.offload.PermissionsOffloadHandler
 import com.openminis.app.sandbox.offload.SensorsOffloadHandler
 import com.openminis.app.sandbox.offload.ShOffloadHandler
 import com.openminis.app.sandbox.offload.ModelUseOffloadHandler
@@ -755,6 +757,8 @@ class MinisApp : Application(), ImageLoaderFactory {
         // Lucia: тело — прямой доступ к железу и к собственной консоли.
         NativeOffloadServer.register("android-sh", ShOffloadHandler(this))
         NativeOffloadServer.register("android-sensors", SensorsOffloadHandler(this))
+        NativeOffloadServer.register("android-permissions", PermissionsOffloadHandler(this))
+        NativeOffloadServer.register("android-bluetooth", BluetoothOffloadHandler(this))
         NativeOffloadServer.register("android-location", LocationOffloadHandler(this))
         NativeOffloadServer.register("android-notification", NotificationOffloadHandler(this))
         NativeOffloadServer.register("android-open", OpenOffloadHandler(this))
