@@ -119,6 +119,9 @@ setup_toolchain() {
     case "$(uname -s)-$(uname -m)" in
         Darwin-*)         host_tag="darwin-x86_64" ;;
         Linux-x86_64)     host_tag="linux-x86_64" ;;
+        MINGW*-x86_64)    host_tag="windows-x86_64" ;;
+        MSYS*-x86_64)     host_tag="windows-x86_64" ;;
+        CYGWIN*-x86_64)   host_tag="windows-x86_64" ;;
         *)                log_error "Unsupported host: $(uname -s) $(uname -m)" ;;
     esac
 
@@ -282,15 +285,23 @@ build_proot() {
             make clean >/dev/null 2>&1 || true
         fi
 
-        make \
-            CC="$CC" \
-            STRIP="$STRIP" \
-            OBJCOPY="$OBJCOPY" \
-            OBJDUMP="$OBJDUMP" \
-            CPPFLAGS="$cppflags" \
-            CFLAGS="$cflags" \
-            LDFLAGS="$ldflags" \
-            -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        local make_args=(
+            CC="$CC"
+            STRIP="$STRIP"
+            OBJCOPY="$OBJCOPY"
+            OBJDUMP="$OBJDUMP"
+            CPPFLAGS="$cppflags"
+            CFLAGS="$cflags"
+            LDFLAGS="$ldflags"
+        )
+
+        # build.h must exist before the parallel compile starts. The GNUmakefile
+        # normally derives that dependency with `egrep -sl` inside $(shell ...),
+        # but on Windows hosts make mangles the single quotes and the result is
+        # empty, so the objects race ahead and fail on a missing build.h.
+        make "${make_args[@]}" build.h
+
+        make "${make_args[@]}" -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
     )
 
     local built="$PROOT_DIR/src/proot"
