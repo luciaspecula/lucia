@@ -92,6 +92,7 @@ class PermissionsOffloadHandler(private val context: Context) : NativeOffloadHan
             gates.put("all_files", requestGate(
                 "all_files", "All files access",
                 "Needed to read and write the shared storage.",
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
             ) { Environment.isExternalStorageManager() })
         }
         if (wanted.any { it.equals("battery", true) || it.equals("all", true) }) {
@@ -99,16 +100,30 @@ class PermissionsOffloadHandler(private val context: Context) : NativeOffloadHan
             gates.put("battery", requestGate(
                 "battery", "Battery exemption",
                 "Keeps background work alive when the screen is off.",
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
             ) { pm?.isIgnoringBatteryOptimizations(context.packageName) == true })
         }
         return JSONObject().put("asked", asked).put("results", results)
             .put("gates", gates).put("unknown", unknown)
     }
 
-    private fun requestGate(id: String, title: String, why: String, check: () -> Boolean): Boolean {
+    private fun requestGate(
+        id: String,
+        title: String,
+        message: String,
+        settingsAction: String,
+        check: () -> Boolean,
+    ): Boolean {
         runBlocking {
             OffloadPermissionManager.requestSettingsGate(
-                OffloadPermissionManager.SettingsGateRequest(id = id, title = title, description = why),
+                OffloadPermissionManager.SettingsGateRequest(
+                    id = id,
+                    title = title,
+                    message = message,
+                    settingsAction = settingsAction,
+                    requiresPackageUri = true,
+                    positiveLabel = "Open Settings",
+                ),
                 check,
             )
         }
