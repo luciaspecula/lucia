@@ -85,6 +85,15 @@ android {
         }
     }
 
+    // RealTimeCutVADLibraryForAndroid already carries libonnxruntime.so (1.20.0)
+    // and android-embed pulls the same runtime from Maven Central. Both copies
+    // are the same version, so keep one of them instead of failing the merge.
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libonnxruntime.so"
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             buildConfigField("boolean", "DEV_TOOLS", "true")
@@ -398,7 +407,8 @@ dependencies {
     // Core
     implementation("androidx.core:core-ktx:1.15.0")
     // Lucia: локальные эмбеддинги. Рантайм ~15 МБ; сама модель в сборку не входит.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    // Версия держится равной той, что несёт RealTimeCutVADLibraryForAndroid (1.20.0).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // ProcessLifecycleOwner — used by XAIOAuthManager to detect Custom
