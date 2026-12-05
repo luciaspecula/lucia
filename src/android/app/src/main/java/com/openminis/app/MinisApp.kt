@@ -759,6 +759,9 @@ class MinisApp : Application(), ImageLoaderFactory {
         // the server only needs the rootfs tmp directory, which can be
         // materialized lazily. Starting here means the abstract socket is
         // reachable even before any shell session is launched.
+        // Lucia: the reflex arc needs an application context; it is created far
+        // below any Activity and must never hold one.
+        com.openminis.app.sandbox.offload.ReflexGate.setContext(this)
         NativeOffloadServer.register("android-alarm", AlarmOffloadHandler(this))
         NativeOffloadServer.register("android-calendar", CalendarOffloadHandler(this))
         NativeOffloadServer.register("android-clipboard", ClipboardOffloadHandler(this))

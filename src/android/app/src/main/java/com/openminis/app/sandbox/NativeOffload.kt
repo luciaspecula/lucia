@@ -481,7 +481,22 @@ object NativeOffloadServer {
                 Log.w(TAG, "no handler registered for '$name' (known=${handlers.keys})")
                 NativeOffloadResult(exitCode = 127, output = "native_offload: no handler for '$name'\n")
             } else {
-                try {
+                // Lucia: the reflex arc runs on the ACTION boundary, right before
+                // the handler does anything. Thinking, notes and drafts never pass
+                // through here on purpose — see ReflexGate.
+                val reflex = runCatching {
+                    com.openminis.app.sandbox.offload.ReflexGate.enforce(
+                        name,
+                        argv.joinToString(" "),
+                        com.openminis.app.sandbox.offload.OffloadArgs(
+                            argv.drop(1),
+                            booleanFlags = com.openminis.app.sandbox.offload.OffloadOutput.OUTPUT_FLAGS,
+                        ),
+                    )
+                }.getOrNull()
+                if (reflex != null) {
+                    reflex
+                } else try {
                     handler.handle(NativeOffloadRequest(
                         pid = pid,
                         argv = argv,
