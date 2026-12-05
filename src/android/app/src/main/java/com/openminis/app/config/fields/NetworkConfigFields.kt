@@ -17,6 +17,7 @@ import com.openminis.app.network.NetworkScope
 import com.openminis.app.network.ProxyServer
 import com.openminis.app.network.TailscaleNode
 import com.openminis.app.network.TailscalePeer
+import com.openminis.app.network.TailscaleDiagnosis
 import com.openminis.app.network.TailscaleStatus
 
 /**
@@ -352,7 +353,17 @@ internal object NetworkConfigTailscale {
                 },
             ),
         )
-        if (st.needsLogin) st.authURL?.let { out["loginURL"] = ConfigValue.Str(it) }
+        val diag = TailscaleDiagnosis.update(st)
+        if (st.needsLogin) {
+            st.authURL?.let {
+                out["loginURL"] = ConfigValue.Str(it)
+                // Lucia: a sign-in URL is minted once per node start and expires;
+                // the age tells the reader whether to ask for a fresh one.
+                diag.urlAgeMs?.let { ms -> out["loginURLAgeSec"] = ConfigValue.Int((ms / 1000).toInt()) }
+            }
+            out["needsLoginForSec"] = ConfigValue.Int((diag.needsLoginForMs / 1000).toInt())
+        }
+        diag.hint?.let { out["hint"] = ConfigValue.Str(it) }
         st.error?.takeIf { it.isNotEmpty() }?.let { out["error"] = ConfigValue.Str(it) }
         return ConfigValue.Obj(out)
     }

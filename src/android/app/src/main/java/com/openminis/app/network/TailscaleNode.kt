@@ -97,6 +97,9 @@ object TailscaleNode {
         val dir = stateDirectory(context)
         if (!dir.isDirectory && !dir.mkdirs()) throw NodeException("cannot create the Tailscale state directory")
         nodeTouched = true
+        // Lucia: remember whether a key was offered, so the status can explain
+        // a silent NeedsLogin (expired key vs a carrier that kills the netmap poll).
+        TailscaleDiagnosis.noteStart(!authKey.isNullOrEmpty())
         TailscalePathMonitor.start(context)
         AppLogger.info(TAG, "[Net][TS] start hostname=$hostname authKey=${if (authKey.isNullOrEmpty()) "none" else "provided"} dir=noBackupFiles/tailscale")
         val t0 = System.nanoTime()
