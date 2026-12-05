@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -217,6 +218,10 @@ class AgentForegroundService : Service() {
      * down deterministically.
      */
     private var overlayController: ToolOverlayController? = null
+    private var potokJob: kotlinx.coroutines.Job? = null
+    private val potokScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
     private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // [T-android-live-update-chip] See ensureChipTicker().
@@ -526,7 +531,26 @@ class AgentForegroundService : Service() {
     /** [T-android-user-ask-chip] The question the notification shows while ASKING. */
     private fun askingNow() = askingStateFor(com.openminis.app.agent.userask.UserAskCenter.asks.value.values)
 
+    /**
+     * Lucia: Поток ticks here, in the service, not in a Python daemon beside it.
+     * Once a minute is plenty — the time constants are hours. The drives decide
+     * whether she speaks first; the notification shows what she is doing.
+     */
+    private fun startPotokTicker() {
+        val heart = com.openminis.app.agent.potok.PotokHeart.get(this)
+        potokJob?.cancel()
+        potokJob = potokScope.launch {
+            while (isActive) {
+                runCatching { heart.tick() }
+                delay(60_000L)
+            }
+        }
+    }
+
     private fun startOverlayObserver() {
+        // Lucia: Поток lives in this process now; its tick runs regardless of
+        // whether the capsule is on, because drives are not a UI feature.
+        startPotokTicker()
         // Lucia: the shade is the surface; the floating capsule is opt-in.
         if (!OverlayCapsulePref.enabled(this)) return
         val app = applicationContext as? MinisApp ?: return
