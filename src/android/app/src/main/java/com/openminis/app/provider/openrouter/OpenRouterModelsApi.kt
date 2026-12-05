@@ -104,7 +104,7 @@ object OpenRouterModelsApi {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", "Bearer $apiKey")
-            .header("HTTP-Referer", "https://github.com/OpenMinis/OpenMinis")
+            .header("HTTP-Referer", "https://github.com/luciaspecula/lucia")
             .header("X-Title", "Minis App")
             // [T-android-default-ua] brand outbound /api/v1/models request.
             .applyUserAgentOverride(null)

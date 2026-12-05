@@ -169,7 +169,7 @@ object OpenRouterOAuthManager {
             .url(KEYS_URL)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .header("Content-Type", "application/json")
-            .header("HTTP-Referer", "https://github.com/OpenMinis/OpenMinis")
+            .header("HTTP-Referer", "https://github.com/luciaspecula/lucia")
             .header("X-Title", "Minis App")
             .build()
 

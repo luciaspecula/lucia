@@ -20,6 +20,11 @@
          policy, not an OS runtime check, and Minis ships as a sideload.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Lucia: the agent uses its camera and microphone while the screen is off.
+         Android hands those to a foreground service only if it declares the
+         matching type, and only if the matching runtime permission is granted. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- [T-android-backup-fgs] BackupForegroundService is a dataSync service:
          required on Android 14+ to call startForeground with that type. Unlike
          the agent service (moved to mediaPlayback over the 6h/24h cap), a
@@ -490,7 +495,7 @@
         <service
             android:name=".service.AgentForegroundService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback|camera|microphone" />
 
         <!-- [T-android-backup-fgs] Keeps a running backup alive in the
              background (progress notification + wake lock). Started by

@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.openminis.app.MinisApp
 import com.openminis.app.agent.SoulMetadata
 import com.openminis.app.agent.SoulStore
@@ -295,7 +296,7 @@ class AgentForegroundService : Service() {
                     startForeground(
                         NOTIFICATION_ID,
                         stub,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                        foregroundTypes(),
                     )
                 } else {
                     startForeground(NOTIFICATION_ID, stub)
@@ -349,7 +350,7 @@ class AgentForegroundService : Service() {
                     startForeground(
                         NOTIFICATION_ID,
                         stub,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                        foregroundTypes(),
                     )
                 } else {
                     startForeground(NOTIFICATION_ID, stub)
@@ -396,7 +397,7 @@ class AgentForegroundService : Service() {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                foregroundTypes()
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -461,7 +462,7 @@ class AgentForegroundService : Service() {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                foregroundTypes(),
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -526,6 +527,8 @@ class AgentForegroundService : Service() {
     private fun askingNow() = askingStateFor(com.openminis.app.agent.userask.UserAskCenter.asks.value.values)
 
     private fun startOverlayObserver() {
+        // Lucia: the shade is the surface; the floating capsule is opt-in.
+        if (!OverlayCapsulePref.enabled(this)) return
         val app = applicationContext as? MinisApp ?: return
         overlayController = ToolOverlayController(applicationContext).apply {
             // [T-android-overlay-reply-status-34599] Tap-to-open or X
@@ -1128,6 +1131,34 @@ class AgentForegroundService : Service() {
         }
     }
 
+    /**
+     * Lucia: what this service is allowed to do in the background.
+     *
+     * mediaPlayback was the only type upstream declared, so a camera or a
+     * microphone call made with the screen off was refused by the platform
+     * ("Android only allows the camera while Minis+ is on screen" — the exact
+     * message the window chronicle recorded for four nights in a row).
+     * Android grants those only to a service that declares the camera /
+     * microphone types AND holds the matching runtime permission, so the mask
+     * is composed from what is actually granted: a missing permission must not
+     * throw at startForeground and take the whole service down.
+     */
+    private fun foregroundTypes(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        }
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
+        return type
+    }
+
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -1217,6 +1248,24 @@ class AgentForegroundService : Service() {
         } catch (e: Throwable) {
             Log.w(TAG, "overlay permission nudge failed: ${e.message}", e)
         }
+    }
+
+    /**
+     * Lucia: the state of the assistant as one glyph, in front of the title.
+     *
+     * The shade is the only surface a person sees without opening anything, so
+     * the first character should say what is happening, not repeat the app name.
+     * Emoji instead of custom icons: it survives every OEM skin, needs no
+     * vector asset, and reads at a glance in a 14sp row.
+     */
+    private fun stateEmojiFor(phase: AgentPhase): String = when (phase) {
+        AgentPhase.IDLE -> "\uD83D\uDE34"        // 😴 present, doing nothing
+        AgentPhase.THINKING -> "\uD83E\uDD14"    // 🧠 reasoning
+        AgentPhase.GENERATING -> "\u270D\uFE0F"  // ✍️ writing the reply
+        AgentPhase.TOOL -> "\uD83D\uDD27"        // 🔧 using a tool
+        AgentPhase.WAITING -> "\u23F3"            // ⏳ waiting for the next run
+        AgentPhase.ASKING -> "\u2753"             // ❓ waiting for your answer
+        AgentPhase.COMPLETED -> "\u2705"          // ✅ done
     }
 
     private fun buildNotification(sessionCount: Int, toolStatus: String): Notification {
@@ -1463,7 +1512,7 @@ class AgentForegroundService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
-            .setContentTitle(titleText)
+            .setContentTitle(stateEmojiFor(phase) + " " + titleText)
             .setContentText(collapsedText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(collapsedText))
             .setOngoing(true)
@@ -1555,7 +1604,7 @@ class AgentForegroundService : Service() {
 
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
-            .setContentTitle(titleText)
+            .setContentTitle(stateEmojiFor(phase) + " " + titleText)
             .setContentText(collapsedText)
             .setStyle(progressStyle)
             .setOngoing(true)
