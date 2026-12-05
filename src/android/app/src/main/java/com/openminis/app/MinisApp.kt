@@ -45,6 +45,10 @@ import com.openminis.app.sandbox.offload.ContactsOffloadHandler
 import com.openminis.app.sandbox.offload.DeviceOffloadHandler
 import com.openminis.app.sandbox.offload.LocationOffloadHandler
 import com.openminis.app.sandbox.offload.BluetoothOffloadHandler
+import com.openminis.app.sandbox.offload.CellOffloadHandler
+import com.openminis.app.sandbox.offload.NfcOffloadHandler
+import com.openminis.app.sandbox.offload.StorageOffloadHandler
+import com.openminis.app.sandbox.offload.WifiOffloadHandler
 import com.openminis.app.sandbox.offload.CameraOffloadHandler
 import com.openminis.app.sandbox.offload.EmbedOffloadHandler
 import com.openminis.app.sandbox.offload.MicOffloadHandler
@@ -765,6 +769,10 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-sensors", SensorsOffloadHandler(this))
         NativeOffloadServer.register("android-permissions", PermissionsOffloadHandler(this))
         NativeOffloadServer.register("android-bluetooth", BluetoothOffloadHandler(this))
+        NativeOffloadServer.register("android-wifi", WifiOffloadHandler(this))
+        NativeOffloadServer.register("android-cell", CellOffloadHandler(this))
+        NativeOffloadServer.register("android-nfc", NfcOffloadHandler(this))
+        NativeOffloadServer.register("android-storage", StorageOffloadHandler(this))
         NativeOffloadServer.register("android-model", ModelSwitchOffloadHandler(this, chatRepository, providerRepository))
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
         NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
