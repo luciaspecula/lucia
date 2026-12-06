@@ -275,6 +275,17 @@ class MinisApp : Application(), ImageLoaderFactory {
         // [T-oauth-wait-fgs] Before anything can start an OAuth callback server:
         // gives it a context to keep the process out of the freezer with.
         com.openminis.app.service.OAuthWaitKeepAlive.install(this)
+        // Lucia wave 6: the personality copy runs on its own schedule.
+        runCatching {
+            val prefs = getSharedPreferences(
+                com.openminis.app.backup.git.GitBackupWorker.PREFS,
+                android.content.Context.MODE_PRIVATE,
+            )
+            com.openminis.app.backup.git.GitBackupWorker.schedule(
+                this,
+                prefs.getBoolean(com.openminis.app.backup.git.GitBackupWorker.KEY_ENABLED, false),
+            )
+        }
         // [T-android-tls-trust-error] Localized text for a rejected certificate;
         // LLMError has no Context of its own.
         com.openminis.app.data.model.CertificateErrorText.resolver = { kind, host ->
