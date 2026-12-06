@@ -5014,6 +5014,9 @@ fun ChatScreen(
                                         t, MessageStamp.prevOf(messages, item.messageId)
                                     ),
                                 )
+                                if (MessageOrigin.selfInitiated(messages, item.messageId)) {
+                                    SelfInitiatedBadge()
+                                }
                                 AssistantHeader()
                             }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
