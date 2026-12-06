@@ -199,6 +199,8 @@ data class ChatMessage(
     // only when usage is present.
     val tokenUsage: ChatTokenUsage? = null,
     val completedAt: Long? = null,
+    // Lucia wave 8.6: wall-clock stamp for every message, user included.
+    val createdAt: Long? = null,
 ) {
     /**
      * [T-bridge-message-ui-leak-android] True when this UI message is the

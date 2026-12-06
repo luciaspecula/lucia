@@ -4909,6 +4909,16 @@ fun ChatScreen(
                                 // bubble shows its own action menu (Copy /
                                 // Retry / Edit) instead of starting text
                                 // selection, matching iOS UX.
+                                // Lucia wave 8.6: stamp before the bubble.
+                                run {
+                                    val t = item.message.createdAt
+                                    MessageTimeLabel(
+                                        millis = t,
+                                        firstOfDay = t != null && MessageStamp.isFirstOfDay(
+                                            t, MessageStamp.prevOf(messages, item.message.id)
+                                        ),
+                                    )
+                                }
                                 UserMessageBubble(
                                 message = item.message,
                                 // [T-android-candidate-bubble-gap] extra top
@@ -4994,7 +5004,18 @@ fun ChatScreen(
                                 },
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
-                            is FlatChatItem.AssistantHeader -> AssistantHeader()
+                            is FlatChatItem.AssistantHeader -> {
+                                // Lucia wave 8.6: stamp above the assistant turn.
+                                val m = messages.firstOrNull { it.id == item.messageId }
+                                val t = m?.createdAt ?: m?.completedAt
+                                MessageTimeLabel(
+                                    millis = t,
+                                    firstOfDay = t != null && MessageStamp.isFirstOfDay(
+                                        t, MessageStamp.prevOf(messages, item.messageId)
+                                    ),
+                                )
+                                AssistantHeader()
+                            }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,
                                 slotKey = "text:${item.block.id}",
