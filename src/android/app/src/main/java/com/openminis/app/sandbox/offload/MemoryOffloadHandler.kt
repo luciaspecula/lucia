@@ -18,8 +18,8 @@ import org.json.JSONObject
  *   lucia-memory recall <query> [--session ID] [--raw]
  *   lucia-memory forget [--session ID | --all]
  *
- * Память выключена по умолчанию: каждый найденный фрагмент — это токены
- * в промпте. Владелец решает бюджет.
+ * Память включена с умеренным бюджетом (6 фрагментов, 3000 символов).
+ * Каждый найденный фрагмент — это токены в промпте; бюджет настраивается.
  */
 class MemoryOffloadHandler(private val context: Context) : NativeOffloadHandler {
 

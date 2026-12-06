@@ -67,7 +67,7 @@ fun MemorySettingsScreen(
         ) {
             Text(
                 "Поиск по смыслу в прошлых разговорах. Найденные фрагменты добавляются в промпт — " +
-                    "это токены. Выключено по умолчанию.",
+                    "это токены. Включено с умеренным бюджетом: 6 фрагментов, 3000 символов.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

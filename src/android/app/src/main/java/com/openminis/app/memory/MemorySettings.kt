@@ -10,14 +10,14 @@ import android.content.Context
  * and can switch the whole thing off. Nothing here silently spends money.
  */
 data class MemorySettings(
-    /** Master switch. Off until the owner turns it on. */
-    val enabled: Boolean = false,
+    /** Master switch. On by default with a modest budget (owner decision 06.12). */
+    val enabled: Boolean = true,
     /** Index new messages as they arrive (background, cheap). */
     val autoIndex: Boolean = true,
     /** How many fragments to retrieve per turn. */
     val topK: Int = 6,
     /** Hard cap on injected characters — the real token guard. */
-    val maxChars: Int = 2400,
+    val maxChars: Int = 3000,
     /** Cosine floor; below this a fragment is noise, not memory. */
     val minSimilarity: Double = 0.30,
     /** Only this chat, or every chat I have ever had. */
