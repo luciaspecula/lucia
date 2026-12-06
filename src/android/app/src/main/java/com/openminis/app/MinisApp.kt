@@ -791,6 +791,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
         NativeOffloadServer.register("android-filesearch", com.openminis.app.sandbox.offload.FileSearchOffloadHandler(this))
         NativeOffloadServer.register("lucia-diary", com.openminis.app.sandbox.offload.DiaryOffloadHandler(this))
+        NativeOffloadServer.register("lucia-memory", com.openminis.app.sandbox.offload.MemoryOffloadHandler(this))
         NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
         NativeOffloadServer.register("android-camera", CameraOffloadHandler(this))
         NativeOffloadServer.register("minis-silence", SilenceOffloadHandler(this))

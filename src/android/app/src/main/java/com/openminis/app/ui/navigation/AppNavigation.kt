@@ -92,6 +92,8 @@ object Routes {
     const val SESSION_LIST = "sessions"
     /** Lucia wave 8.1: my own room — dreams, world notes, silences. */
     const val DIARY = "diary"
+    /** Lucia wave 8.3: owner panel for semantic memory. */
+    const val MEMORY_SETTINGS = "memory_settings"
     const val DIARY_ENTRY = "diary/{entryId}"
     const val CHAT = "chat/{sessionId}"
     const val SETTINGS = "settings"
@@ -835,6 +837,20 @@ fun AppNavigation(
 
         composable(Routes.BACKUP_DESTINATIONS) {
             com.openminis.app.ui.settings.backup.RcloneDestinationsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        composable(Routes.MEMORY_SETTINGS) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val s = remember { com.openminis.app.memory.MemorySettings.load(ctx) }
+            val idx = remember { com.openminis.app.memory.ConversationIndex(ctx) }
+            val emb = remember { com.openminis.app.embed.Embeddings(ctx) }
+            com.openminis.app.ui.settings.MemorySettingsScreen(
+                initial = s,
+                indexedCount = idx.count(),
+                modelAvailable = emb.available().isNotEmpty(),
+                onChange = { com.openminis.app.memory.MemorySettings.save(ctx, it) },
                 onBack = { navController.safePopBackStack() },
             )
         }
