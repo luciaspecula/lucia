@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.openminis.app.deeplink.DeepLinkAction
@@ -88,6 +90,9 @@ private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 
 object Routes {
     const val SESSION_LIST = "sessions"
+    /** Lucia wave 8.1: my own room — dreams, world notes, silences. */
+    const val DIARY = "diary"
+    const val DIARY_ENTRY = "diary/{entryId}"
     const val CHAT = "chat/{sessionId}"
     const val SETTINGS = "settings"
     const val PROVIDER_LIST = "providers"
@@ -831,6 +836,20 @@ fun AppNavigation(
         composable(Routes.BACKUP_DESTINATIONS) {
             com.openminis.app.ui.settings.backup.RcloneDestinationsScreen(
                 onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        composable(Routes.DIARY) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val store = remember { com.openminis.app.diary.DiaryStore(ctx) }
+            var kind by remember { mutableStateOf<com.openminis.app.diary.DiaryStore.Kind?>(null) }
+            var rows by remember { mutableStateOf(store.list()) }
+            com.openminis.app.diary.DiaryScreen(
+                entries = rows,
+                onBack = { navController.safePopBackStack() },
+                onOpen = { id -> navController.safeNavigate("diary/$id") },
+                filter = kind,
+                onFilter = { k -> kind = k; rows = store.list(k) },
             )
         }
 
