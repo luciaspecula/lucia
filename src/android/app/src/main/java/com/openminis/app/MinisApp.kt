@@ -789,6 +789,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("android-storage", StorageOffloadHandler(this))
         NativeOffloadServer.register("android-model", ModelSwitchOffloadHandler(this, chatRepository, providerRepository))
         NativeOffloadServer.register("android-embed", EmbedOffloadHandler(this))
+        NativeOffloadServer.register("android-filesearch", com.openminis.app.sandbox.offload.FileSearchOffloadHandler(this))
         NativeOffloadServer.register("android-route", RouteOffloadHandler(this))
         NativeOffloadServer.register("android-camera", CameraOffloadHandler(this))
         NativeOffloadServer.register("minis-silence", SilenceOffloadHandler(this))
