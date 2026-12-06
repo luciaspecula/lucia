@@ -539,6 +539,8 @@ fun ChatScreen(
      * takes it over rather than being added somewhere new.
      */
     onToggleSidebar: (() -> Unit)? = null,
+    /** Lucia wave 8.7: opens the «Third» reference card from the bar. */
+    onOpenThirdCheatsheet: (() -> Unit)? = null,
     /** Whether the list is currently hidden — decides which way the icon points. */
     sidebarCollapsed: Boolean = false,
     /** [T-new-chat-menu-entry] "New Chat" from the chat "..." menu: caller
@@ -3307,6 +3309,7 @@ fun ChatScreen(
                     }
                 },
                 navigationIcon = {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
                     // [T-android-tablet-split] See `isTwoPane`.
                     if (!isTwoPane) {
                         IconButton(onClick = onBack) {
@@ -3383,6 +3386,11 @@ fun ChatScreen(
                             )
                         }
                     }
+                    // Lucia wave 8.7: link to the «Third» cheatsheet, top-left.
+                    if (onOpenThirdCheatsheet != null) {
+                        ThirdProtocolLink(onClick = onOpenThirdCheatsheet)
+                    }
+                  }
                 },
                 actions = {
                     // iOS: "..." circle button → dropdown menu

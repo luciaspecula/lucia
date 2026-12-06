@@ -94,6 +94,8 @@ object Routes {
     const val DIARY = "diary"
     /** Lucia wave 8.3: owner panel for semantic memory. */
     const val MEMORY_SETTINGS = "memory_settings"
+    /** Lucia wave 8.7: «Third» protocol reference card. */
+    const val THIRD_CHEATSHEET = "third_cheatsheet"
     const val DIARY_ENTRY = "diary/{entryId}"
     const val CHAT = "chat/{sessionId}"
     const val SETTINGS = "settings"
@@ -626,6 +628,7 @@ fun AppNavigation(
             ChatSplitScaffoldRoute(
                 initialSessionId = null,
                 navController = navController,
+                onOpenThirdCheatsheet = { navController.safeNavigate(Routes.THIRD_CHEATSHEET) },
                 chatRepository = chatRepository,
                 providerRepository = providerRepository,
                 memoryRepository = memoryRepository,
@@ -642,6 +645,7 @@ fun AppNavigation(
             ChatSplitScaffoldRoute(
                 initialSessionId = sessionId,
                 navController = navController,
+                onOpenThirdCheatsheet = { navController.safeNavigate(Routes.THIRD_CHEATSHEET) },
                 chatRepository = chatRepository,
                 providerRepository = providerRepository,
                 memoryRepository = memoryRepository,
@@ -837,6 +841,12 @@ fun AppNavigation(
 
         composable(Routes.BACKUP_DESTINATIONS) {
             com.openminis.app.ui.settings.backup.RcloneDestinationsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        composable(Routes.THIRD_CHEATSHEET) {
+            com.openminis.app.ui.chat.ThirdCheatsheetScreen(
                 onBack = { navController.safePopBackStack() },
             )
         }

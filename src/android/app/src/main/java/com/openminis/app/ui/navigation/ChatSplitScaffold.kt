@@ -298,6 +298,7 @@ fun ChatSplitScaffold(
          * slot carries the back arrow instead).
          */
         onToggleSidebar: (() -> Unit)?,
+        onOpenThirdCheatsheet: (() -> Unit)? = null,
         /** Whether the list is currently hidden — picks the icon direction. */
         sidebarCollapsed: Boolean,
     ) -> Unit,
@@ -681,6 +682,7 @@ fun ChatSplitScaffold(
                         } else {
                             null
                         },
+                        onOpenThirdCheatsheet,
                         listCollapsed,
                     )
                 }
@@ -757,6 +759,7 @@ fun ChatSplitScaffold(
 private fun NoConversationSelected(
     /** [T-android-tablet-sidebar-collapse] Show/hide the list; null in single-pane. */
     onToggleSidebar: (() -> Unit)? = null,
+    onOpenThirdCheatsheet: (() -> Unit)? = null,
     sidebarCollapsed: Boolean = false,
 ) {
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -903,6 +906,7 @@ fun isDraftSessionId(id: String?): Boolean = id?.startsWith("__new__") == true
 fun ChatSplitScaffoldRoute(
     initialSessionId: String?,
     navController: androidx.navigation.NavHostController,
+    onOpenThirdCheatsheet: (() -> Unit)? = null,
     chatRepository: com.openminis.app.data.repository.ChatRepository,
     providerRepository: com.openminis.app.data.repository.ProviderRepository,
     memoryRepository: com.openminis.app.data.repository.MemoryRepository?,
@@ -911,6 +915,7 @@ fun ChatSplitScaffoldRoute(
 ) {
     ChatSplitScaffold(
         initialSessionId = initialSessionId,
+        onOpenThirdCheatsheet = onOpenThirdCheatsheet,
         onOpenSharedDraft = { draft ->
             navController.navigate(Routes.chat(draft)) {
                 popUpTo(Routes.SESSION_LIST) { inclusive = false }
@@ -945,7 +950,7 @@ fun ChatSplitScaffoldRoute(
             )
         },
         detailPane = { sessionId, onBackInPane, onNewChatInPane, onMoveToInPane,
-            onToggleSidebar, sidebarCollapsed ->
+            onToggleSidebar, onOpenThirdCheatsheet, sidebarCollapsed ->
             com.openminis.app.ui.chat.ChatScreen(
                 // The pane navigator's contentKey IS the session id, so a
                 // draft ("__new__…") flows through unchanged and ChatScreen's
@@ -968,6 +973,7 @@ fun ChatSplitScaffoldRoute(
                 // arrow vacates in two-pane, which is where the user already
                 // looks for "get me back to the list".
                 onToggleSidebar = onToggleSidebar,
+                onOpenThirdCheatsheet = onOpenThirdCheatsheet,
                 sidebarCollapsed = sidebarCollapsed,
                 // Draft handling: the pane navigator gets a fresh `__new__…`
                 // key, so the list keeps its scroll position and simply stops
