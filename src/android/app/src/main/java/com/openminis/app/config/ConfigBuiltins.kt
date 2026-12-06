@@ -68,6 +68,8 @@ internal object ConfigBuiltins {
         registerUpdates(r, context)
         registerBackup(r, context)
         registerFiles(r, context)
+        // Lucia wave 8.8: our own switches reachable from the chat.
+        com.openminis.app.config.fields.LuciaConfigFields.register(r, context)
     }
 
     // -- [T-config-readable] Readable descriptions --
