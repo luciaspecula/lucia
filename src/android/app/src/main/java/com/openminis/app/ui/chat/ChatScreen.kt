@@ -5013,19 +5013,19 @@ fun ChatScreen(
                             )
                             } // close UserBubble SideEffect + UserMessageBubble block
                             is FlatChatItem.AssistantHeader -> {
-                                // Lucia wave 8.6: stamp above the assistant turn.
+                                // Lucia wave 8.6: метка времени в строке имени — «[21:01] Люся».
                                 val m = messages.firstOrNull { it.id == item.messageId }
                                 val t = m?.createdAt ?: m?.completedAt
-                                MessageTimeLabel(
-                                    millis = t,
-                                    firstOfDay = t != null && MessageStamp.isFirstOfDay(
+                                val stamp = if (t != null && t > 0L) MessageStamp.format(
+                                    t,
+                                    MessageStamp.isFirstOfDay(
                                         t, MessageStamp.prevOf(messages, item.messageId)
                                     ),
-                                )
+                                ) else null
                                 if (MessageOrigin.selfInitiated(messages, item.messageId)) {
                                     SelfInitiatedBadge()
                                 }
-                                AssistantHeader()
+                                AssistantHeader(stamp = stamp)
                             }
                             is FlatChatItem.AssistantText -> BoundsTrackedBlock(
                                 messageId = item.messageId,

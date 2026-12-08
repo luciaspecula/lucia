@@ -280,7 +280,7 @@ import com.openminis.app.ui.components.decorativePhase
 import androidx.compose.ui.draw.drawWithCache
 
 @Composable
-internal fun AssistantHeader() {
+internal fun AssistantHeader(stamp: String? = null) {
     // [T-soul-md] Identity header = icon + SOUL.md-driven `name`.
     //
     // [T-android-soul-custom-icon] The icon is now the user-settable
@@ -309,12 +309,22 @@ internal fun AssistantHeader() {
         // 18.dp, matching the previous Icon exactly: the row height feeds a
         // measured-height estimate in the message list, so the icon stays
         // square and same-sized whichever branch renders.
-        com.openminis.app.ui.settings.SoulIconGlyph(
-            icon = soulMeta.icon,
-            sizeDp = 18.dp,
-            emojiSp = 15.sp,
-            sparkleTint = sparkleGradient,
-        )
+        // Lucia wave 8.6 (правка 08.12): вместо иконки — метка времени в той же
+        // строке: «[21:01] Люся». Иконка остаётся там, где метки нет.
+        if (stamp != null) {
+            Text(
+                text = stamp,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            )
+        } else {
+            com.openminis.app.ui.settings.SoulIconGlyph(
+                icon = soulMeta.icon,
+                sizeDp = 18.dp,
+                emojiSp = 15.sp,
+                sparkleTint = sparkleGradient,
+            )
+        }
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = displayName,

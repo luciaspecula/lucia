@@ -48,6 +48,12 @@ class GitBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         var skipped = 0
         val problems = mutableListOf<String>()
 
+        // Lucia 08.12: снимок состояния, который НЕ лежит в папках личности.
+        // Задачи расписания живут в SharedPreferences, скрипты песочницы — в
+        // rootfs, и при переезде на новую сборку то и другое терялось молча.
+        runCatching { snapshotState(applicationContext) }
+            .onFailure { problems += "state:${it.message}" }
+
         for ((local, remotePrefix) in sources(applicationContext)) {
             if (!local.exists()) continue
             local.walkTopDown().filter { it.isFile }.forEach { f ->
@@ -79,8 +85,43 @@ class GitBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             File(global, "memory") to "memory",
             File(global, "shared") to "shared",
             File(global, "skills") to "skills",
+            File(global, "state") to "state",
             File(ctx.filesDir, "backups") to "packages",
         )
+    }
+
+    /**
+     * Lucia 08.12: всё, что не является файлом личности, но без чего переезд
+     * на новую сборку оказывается потерей.
+     *
+     * 1. `state/scheduled-tasks.json` — расписание. Оно живёт в SharedPreferences
+     *    (`minis_scheduled_tasks_prefs`), штатный экспорт его не покрывает, и
+     *    после установки новой сборки задач не оставалось вовсе.
+     * 2. `state/sandbox-scripts/` — *.sh и *.py из /root песочницы. Rootfs
+     *    приезжает пустым, а ритуалы (бэкап, окно, внешнее, поток) — это скрипты,
+     *    которые никто не считал данными.
+     *
+     * Обе части восстанавливаются вручную: задачи — `minis-scheduled create`,
+     * скрипты — копированием обратно в /root. Автоматический импорт — следующий
+     * шаг волны 6 (экран восстановления).
+     */
+    private fun snapshotState(ctx: Context) {
+        val global = File(ctx.filesDir, "minis-global")
+        val state = File(global, "state").apply { mkdirs() }
+
+        val tasks = com.openminis.app.scheduled.ScheduledTaskStore(ctx).all()
+        val arr = org.json.JSONArray()
+        tasks.forEach { arr.put(it.toJson()) }
+        File(state, "scheduled-tasks.json").writeText(arr.toString(2))
+
+        val scriptsDir = File(state, "sandbox-scripts").apply { mkdirs() }
+        val root = File(File(ctx.filesDir, "alpine-rootfs"), "root")
+        if (root.isDirectory) {
+            root.listFiles()
+                ?.filter { it.isFile && (it.name.endsWith(".sh") || it.name.endsWith(".py")) }
+                ?.filter { it.length() <= 256 * 1024 }
+                ?.forEach { f -> runCatching { f.copyTo(File(scriptsDir, f.name), overwrite = true) } }
+        }
     }
 
     companion object {
