@@ -89,6 +89,9 @@ object LuciaConfigFields {
         r.register(PrefsStringField(
             "lucia.backup.branch", "Backup branch",
             "Branch to push to.", backup, "branch", "main",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
         ))
 
         val svc = app.getSharedPreferences("minis_service_prefs", Context.MODE_PRIVATE)

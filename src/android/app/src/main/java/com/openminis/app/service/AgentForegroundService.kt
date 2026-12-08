@@ -1531,6 +1531,7 @@ class AgentForegroundService : Service() {
                 clock = clock,
                 contentIntent = pendingIntent,
                 stopIntent = stopPendingIntent,
+                phase = phase,
             )
         }
 
@@ -1598,6 +1599,7 @@ class AgentForegroundService : Service() {
         clock: NotificationClock,
         contentIntent: PendingIntent,
         stopIntent: PendingIntent,
+        phase: AgentPhase,
     ): Notification {
         // [T-android-dynamic-island] A ProgressStyle only counts as a valid
         // *promotable* style when it carries at least one progress segment with

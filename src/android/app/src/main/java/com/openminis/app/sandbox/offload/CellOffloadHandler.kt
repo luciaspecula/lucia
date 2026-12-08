@@ -43,24 +43,27 @@ class CellOffloadHandler(private val context: Context) : NativeOffloadHandler {
             ?: return NativeOffloadResult(1, "android-cell: no telephony service\n")
 
         return when (val sub = args.positional.firstOrNull() ?: "sims") {
-            "sims", "status" -> sims(tm, args)
+            "sims", "status" -> sims(tm, args, context)
             "signal" -> signal(tm, args)
             "cells" -> cells(tm, args)
             else -> NativeOffloadResult(2, "android-cell: unknown subcommand '$sub'\n$HELP")
         }
     }
 
-    private fun sims(tm: TelephonyManager, args: OffloadArgs): NativeOffloadResult {
+    private fun sims(tm: TelephonyManager, args: OffloadArgs, context: Context): NativeOffloadResult {
         val out = JSONObject()
         out.put("sims", tm.activeModemCount)
+        val sm = context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE)
+            as? android.telephony.SubscriptionManager
         val sims = JSONArray()
         for (i in 0 until tm.activeModemCount) {
             val slot = JSONObject()
             slot.put("slot", i)
             runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    slot.put("carrierId", tm.getSubscriptionId(i))
-                }
+                // getSubscriptionId(slot) is not a public SDK call; the public
+                // route to the same number is SubscriptionManager by slot index.
+                sm?.getActiveSubscriptionInfoForSimSlotIndex(i)?.subscriptionId
+                    ?.let { slot.put("carrierId", it) }
             }
             sims.put(slot)
         }

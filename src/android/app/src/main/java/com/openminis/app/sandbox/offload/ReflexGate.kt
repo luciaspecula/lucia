@@ -2,6 +2,7 @@ package com.openminis.app.sandbox.offload
 
 import android.content.Context
 import com.openminis.app.logging.AppLogger
+import com.openminis.app.sandbox.NativeOffloadResult
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -64,7 +65,7 @@ internal object ReflexGate {
         Rule(
             "irreversible.rm",
             Decision.WARN,
-            Regex("rm\\s+(-[a-zA-Z]*[rf][a-zA-Z]*\\s+)+(/|~|\\$HOME)"),
+            Regex("rm\\s+(-[a-zA-Z]*[rf][a-zA-Z]*\\s+)+(/|~|\\\$HOME)"),
             "recursive delete outside a project directory",
         ),
         Rule(

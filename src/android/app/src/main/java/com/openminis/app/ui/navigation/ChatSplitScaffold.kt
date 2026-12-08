@@ -271,6 +271,7 @@ private fun chatPaneScaffoldDirective(twoPane: Boolean, listPaneWidth: Dp): Pane
 @Composable
 fun ChatSplitScaffold(
     initialSessionId: String?,
+    onOpenThirdCheatsheet: (() -> Unit)? = null,
     listPane: @Composable (
         selectedSessionId: String?,
         /**
