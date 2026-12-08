@@ -298,7 +298,7 @@ fun ChatSplitScaffold(
          * slot carries the back arrow instead).
          */
         onToggleSidebar: (() -> Unit)?,
-        onOpenThirdCheatsheet: (() -> Unit)? = null,
+        onOpenThirdCheatsheet: (() -> Unit)?,
         /** Whether the list is currently hidden — picks the icon direction. */
         sidebarCollapsed: Boolean,
     ) -> Unit,
