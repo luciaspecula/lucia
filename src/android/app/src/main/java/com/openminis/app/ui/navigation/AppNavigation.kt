@@ -877,6 +877,11 @@ fun AppNavigation(
                 onOpen = { id -> navController.safeNavigate("diary/$id") },
                 filter = kind,
                 onFilter = { k -> kind = k; rows = store.list(k) },
+                onAutofill = {
+                    val n = store.autofillFromChronicles(ctx)
+                    rows = store.list(kind)
+                    n
+                },
             )
         }
 

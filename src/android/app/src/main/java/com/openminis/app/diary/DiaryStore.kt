@@ -89,9 +89,60 @@ class DiaryStore(ctx: Context) : SQLiteOpenHelper(ctx, DB, null, 1) {
         writableDatabase.execSQL("DELETE FROM entries WHERE id=?", arrayOf(id))
     }
 
+    /**
+     * Import sandbox chronicle notes (okno / vneshnee rituals) into the diary.
+     * Idempotent: each imported file is tagged with source "chronicle:<dir>/<file>",
+     * and files already present by that tag are skipped. Manual entries (source=null
+     * or any other tag) are never touched. Returns the number of entries added.
+     */
+    fun autofillFromChronicles(context: Context, days: Int = CHRONICLE_DAYS): Int {
+        val root = java.io.File(context.filesDir, CHRONICLE_ROOT)
+        val known = mutableSetOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT DISTINCT source FROM entries WHERE source LIKE 'chronicle:%'", null
+        ).use { c -> while (c.moveToNext()) c.getString(0)?.let { known += it } }
+
+        var added = 0
+        for ((dir, kind) in CHRONICLE_DIRS) {
+            val files = java.io.File(root, dir).listFiles()
+                ?.filter { it.isFile && DATE_FILE.matches(it.name) }
+                ?.sortedByDescending { it.name }
+                ?.take(days)
+                ?: continue
+            for (f in files) {
+                val tag = "chronicle:$dir/${f.name}"
+                if (tag in known) continue
+                val date = f.name.removeSuffix(".md")
+                val body = runCatching { f.readText() }.getOrNull()?.trim().orEmpty()
+                if (body.isEmpty()) continue
+                val ts = runCatching {
+                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(date)?.time
+                }.getOrNull() ?: f.lastModified()
+                val label = if (dir == "okno") "Окно" else "Внешнее"
+                add(
+                    kind = kind,
+                    title = "$label — $date",
+                    body = if (body.length > CHRONICLE_BODY_LIMIT) body.take(CHRONICLE_BODY_LIMIT) + "…" else body,
+                    source = tag,
+                    ts = ts,
+                )
+                known += tag
+                added++
+            }
+        }
+        return added
+    }
+
     companion object {
         private const val DB = "lucia-diary.db"
         const val LINK_PREFIX = "lucia://diary/"
         fun link(id: String) = LINK_PREFIX + id
+
+        /** Sandbox chronicles, relative to filesDir (verified against real sandbox layout). */
+        const val CHRONICLE_ROOT = "alpine-rootfs/var/minis/shared/lyusya"
+        private const val CHRONICLE_DAYS = 14
+        private const val CHRONICLE_BODY_LIMIT = 2000
+        private val DATE_FILE = Regex("""\d{4}-\d{2}-\d{2}\.md""")
+        private val CHRONICLE_DIRS = listOf("okno" to Kind.STATE, "vneshnee" to Kind.WORLD)
     }
 }

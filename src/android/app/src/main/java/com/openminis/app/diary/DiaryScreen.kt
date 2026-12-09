@@ -44,8 +44,10 @@ fun DiaryScreen(
     onOpen: (String) -> Unit,
     filter: DiaryStore.Kind? = null,
     onFilter: (DiaryStore.Kind?) -> Unit = {},
+    onAutofill: (() -> Int)? = null,
 ) {
     var selected by remember { mutableStateOf(filter) }
+    var autofillMsg by remember { mutableStateOf<String?>(null) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -53,6 +55,16 @@ fun DiaryScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+                actions = {
+                    if (onAutofill != null) {
+                        TextButton(onClick = {
+                            val n = onAutofill()
+                            autofillMsg = if (n > 0) "Добавлено из хроник: $n" else "Новых записей в хрониках нет"
+                        }) {
+                            Text("из хроник", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 },
             )
@@ -71,6 +83,14 @@ fun DiaryScreen(
                         Text(k.label, style = MaterialTheme.typography.labelMedium)
                     }
                 }
+            }
+            autofillMsg?.let { msg ->
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
             HorizontalDivider()
             if (entries.isEmpty()) {
