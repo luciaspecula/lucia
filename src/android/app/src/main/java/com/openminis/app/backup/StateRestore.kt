@@ -119,7 +119,12 @@ object StateRestore {
         val store = manager.store()
         if (tasksFile.isFile) {
             runCatching {
-                val arr = JSONArray(tasksFile.readText())
+                // [T-lucia-state-restore-envelope] The snapshot writes the
+                // minis-scheduled envelope {"tasks":[...]}, not a bare array.
+                // Accept both shapes so the import doesn't die on JSONObject.
+                val text = tasksFile.readText().trim()
+                val arr = if (text.startsWith("[")) JSONArray(text)
+                    else JSONObject(text).optJSONArray("tasks") ?: JSONArray()
                 for (i in 0 until arr.length()) {
                     val t = runCatching { ScheduledTask.fromJson(arr.getJSONObject(i)) }.getOrNull()
                     if (t == null) { errors += "task[$i]: не разобралась"; continue }
@@ -128,7 +133,7 @@ object StateRestore {
                         .onSuccess { tasksImported++ }
                         .onFailure { errors += "${t.label}: ${it.message}" }
                 }
-            }.onFailure { errors += "tasks parse: ${it.message}" }
+            }.onFailure { errors += "tasks parse: ${it.message?.take(160)}" }
         }
 
         var scriptsCopied = 0

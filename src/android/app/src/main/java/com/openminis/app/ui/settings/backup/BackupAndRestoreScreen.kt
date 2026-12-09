@@ -1300,12 +1300,25 @@ private fun StateRestoreSection(enabled: Boolean) {
             showDivider = false,
         )
         result?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+            // [T-lucia-restore-report-copy] The report used to be a plain Text:
+            // a long error dump was neither selectable nor copyable. Wrap in
+            // SelectionContainer (standard long-press selection) + a Copy button.
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(it))
+                    android.widget.Toast.makeText(ctx, "Скопировано", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            ) { Text("Скопировать отчёт") }
         }
     }
 }

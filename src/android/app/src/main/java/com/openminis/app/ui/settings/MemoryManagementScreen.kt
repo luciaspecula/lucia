@@ -61,6 +61,7 @@ fun MemoryManagementScreen(
     memoryRepository: MemoryRepository,
     onBack: () -> Unit,
     onFileClick: (fileName: String, isGlobal: Boolean) -> Unit = { _, _ -> },
+    onOpenRecall: () -> Unit = {},
 ) {
     var files by remember { mutableStateOf<List<MemoryRepository.MemoryFileInfo>>(emptyList()) }
     var deleteFileName by remember { mutableStateOf<String?>(null) }
@@ -96,6 +97,37 @@ fun MemoryManagementScreen(
                 },
                 showDivider = false,
             )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // [T-lucia-memory-recall-entry] The semantic-recall screen (model
+        // download + tuning) had a registered route but NO UI entry, so the
+        // "Скачать модель" button was unreachable. Link it from here.
+        SettingsSection(
+            header = "Память разговора",
+            footer = "Поиск по смыслу в прошлых разговорах и модель эмбеддингов.",
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenRecall() }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Настройка и модель", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Скачать модель, бюджет recall, индексация",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
 

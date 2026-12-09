@@ -1458,6 +1458,7 @@ fun AppNavigation(
                     onFileClick = { fileName, isGlobal ->
                         navController.safeNavigate(Routes.memoryFileEdit(fileName, isGlobal))
                     },
+                    onOpenRecall = { navController.safeNavigate(Routes.MEMORY_SETTINGS) },
                 )
             }
         }
