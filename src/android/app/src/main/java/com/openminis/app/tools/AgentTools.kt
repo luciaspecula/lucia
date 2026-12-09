@@ -12,6 +12,33 @@ import com.openminis.app.data.model.SubAgentDefinition
  */
 object AgentTools {
 
+    // [T-lucia-prompt-profile-schema] M3 phase 2: terse top-level tool
+    // descriptions for the "local" prompt profile (on-device driver). Applied
+    // by copy() over the built list; parameter descriptions stay full (phase
+    // 2b). "full" profile returns the list untouched (byte-identical schema).
+    private val TERSE_DESCRIPTIONS = mapOf(
+        "shell_execute" to "Run a shell command in an isolated Alpine/PRoot process; stdout+stderr merged. Use the delay param to wait (not sleep). Commands ≤1000 chars; write files with file_write, not echo.",
+        "browser_use" to "Control a web browser: navigate/screenshot/click/type/get_text/scroll/fetch/tabs. Use screenshot to see pages. minis:// resource URLs ok; action URLs are deep links, not web.",
+        "subagent_task" to "Delegate a self-contained task to a sub agent (own context/tool loop), or inspect/stop yours. task = a complete brief; wait=false default, result arrives as a new message. Don't delegate trivial 1-2-call work.",
+        "context_compact" to "Compact this conversation: older turns → structured summary, recent verbatim, at the next iteration boundary. Optional focus = what to preserve with priority.",
+        "memory_write" to "Save a memory entry to today's daily log (YYYY-MM-DD.md); persists across sessions.",
+        "memory_get" to "Recall memories by keyword fuzzy search across memory files.",
+        "file_read" to "Read a file's contents (faster than cat).",
+        "file_write" to "Create or overwrite a file; append=true adds to it. Prefer over echo/tee.",
+        "file_edit" to "Edit a file by exact old_string→new_string replacement; file_read first.",
+        "read_image" to "View an image file (PNG/JPEG/GIF/WEBP…); returns it for visual analysis, or a Vision-Group text description.",
+        "user_ask" to "Ask the user on an in-chat card (options / confirm). Only when the answer changes what you do next.",
+    )
+
+    fun compactDescriptions(tools: List<AgentToolDefinition>): List<AgentToolDefinition> =
+        tools.map { t -> TERSE_DESCRIPTIONS[t.name]?.let { t.copy(description = it) } ?: t }
+
+    fun maybeCompact(context: android.content.Context, tools: List<AgentToolDefinition>): List<AgentToolDefinition> {
+        val profile = context.getSharedPreferences("lucia_ui", android.content.Context.MODE_PRIVATE)
+            .getString("prompt_profile", "full") ?: "full"
+        return if (profile == "local") compactDescriptions(tools) else tools
+    }
+
     fun makeAgentTools(
         supportsImageInput: Boolean = true,
         // [T-android-vision-group / GH#182] When the main model can't natively
