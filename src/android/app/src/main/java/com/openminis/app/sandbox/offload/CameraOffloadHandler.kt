@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * android-camera — a still frame, no UI.
  *
  *   android-camera list
- *   android-camera photo [--camera back|front|<id>] [--max-size PX] [--flash auto|on|off|torch]
+ *   android-camera photo [--camera back|front|<id>] [--max-size PX] [--flash auto|on|off|torch] [--ev N]
  *
  * Background: since Android 9 the camera is closed to background apps. To shoot
  * while the screen is elsewhere the app must run a foreground service with
@@ -101,6 +101,12 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
         val id = pickId(args.get("camera")) ?: return JSONObject().put("error", "no_camera")
         val maxSize = (args.get("max-size")?.toIntOrNull() ?: 1600).coerceIn(320, 4096)
         val flash = args.get("flash")?.lowercase() ?: "off"
+        // [T-lucia-camera-ev] A4: exposure compensation in EV stops. Dark
+        // scenes (especially the front camera, which has no flash) need +EV;
+        // --ev=-2 pulls highlights back. Negative values must use the --ev=-2
+        // form: OffloadArgs treats a bare "-2" after --ev as a boolean flag.
+        val evRequest = args.get("ev")?.toFloatOrNull()
+        var appliedEv: Float? = null
         val timeoutMs = (args.get("timeout")?.toLongOrNull() ?: 12000L).coerceIn(2000L, 30000L)
 
         val thread = HandlerThread("lucia-camera").apply { start() }
@@ -167,6 +173,15 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
                         else -> { set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF) }
                     }
                 }
+                if (evRequest != null) {
+                    val range = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+                    val step = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
+                    if (range != null && step > 0f) {
+                        val steps = (evRequest / step).toInt().coerceIn(range.lower, range.upper)
+                        set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, steps)
+                        appliedEv = steps * step
+                    }
+                }
             }
 
             @Suppress("DEPRECATION")
@@ -197,6 +212,7 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
                 .put("bytes", f.length())
                 .put("camera", id)
                 .put("requested_size", "${size.width}x${size.height}")
+            appliedEv?.let { body.put("ev", it.toDouble()) }
             if (shot.second.startsWith("/var/minis/attachments/")) {
                 body.put("minis_url", "minis://attachments/" + f.name)
             }
@@ -297,7 +313,9 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
             android-camera — a still frame without UI.
 
               android-camera list
-              android-camera photo [--camera back|front|<id>] [--max-size PX] [--flash off|auto|on|torch]
+              android-camera photo [--camera back|front|<id>] [--max-size PX] [--flash off|auto|on|torch] [--ev N]
+                       EV: exposure compensation in stops; negative as --ev=-2.
+                       Dark scene without flash? Try --ev 2 (front camera too).
 
             The photo lands in /var/minis/attachments (the caller session's own
             dir); the response carries path, minis_url and host_path. Pixels are

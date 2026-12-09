@@ -72,15 +72,25 @@ class CellOffloadHandler(private val context: Context) : NativeOffloadHandler {
             .getOrNull()?.let { out.put("operator", it) }
         runCatching { tm.simOperatorName?.takeIf { it.isNotBlank() } }
             .getOrNull()?.let { out.put("simOperator", it) }
-        out.put("networkType", networkType(tm.dataNetworkType))
-        out.put("roaming", tm.isNetworkRoaming)
+        // [T-lucia-cell-public-api] A5: dataNetworkType needs READ_PHONE_STATE;
+        // without it the call throws SecurityException. Degrade gracefully
+        // instead of crashing the whole report. (The hidden-API variant
+        // getDataNetworkTypeForSubscriber is NOT used — public property only.)
+        val netType = runCatching { tm.dataNetworkType }.getOrNull()
+        out.put("networkType", if (netType != null) networkType(netType) else "unknown (READ_PHONE_STATE not granted)")
+        runCatching { tm.isNetworkRoaming }.getOrNull()?.let { out.put("roaming", it) }
         out.put("details", sims)
         return NativeOffloadResult(0, OffloadOutput.formatBody(out.toString(2), args) + "\n")
     }
 
     private fun signal(tm: TelephonyManager, args: OffloadArgs): NativeOffloadResult {
         val out = JSONObject()
-        out.put("networkType", networkType(tm.dataNetworkType))
+        // [T-lucia-cell-public-api] A5: dataNetworkType needs READ_PHONE_STATE;
+        // without it the call throws SecurityException. Degrade gracefully
+        // instead of crashing the whole report. (The hidden-API variant
+        // getDataNetworkTypeForSubscriber is NOT used — public property only.)
+        val netType = runCatching { tm.dataNetworkType }.getOrNull()
+        out.put("networkType", if (netType != null) networkType(netType) else "unknown (READ_PHONE_STATE not granted)")
         val info = lastSignal(tm)
         if (info == null) {
             out.put("signal", "unavailable")
