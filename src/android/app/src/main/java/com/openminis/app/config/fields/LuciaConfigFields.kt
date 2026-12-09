@@ -104,6 +104,31 @@ object LuciaConfigFields {
             ),
         ))
 
+        r.register(PrefsStringField(
+            "lucia.reflex.mode", "Reflex mode",
+            "STRICT (warnings block), SOFT (warnings recorded, action proceeds), OFF (gate disabled).",
+            ui, "reflex_mode", "SOFT",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
+        ))
+        r.register(PrefsStringField(
+            "lucia.reflex.rules", "Reflex custom rules",
+            "One per line: id | WARN/DENY | regex | reason. Added to the default secret/rm/mail rules.",
+            ui, "reflex_rules", "",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
+        ))
+        r.register(PrefsStringField(
+            "lucia.reflex.prompt", "Reflex warm-layer prompt",
+            "Explanation prompt for the warm layer; never a decision.",
+            ui, "reflex_prompt", "",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
+        ))
+
         val svc = app.getSharedPreferences("minis_service_prefs", Context.MODE_PRIVATE)
         r.register(PrefsBoolField(
             "lucia.overlay.capsule", "Floating capsule",
