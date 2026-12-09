@@ -4,11 +4,18 @@ import android.text.format.Formatter
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.openminis.app.embed.EmbeddingEngine
+import com.openminis.app.embed.Embeddings
+import com.openminis.app.files.FileIndexer
+import com.openminis.app.files.FileSearchIndex
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.text.SimpleDateFormat
@@ -169,6 +176,17 @@ data class FileItem(
     }
 }
 
+/**
+ * [T-file-search-ui] One search hit ready for display: the backend
+ * [FileSearchIndex.Hit] plus the agent-visible Linux path (e.g.
+ * "/var/minis/workspace/report.md") instead of the opaque host path.
+ */
+@Immutable
+data class FileSearchHitUi(
+    val hit: FileSearchIndex.Hit,
+    val displayPath: String,
+)
+
 data class FileBrowserUiState(
     val items: List<FileItem> = emptyList(),
     val pathComponents: List<String> = emptyList(),
@@ -201,6 +219,17 @@ data class FileBrowserUiState(
      * refused because PRoot binds a folder there; the screen explains it.
      */
     val refusedMountPointName: String? = null,
+    /**
+     * [T-file-search-ui] Content search is offered only for session-scoped
+     * browsers (Chat Files) — the ones constructed with an appContext.
+     * A blank [searchQuery] means "show the normal directory listing".
+     */
+    val searchEnabled: Boolean = false,
+    val searchQuery: String = "",
+    val searchHits: List<FileSearchHitUi> = emptyList(),
+    val searchInProgress: Boolean = false,
+    /** False when no embedding model is installed — search is words-only. */
+    val searchSemanticAvailable: Boolean = true,
 )
 
 class FileBrowserViewModel(
@@ -281,7 +310,22 @@ class FileBrowserViewModel(
         return if (relativePath.isEmpty()) rootPath else File(rootPath, relativePath)
     }
 
+    // [T-file-search-ui] Same backend path as FileSearchOffloadHandler
+    // (android-filesearch): FileSearchIndex + FileIndexer + Embeddings.
+    // Created lazily on the first query; closed in onCleared().
+    private var searchIndex: FileSearchIndex? = null
+    private var embeddings: Embeddings? = null
+    private var searchEngine: EmbeddingEngine? = null
+    private var searchEngineResolved = false
+    private var searchJob: Job? = null
+    private var lastIndexedAtMs = 0L
+
     init {
+        // [T-file-search-ui] Chat Files (session-scoped browser) gets the
+        // search field; generic/rootfs browsers don't.
+        if (appContext != null) {
+            _uiState.value = _uiState.value.copy(searchEnabled = true)
+        }
         // Restore persisted showHidden preference (T-hidden-files
         // a3e7f1d0). Persisted lazily via SharedPreferences when the user
         // toggles the menu item; if [appContext] is null (e.g. test
@@ -395,6 +439,72 @@ class FileBrowserViewModel(
 
     fun dismissError() {
         _uiState.value = _uiState.value.copy(errorMessage = null, refusedMountPointName = null)
+    }
+
+    /**
+     * [T-file-search-ui] Hybrid search over this chat's files (names, words,
+     * meaning) via [FileSearchIndex.search]. Debounced; indexing runs lazily
+     * on the first query (and at most every [INDEX_REFRESH_MS] afterwards)
+     * through [FileIndexer.pass] on Dispatchers.IO — the UI never blocks.
+     * A blank query clears the results and restores the normal listing.
+     */
+    fun onSearchQueryChange(query: String) {
+        if (!_uiState.value.searchEnabled) return
+        _uiState.value = _uiState.value.copy(searchQuery = query)
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.isEmpty()) {
+            _uiState.value = _uiState.value.copy(searchHits = emptyList(), searchInProgress = false)
+            return
+        }
+        val ctx = appContext ?: return
+        // Constructors are cheap (SQLite opens lazily on first use, which
+        // happens on IO below), so creating them here on main is safe.
+        val index = searchIndex ?: FileSearchIndex(ctx).also { searchIndex = it }
+        val embeds = embeddings ?: Embeddings(ctx).also { embeddings = it }
+        _uiState.value = _uiState.value.copy(searchInProgress = true)
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val result = withContext(Dispatchers.IO) {
+                if (!searchEngineResolved) {
+                    searchEngine = embeds.engine()
+                    searchEngineResolved = true
+                }
+                val now = System.currentTimeMillis()
+                if (lastIndexedAtMs == 0L || now - lastIndexedAtMs > INDEX_REFRESH_MS) {
+                    // Same call the CLI wrapper makes: index changed files of
+                    // this session (plus global shared/memory/skills).
+                    runCatching { FileIndexer(ctx, index).pass(searchEngine, sessionId, batch = 200) }
+                    lastIndexedAtMs = System.currentTimeMillis()
+                }
+                runCatching { index.search(q, sessionId, searchEngine, limit = 30) }.getOrNull()
+            }
+            _uiState.value = _uiState.value.copy(
+                searchInProgress = false,
+                searchHits = result?.hits.orEmpty().map { FileSearchHitUi(it, displayPathOf(it.path)) },
+                searchSemanticAvailable = result?.semanticAvailable ?: false,
+            )
+        }
+    }
+
+    /** Host path → agent-visible Linux path for a search result row. */
+    private fun displayPathOf(hostPath: String): String {
+        val sid = sessionId
+        if (sid != null) {
+            val marker = "/minis-sessions/$sid/"
+            val i = hostPath.indexOf(marker)
+            if (i >= 0) return "/var/minis/" + hostPath.substring(i + marker.length)
+        }
+        val g = hostPath.indexOf("/minis-global/")
+        if (g >= 0) return "/var/minis/" + hostPath.substring(g + "/minis-global/".length)
+        return hostPath
+    }
+
+    override fun onCleared() {
+        searchJob?.cancel()
+        runCatching { searchEngine?.close() }
+        runCatching { searchIndex?.close() }
+        super.onCleared()
     }
 
     fun setSort(
@@ -526,6 +636,11 @@ class FileBrowserViewModel(
         const val PREFS_NAME = "file_browser_prefs"
         /** Key for the "show hidden files" toggle. Persists across app launches. */
         const val PREF_KEY_SHOW_HIDDEN = "file_browser_show_hidden"
+
+        /** [T-file-search-ui] Pause between keystroke and search. */
+        private const val SEARCH_DEBOUNCE_MS = 300L
+        /** [T-file-search-ui] Min gap between incremental index passes. */
+        private const val INDEX_REFRESH_MS = 15_000L
 
         fun formatDate(timestamp: Long): String {
             return if (timestamp > 0) dateFormatter.format(Date(timestamp)) else "—"

@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.AppShortcut
 import androidx.compose.material.icons.filled.ContentCopy
@@ -51,6 +53,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -110,7 +113,13 @@ fun FileBrowserScreen(
     // kept for the same shortcut and to flip the back button into a
     // pure "close" affordance once the user is back at the entry dir.
     val handleBack = {
-        if (!state.canGoBack || !viewModel.goBack()) onBack()
+        // [T-file-search-ui] Back clears an active search first, then pops
+        // directories, then exits — same layering as iOS search screens.
+        if (state.searchQuery.isNotEmpty()) {
+            viewModel.onSearchQueryChange("")
+        } else if (!state.canGoBack || !viewModel.goBack()) {
+            onBack()
+        }
     }
 
     BackHandler(enabled = true, onBack = handleBack)
@@ -155,8 +164,27 @@ fun FileBrowserScreen(
 
             HorizontalDivider()
 
+            // [T-file-search-ui] Search over this chat's files (names +
+            // contents). Additive: a blank query keeps the normal listing,
+            // sorting and hidden-files filters untouched.
+            if (state.searchEnabled) {
+                FileSearchField(
+                    query = state.searchQuery,
+                    onQueryChange = viewModel::onSearchQueryChange,
+                )
+            }
+
             // Content
             when {
+                state.searchQuery.isNotBlank() -> {
+                    FileSearchResults(
+                        hits = state.searchHits,
+                        inProgress = state.searchInProgress,
+                        semanticAvailable = state.searchSemanticAvailable,
+                        onOpen = onPreviewFile,
+                    )
+                }
+
                 state.isLoading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -261,6 +289,164 @@ fun FileBrowserScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * [T-file-search-ui] The search input: a rounded OutlinedTextField with a
+ * leading search glyph and a clear button that appears once there is text.
+ */
+@Composable
+private fun FileSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        placeholder = { Text(stringResource(R.string.filebrowser_search_hint)) },
+        leadingIcon = {
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.filebrowser_search_clear),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(24.dp),
+        textStyle = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/**
+ * [T-file-search-ui] Search results: one row per [FileSearchHitUi] — file
+ * icon, name, matched snippet (FTS highlights the terms in [brackets]) and
+ * the agent-visible Linux path. Tapping opens the existing file preview.
+ * While the first query indexes the session, a spinner stands in; an empty
+ * result set says so instead of showing an empty folder.
+ */
+@Composable
+private fun FileSearchResults(
+    hits: List<FileSearchHitUi>,
+    inProgress: Boolean,
+    semanticAvailable: Boolean,
+    onOpen: (FileItem) -> Unit,
+) {
+    when {
+        inProgress && hits.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+
+        hits.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.filebrowser_search_no_results),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                if (!semanticAvailable) {
+                    item(key = "search-words-only-note") {
+                        Text(
+                            text = stringResource(R.string.filebrowser_search_words_only),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                items(hits, key = { "${it.hit.path}#${it.hit.chunk}" }) { hit ->
+                    FileSearchHitRow(hit = hit, onClick = {
+                        // The file may have been deleted since indexing —
+                        // FileItem.from returns null then and the tap is a no-op.
+                        FileItem.from(java.io.File(hit.hit.path))?.let(onOpen)
+                    })
+                    HorizontalDivider(modifier = Modifier.padding(start = ROW_TEXT_START))
+                }
+            }
+        }
+    }
+}
+
+/** One search hit row: icon tile, name, snippet, Linux path. */
+@Composable
+private fun FileSearchHitRow(
+    hit: FileSearchHitUi,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = ROW_PADDING_H, end = 16.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FileIconTile(
+            kind = FileIconKind.of(java.io.File(hit.hit.path).extension, isDirectory = false),
+            isSymlink = false,
+        )
+        Spacer(modifier = Modifier.width(ROW_TILE_GAP))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = hit.hit.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (hit.hit.snippet.isNotBlank()) {
+                Text(
+                    text = hit.hit.snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = hit.displayPath,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
