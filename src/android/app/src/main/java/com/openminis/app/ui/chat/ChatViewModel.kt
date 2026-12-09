@@ -5104,7 +5104,8 @@ class ChatViewModel(
         )
     }
 
-    private fun meterK(n: Int): String = if (n >= 1000) "%.1fk".format(n / 1000.0) else n.toString()
+    private fun meterK(n: Int): String =
+        if (n >= 1000) "%.1fk".format(java.util.Locale.US, n / 1000.0) else n.toString()
 
     // ---- [T-lucia-model-compact] FreeHand M2: compaction on the model's call ----
     @Volatile private var modelCompactRequested = false
