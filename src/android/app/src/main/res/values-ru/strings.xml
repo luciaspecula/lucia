@@ -158,6 +158,8 @@
     <string name="settings_skills_subtitle">Управление навыками и инструкциями Lucia Agent</string>
     <string name="settings_memory">Память</string>
     <string name="settings_memory_subtitle">Постоянные знания между сессиями</string>
+    <string name="settings_diary">Дневник</string>
+    <string name="settings_diary_subtitle">Хроника дня и заметки</string>
     <string name="settings_mcp">Интеграции MCP</string>
     <string name="settings_mcp_subtitle">Подключение серверов Model Context Protocol</string>
     <string name="mcp_title">Интеграции MCP</string>

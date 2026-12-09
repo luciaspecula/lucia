@@ -200,6 +200,8 @@
     <string name="settings_skills_subtitle">Manage Lucia Agent skills and instructions</string>
     <string name="settings_memory">Memory</string>
     <string name="settings_memory_subtitle">Persistent knowledge across sessions</string>
+    <string name="settings_diary">Diary</string>
+    <string name="settings_diary_subtitle">Daily chronicle and notes</string>
     <!-- [T-mcp-integration-android] MCP Integrations settings entry + management screen -->
     <string name="settings_mcp">MCP Integrations</string>
     <string name="settings_mcp_subtitle">Connect Model Context Protocol servers</string>

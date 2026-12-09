@@ -95,6 +95,7 @@ fun SettingsScreen(
     onSkillsClick: () -> Unit = {},
     onTerminalClick: () -> Unit = {},
     onMemoryClick: () -> Unit = {},
+    onDiaryClick: () -> Unit = {},
     /** [T-p2-agent-settings] Settings › Agents (delegation on/off), below Memory. */
     onAgentsClick: () -> Unit = {},
     onAgentToolsClick: () -> Unit = {},
@@ -236,6 +237,13 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_memory),
                     subtitle = stringResource(R.string.settings_memory_subtitle),
                     onClick = onMemoryClick,
+                )
+                SettingsItem(
+                    icon = Icons.Outlined.Description,
+                    iconColor = Color(0xFFAF52DE),
+                    title = stringResource(R.string.settings_diary),
+                    subtitle = stringResource(R.string.settings_diary_subtitle),
+                    onClick = onDiaryClick,
                 )
                 // [T-mcp-integration-android] MCP Integrations — below Memory.
                 // [T-android-mcp-icon-distinct] Dashboard (2x2 block grid) instead of
