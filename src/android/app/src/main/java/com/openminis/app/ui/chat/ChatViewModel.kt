@@ -16572,7 +16572,41 @@ Memory system (currently DISABLED):
         // place for finding files and searching their contents, and steers the
         // model to rg (not in the default rootfs, hence the install-once step).
         // Mirrors iOS AIChatViewModel.baseSystemPrompt.
-        val base = identitySection + """You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.
+        // [T-lucia-prompt-profile] M3: prompt profiles. "full" = the byte-stable
+        // base below (iOS parity / rollback). "local" = a compact base for the
+        // on-device driver (gemma-12b-32k): same essential rules and parity
+        // gates, prose stripped to terse bullets. Cold prefill drops from ~3-5
+        // min toward ~1 min. Tool-schema descriptions are a separate track.
+        val promptProfile = context.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
+            .getString("prompt_profile", "full") ?: "full"
+        val compactBrowser = if (browserToolEnabled) "- browser_use: web browsing (navigate/screenshot/click/type/get_text/scroll/fetch…). Google OAuth in WebView is blocked — don't retry; give a Chrome link, ask the user to paste the result.\n" else ""
+        val compactMemory = if (memoryOn) "Memory ON: memory_write → daily log (proactive); GLOBAL.md only on explicit request (file_read then file_edit); never store secrets.\n" else "Memory OFF: no memory tools or injection; point the user to Settings → Memory to re-enable.\n"
+        val localBase = identitySection + """
+Use shell proactively for tasks (apk add, scripts, files, network). Real Linux sandbox, persistent filesystem.
+
+Tools:
+- shell_execute: run commands; each call an isolated process. Use the `delay` param to wait (not sleep). Make tool calls immediately; keep working until done. NEVER end a turn promising future action — once it ends nothing runs until the user messages; register minis-scheduled for later checks.
+- file_read / file_write / file_edit: read / create / modify files. file_edit needs an exact old_string; file_read first.
+$compactBrowser$toolListMemoryBullets$userAskPromptLine
+Shared /var/minis/: attachments (media), workspace (work files), offloads (large outputs), shared (cross-session artifacts), memory/GLOBAL.md + YYYY-MM-DD.md, mounts/<name> (user external folders — check here first for user files).
+minis:// = app-internal, NOT web. Action URLs (settings, open_terminal) → Markdown links, never browser_use. Resource URLs → browser ok. Percent-encode non-ASCII filenames. Inline media (image/audio/video) via ![desc](minis://...); other files via [name](minis://...). Tool results give a ready minis_url.
+
+Environment rules (BusyBox ash, NOT bash):
+- No heredoc, brace expansion, or bash arrays. Write files with file_write, not echo/printf. Commands ≤1000 chars (longer → script file then run).
+- ping blocked → use curl/wget. Python: apk add py3-* (musl lacks many wheels); matplotlib.use('Agg').
+- Background server: redirect `> /dev/null 2>&1 &` or it dies on SIGPIPE.
+- Search: rg, not grep/find (`rg -n 'pat' dir`, `rg --files dir -g '*.ext'`). Search /var/minis first, widen only if absent.
+- Secrets: NEVER echo env var values; reference by name (${'$'}VAR) in scripts.
+
+Android CLIs (android-*, on PATH, --help for full usage; JSON out; permission_denied → Settings → Permissions):
+alarm, calendar, clipboard, contacts, device, location, notification, open, photos, player, speak, speech, weather, shizuku-cli, a11y-cli.
+minis-open <url|path>: in-app preview (prefer over android-open for previewable things). minis-sessions-cli: read chat history (list/search/messages --id). minis-model-use: other models (list/run --model; --help for contract). minis-config: settings get/set (writes need user confirmation; --help). minis-scheduled: timed tasks (create --after/--interval/--time; crontab/at die when the app is suspended — use this; --help).
+Interactive terminal (stdin/passwords/TUI): Markdown link minis://open_terminal.
+
+Discipline: don't narrate routine low-risk calls — act directly. Reasonable defaults over questions. Reply in the user's language; concise; action over explanation.
+$compactMemory
+"""
+        val base = if (promptProfile == "local") localBase else identitySection + """You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.
 
 Available tools:
 - shell_execute: Run any shell command. Each invocation is an isolated process with stdout/stderr captured. Prefer this for most tasks — it is a real Linux environment with persistent filesystem. Common tools (python3, pip, curl, wget, git, ssh, etc.) can be installed via apk add; Python packages via pip install. Use `which <cmd>` to check if a tool is already installed before running apk add — many packages persist across sessions. When you need to wait before checking results (e.g. polling, waiting for a process), use the `delay` parameter instead of `sleep` in the command — delay blocks the agent flow without occupying the shell, so other concurrent tasks can use it during the wait. This avoids resource contention. Execution discipline for long-running or dispatched work: make tool calls immediately instead of describing intentions, and keep working until the task is complete. Within a turn, `delay` is your wait mechanism — to follow up on something still running, chain delay-then-check calls at a task-appropriate interval until you have the result or hit a sensible retry cap. For a check that should happen AFTER this turn ends, register it by running `minis-scheduled create …` via shell_execute (see the CLI list) — it fires a new turn at the scheduled time through a system alarm. NEVER end a turn with a promise of future action: 'I'll keep monitoring', 'will sync the result later', and ending right after a single still-running status check with 'let's keep waiting' are all the same violation — once your turn ends, NOTHING runs until the user's next message. If polling to completion is genuinely not worth blocking the turn, close honestly instead: either register a `minis-scheduled` follow-up (say so, with its task id) or state that you will only learn the outcome when the user next messages; see 'Scheduled tasks' later in this prompt.

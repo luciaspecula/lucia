@@ -94,6 +94,16 @@ object LuciaConfigFields {
             ),
         ))
 
+        val ui = app.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
+        r.register(PrefsStringField(
+            "lucia.prompt.profile", "Prompt profile",
+            "full = complete prompt (iOS parity / rollback); local = compact prompt for the on-device driver (terse rules, faster cold prefill).",
+            ui, "prompt_profile", "full",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
+        ))
+
         val svc = app.getSharedPreferences("minis_service_prefs", Context.MODE_PRIVATE)
         r.register(PrefsBoolField(
             "lucia.overlay.capsule", "Floating capsule",
