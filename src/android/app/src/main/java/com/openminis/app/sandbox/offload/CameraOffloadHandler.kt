@@ -49,7 +49,7 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
         return try {
             when (sub) {
                 "list" -> ok(list(), args)
-                "photo" -> ok(photo(args), args)
+                "photo" -> ok(photo(args, request.sessionId), args)
                 else -> NativeOffloadResult(2, "android-camera: unknown subcommand '$sub'\n$HELP")
             }
         } catch (e: SecurityException) {
@@ -97,7 +97,7 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
         manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == f
     }
 
-    private fun photo(args: OffloadArgs): JSONObject {
+    private fun photo(args: OffloadArgs, sessionId: String?): JSONObject {
         val id = pickId(args.get("camera")) ?: return JSONObject().put("error", "no_camera")
         val maxSize = (args.get("max-size")?.toIntOrNull() ?: 1600).coerceIn(320, 4096)
         val flash = args.get("flash")?.lowercase() ?: "off"
@@ -124,8 +124,9 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
             try {
                 val buf = img.planes[0].buffer
                 val bytes = ByteArray(buf.remaining()).also { buf.get(it) }
-                val file = save(bytes, maxSize, id)
-                lastFile = file
+                val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+                val front = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+                lastShot = save(bytes, maxSize, id, sessionId, sensorOrientation, front)
             } catch (e: Throwable) {
                 failure = e.message
             } finally {
@@ -184,12 +185,22 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
             if (!gotImage.await(timeoutMs, TimeUnit.MILLISECONDS)) {
                 return JSONObject().put("error", failure ?: "capture_timeout")
             }
-            val f = lastFile ?: return JSONObject().put("error", failure ?: "no_file")
-            return JSONObject().put("ok", true)
-                .put("path", f.absolutePath)
+            val shot = lastShot ?: return JSONObject().put("error", failure ?: "no_file")
+            val f = shot.first
+            // [T-lucia-camera-path] The response names the SANDBOX path the
+            // caller can open, plus a minis:// URL the chat renders inline —
+            // no more manual cp out of filesDir/offloads. host_path stays for
+            // diagnostics (and for the legacy fallback when no mount exists).
+            val body = JSONObject().put("ok", true)
+                .put("path", shot.second)
+                .put("host_path", f.absolutePath)
                 .put("bytes", f.length())
                 .put("camera", id)
                 .put("requested_size", "${size.width}x${size.height}")
+            if (shot.second.startsWith("/var/minis/attachments/")) {
+                body.put("minis_url", "minis://attachments/" + f.name)
+            }
+            return body
         } finally {
             runCatching { session?.close() }
             runCatching { device?.close() }
@@ -198,21 +209,80 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
         }
     }
 
-    @Volatile private var lastFile: File? = null
+    @Volatile private var lastShot: Pair<File, String>? = null
 
-    private fun save(jpeg: ByteArray, maxSize: Int, cameraId: String): File {
-        val dir = File(context.filesDir, "offloads").apply { mkdirs() }
+    /**
+     * [T-lucia-camera-path] Save into the CALLER session's attachments dir
+     * (same mechanism as minis-model-use media writes), so the file is at
+     * /var/minis/attachments inside the sandbox and minis:// renders it.
+     * Falls back to the global mount, then honestly to filesDir/offloads.
+     *
+     * [T-lucia-camera-orient] Re-encoding strips EXIF, so orientation must be
+     * baked into the pixels BEFORE compress: honour the HAL's EXIF tag when
+     * present, otherwise rotate by SENSOR_ORIENTATION (device assumed in its
+     * natural portrait — this is a no-UI capture). Front camera is rotated
+     * but NOT mirrored: the saved frame matches what others see, mirroring
+     * is a preview convention.
+     */
+    private fun save(
+        jpeg: ByteArray,
+        maxSize: Int,
+        cameraId: String,
+        sessionId: String?,
+        sensorOrientation: Int,
+        front: Boolean,
+    ): Pair<File, String> {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val out = File(dir, "photo-$stamp-$cameraId.jpg")
+        val name = "photo-$stamp-$cameraId.jpg"
+        val attachDir = sessionScopedAttachments(sessionId)
+            ?: com.openminis.app.sandbox.PRootKernel.resolveHostPath("/var/minis/attachments")
+        val dir = attachDir ?: File(context.filesDir, "offloads")
+        dir.mkdirs()
+        val out = File(dir, name)
+        val responsePath = if (attachDir != null) "/var/minis/attachments/$name" else out.absolutePath
+
         val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
-        if (bmp == null) { FileOutputStream(out).use { it.write(jpeg) }; return out }
-        val scale = maxSize.toFloat() / maxOf(bmp.width, bmp.height)
+        if (bmp == null) { FileOutputStream(out).use { it.write(jpeg) }; return out to responsePath }
+        val oriented = orient(bmp, jpeg, sensorOrientation, front)
+        val scale = maxSize.toFloat() / maxOf(oriented.width, oriented.height)
         val final = if (scale < 1f)
-            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
-        else bmp
+            Bitmap.createScaledBitmap(oriented, (oriented.width * scale).toInt(), (oriented.height * scale).toInt(), true)
+        else oriented
         FileOutputStream(out).use { final.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        if (final !== bmp) final.recycle()
-        bmp.recycle()
+        if (final !== oriented) final.recycle()
+        oriented.recycle()
+        return out to responsePath
+    }
+
+    /** Caller session's own attachments host dir — see ModelUseOffloadHandler's
+     *  sessionScopedHostFile for why the global bind-mount map is not enough. */
+    private fun sessionScopedAttachments(sessionId: String?): File? {
+        if (sessionId == null) return null
+        return File(context.filesDir, "minis-sessions/$sessionId/attachments")
+    }
+
+    private fun orient(bmp: Bitmap, jpeg: ByteArray, sensorOrientation: Int, front: Boolean): Bitmap {
+        val exifOrientation = runCatching {
+            android.media.ExifInterface(java.io.ByteArrayInputStream(jpeg))
+                .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_UNDEFINED)
+        }.getOrDefault(android.media.ExifInterface.ORIENTATION_UNDEFINED)
+        val m = android.graphics.Matrix()
+        when (exifOrientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            else -> {
+                // NORMAL or UNDEFINED: no usable EXIF from the HAL.
+                if (sensorOrientation != 0) m.postRotate(sensorOrientation.toFloat())
+            }
+        }
+        if (m.isIdentity) return bmp
+        val out = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+        if (out !== bmp) bmp.recycle()
         return out
     }
 
@@ -228,6 +298,10 @@ class CameraOffloadHandler(private val context: Context) : NativeOffloadHandler 
 
               android-camera list
               android-camera photo [--camera back|front|<id>] [--max-size PX] [--flash off|auto|on|torch]
+
+            The photo lands in /var/minis/attachments (the caller session's own
+            dir); the response carries path, minis_url and host_path. Pixels are
+            saved upright (EXIF honoured, sensor-orientation fallback).
 
             Since Android 9 the camera is closed to background apps: shooting with the
             screen elsewhere needs a foreground service of type camera. Until then the

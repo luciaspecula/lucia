@@ -73,6 +73,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1112,6 +1114,9 @@ private fun RestoreTab(
                 )
             }
         }
+        // [T-lucia-state-restore] B7: the half of the move that used to be
+        // manual — scheduled tasks and sandbox scripts from the git backup.
+        StateRestoreSection(enabled = !running)
         // Tapped straight from the destinations list above — same picker, but
         // with the server already chosen.
         browsing?.let { r ->
@@ -1253,6 +1258,53 @@ private fun RestoreTab(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * [T-lucia-state-restore] One button for the state snapshot: pull
+ * state/scheduled-tasks.json + state/sandbox-scripts/ from the configured
+ * git backup and import with the skip-existing merge policy (StateRestore).
+ * Idempotent — a second press changes nothing.
+ */
+@Composable
+private fun StateRestoreSection(enabled: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val configured = remember { com.openminis.app.backup.StateRestore.isConfigured(ctx) }
+    SettingsSection(
+        header = "Состояние (Lucia)",
+        footer = "Задачи расписания и скрипты песочницы из git-бэкапа. Существующие задачи и скрипты не трогаются.",
+    ) {
+        RestoreSourceRow(
+            icon = Icons.Outlined.Cloud,
+            iconColor = Color(0xFF34C759),
+            label = if (busy) "Восстанавливаю…" else "Восстановить задачи и скрипты",
+            subtitle = if (configured) "из настроенного git-бэкапа"
+            else "git-бэкап не настроен (lucia.backup.repo / token)",
+            enabled = enabled && configured && !busy,
+            onClick = {
+                busy = true; result = null
+                scope.launch {
+                    val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { com.openminis.app.backup.StateRestore.fetchAndImport(ctx) }
+                    }
+                    result = r.fold({ it.summary() }, { "ошибка: ${it.message}" })
+                    busy = false
+                }
+            },
+            showDivider = false,
+        )
+        result?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(16.dp),
             )
         }
     }

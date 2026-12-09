@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.openminis.app.memory.MemorySettings
+import kotlinx.coroutines.launch
 
 /**
  * Lucia wave 8.3 — the owner's panel for semantic memory.
@@ -85,6 +86,9 @@ fun MemorySettingsScreen(
             Toggle("Помнить и мои ответы", s.indexAssistant) { update(s.copy(indexAssistant = it)) }
 
             HorizontalDivider()
+            ModelSection(modelAvailable)
+
+            HorizontalDivider()
             Text(
                 "Худший случай на ход: ~${s.maxChars} символов (≈${s.maxChars / 3} токенов)",
                 style = MaterialTheme.typography.labelMedium,
@@ -121,5 +125,47 @@ private fun Slide(label: String, value: Float, from: Float, to: Float, onChange:
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Slider(value = value, onValueChange = onChange, valueRange = from..to)
+    }
+}
+
+/**
+ * [T-lucia-conv-memory] Model delivery: without an .onnx in filesDir/embeddings
+ * the whole memory is an honest no-op, so the panel must offer the one-time
+ * download, not just report the absence.
+ */
+@Composable
+private fun ModelSection(initialAvailable: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var available by remember { mutableStateOf(initialAvailable) }
+    var busy by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Модель эмбеддингов", style = MaterialTheme.typography.labelMedium)
+        Text(
+            if (available) "Установлена — поиск по смыслу работает."
+            else "Не установлена: без неё память молчит. Русская модель rubert-tiny2 (~120 МБ) качается один раз, всё считается на устройстве.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (busy) {
+            Text(progress, style = MaterialTheme.typography.labelSmall)
+        } else {
+            androidx.compose.material3.Button(onClick = {
+                busy = true; error = null; progress = "скачиваю…"
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val err = com.openminis.app.embed.EmbeddingModelDownloader.download(ctx) { done, total ->
+                        progress = if (total > 0) "%.1f / %.1f МБ".format(done / 1e6, total / 1e6)
+                        else "%.1f МБ".format(done / 1e6)
+                    }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        busy = false
+                        if (err == null) { available = true; progress = "" } else error = err
+                    }
+                }
+            }) { Text(if (available) "Перекачать модель" else "Скачать модель") }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
     }
 }

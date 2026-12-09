@@ -2489,6 +2489,21 @@ class ChatViewModel(
     /** Structured agent history for the agent loop (contentParts-based). */
     private val agentHistory = mutableListOf<LLMMessage>()
 
+    // [T-lucia-conv-memory] Wave 8.3 wiring: semantic memory of past turns.
+    // The index, the settings and the screen existed; nothing called them
+    // from the message flow. One lazy index + one cached engine — cost is
+    // zero until a turn ends (index) or a loop starts with memory on (recall).
+    private val luciaConvIndex by lazy { com.openminis.app.memory.ConversationIndex(context) }
+    private val luciaEmbeddings by lazy { com.openminis.app.embed.Embeddings(context) }
+    @Volatile private var luciaEngineCache: com.openminis.app.embed.EmbeddingEngine? = null
+    private fun luciaEngine(): com.openminis.app.embed.EmbeddingEngine? {
+        luciaEngineCache?.let { return it }
+        val s = com.openminis.app.memory.MemorySettings.load(context)
+        val e = luciaEmbeddings.engine(s.model) ?: return null
+        luciaEngineCache = e
+        return e
+    }
+
     /**
      * All agent tool definitions, recomputed on each read so the memory
      * toggle gate (see [_memoryEnabled]) takes effect immediately when
@@ -5969,6 +5984,19 @@ class ChatViewModel(
         viewModelScope.launch {
             isStreaming.collect { streaming ->
                 if (!streaming) settleThinkingRows("run-ended")
+            }
+        }
+        // [T-lucia-conv-memory] Same edge, for semantic memory: index the turn
+        // that just ended (last user message + last assistant reply). One
+        // collector covers every exit by construction, like the two above.
+        // IO dispatcher: the embedder runs ONNX here, never on main.
+        viewModelScope.launch(Dispatchers.IO) {
+            var wasStreaming = false
+            isStreaming.collect { streaming ->
+                val justFinished = wasStreaming && !streaming
+                wasStreaming = streaming
+                if (!justFinished) return@collect
+                runCatching { indexTurnIntoMemory() }
             }
         }
         // [T-session-paused-badge-active-false-positive] Drive the session-list
@@ -10945,7 +10973,18 @@ class ChatViewModel(
         // that already started the next turn keeps its token.
         val turnGen = liveTurn.begin()
         try {
-            runAgentLoopBody(provider, systemPrompt, fallbackProviders, fallbackStrategy, prefill, turnGen)
+            // [T-lucia-conv-memory] Recall joins HERE: the single funnel every
+            // send path (send, rerun, retry, resume) passes through, already on
+            // Dispatchers.IO. Appended AFTER the base prompt so the static head
+            // stays byte-stable for prefix caching; the block itself is dynamic
+            // tail, like the runtime-context suffix.
+            val recall = runCatching { luciaRecallBlock() }.getOrNull()
+            val promptWithRecall = when {
+                recall == null -> systemPrompt
+                systemPrompt == null -> recall
+                else -> systemPrompt + "\n\n" + recall
+            }
+            runAgentLoopBody(provider, promptWithRecall, fallbackProviders, fallbackStrategy, prefill, turnGen)
         } catch (ce: kotlinx.coroutines.CancellationException) {
             // [stop-diag] Logged and rethrown; behaviour unchanged.
             AppLogger.info(TAG_STREAM, "[stop-diag] runAgentLoop EXIT reason=cancelled sid=$activeSessionId cause=${ce.message}")
@@ -16254,6 +16293,50 @@ class ChatViewModel(
         ToolResultWrap.persist(parts, durationsMs, { realSessionId.ifEmpty { sessionId } }) { sid, role, partsJson ->
             chatRepository.appendMessage(sid, role, partsJson).id
         }
+
+    // ─── [T-lucia-conv-memory] Wave 8.3: index + recall ───────────────────
+
+    /** Index the last user message and the last assistant reply of the turn
+     *  that just ended. Dedup by message id lives in ConversationIndex, so
+     *  re-fires (retry ladders, resumes) never double-index. Runs on IO. */
+    private fun indexTurnIntoMemory() {
+        if (isHelper || !_memoryEnabled.value) return
+        val s = com.openminis.app.memory.MemorySettings.load(context)
+        if (!s.enabled || !s.autoIndex) return
+        val engine = luciaEngine() ?: return
+        val msgs = _messages.value
+        val now = System.currentTimeMillis()
+        var added = 0
+        val user = msgs.lastOrNull { it.role == "user" && !it.isQueued }
+        if (user != null && user.content.isNotBlank() &&
+            luciaConvIndex.index(activeSessionId, user.id, now, "user", user.content, engine)) added++
+        val assistant = msgs.lastOrNull { it.role == "assistant" }
+        if (s.indexAssistant && assistant != null && assistant.content.isNotBlank() &&
+            luciaConvIndex.index(activeSessionId, assistant.id, now, "assistant", assistant.content, engine)) added++
+        if (added > 0) {
+            AppLogger.info("LuciaMemory", "[ConvMemory] indexed $added msg(s), total=${luciaConvIndex.count()} sid=${activeSessionId.take(8)}")
+        }
+    }
+
+    /** Recall block for the prompt. Called from runAgentLoop (IO), never from
+     *  buildSystemPrompt (main on the send path) — the query embed is ONNX.
+     *  Returns null when memory is off, no model is present, or nothing
+     *  clears the similarity floor: an honest silence, not a fake block. */
+    private fun luciaRecallBlock(): String? {
+        if (isHelper || !_memoryEnabled.value) return null
+        val s = com.openminis.app.memory.MemorySettings.load(context)
+        if (!s.enabled) return null
+        val query = agentHistory.lastOrNull { it.role == LLMMessage.Role.USER }?.content?.trim()
+        if (query.isNullOrBlank()) return null
+        val engine = luciaEngine() ?: return null
+        val hits = runCatching {
+            luciaConvIndex.search(query.take(2000), engine, s, activeSessionId)
+        }.getOrNull() ?: return null
+        val block = luciaConvIndex.render(hits, s.maxChars)
+        if (block.isEmpty()) return null
+        AppLogger.info("LuciaMemory", "[ConvMemory] recall ${hits.size} frag(s), ${block.length} chars sid=${activeSessionId.take(8)}")
+        return "Semantic memory of past conversations (retrieved by meaning; may be partial or stale — verify against files when it matters):\n$block"
+    }
 
     private fun buildSystemPrompt(): String? {
         // Cache-friendly layout: keep `base` byte-stable by stripping out anything
