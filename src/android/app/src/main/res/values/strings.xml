@@ -1608,6 +1608,7 @@
     <string name="backup_result_delivered">Saved on this device, and copied to %1$d of %2$d destination(s).</string>
     <string name="backup_local_removed">Local copy removed — %1$s freed on this device</string>
     <string name="backup_local_kept">Local copy kept — not every destination was verified</string>
+    <string name="backup_schedule_not_included">Scheduled tasks aren\'t part of this package — migrate them via the git backup / Restore button</string>
     <string name="backup_result_local_pending">Not saved outside this app yet. Save it to your device or share it — a backup that stays in the app is lost if Minis is removed.</string>
     <string name="backup_no_destination_hint">No destination set. The backup will stay in the app until you save or share it.</string>
     <string name="backup_save_to_device">Save to Device…</string>

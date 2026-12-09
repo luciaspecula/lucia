@@ -1346,6 +1346,7 @@
     <string name="backup_result_delivered">Сохранено на этом устройстве и скопировано в %1$d из %2$d назначений.</string>
     <string name="backup_local_removed">Локальная копия удалена — освобождено %1$s на этом устройстве</string>
     <string name="backup_local_kept">Локальная копия сохранена — не все назначения удалось проверить</string>
+    <string name="backup_schedule_not_included">Задачи расписания не входят в этот пакет — перенесите их через git-бэкап / кнопку «Восстановить»</string>
     <string name="backup_result_delivered_cleaned">Доставлено во все назначения (%1$d) и проверено. Копия на этом устройстве удалена для экономии места.</string>
     <string name="backup_ready_footer">Размер %1$s.</string>
     <string name="backup_ready_footer_excluded">Размер %1$s · файлов исключено по ограничению размера: %2$d.</string>

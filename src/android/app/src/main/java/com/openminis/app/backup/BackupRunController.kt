@@ -270,6 +270,12 @@ object BackupRunController {
                     note(app.getString(R.string.backup_result_local_pending))
                 }
 
+                // [T-lucia-backup-schedule-note] B9: the .minisbak contract
+                // (shared with iOS) carries no scheduled tasks. Say so in the
+                // record, so a restore-from-package doesn't silently lose the
+                // schedule — the git backup / StateRestore covers it instead.
+                note(app.getString(R.string.backup_schedule_not_included))
+
                 _exportReady.value = ExportResult(
                     backupId = summary.backupId,
                     packageFile = summary.packageFile,
