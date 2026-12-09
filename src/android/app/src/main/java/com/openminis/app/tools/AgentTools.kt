@@ -63,6 +63,10 @@ object AgentTools {
             if (!isHelper) add(memoryWriteDefinition())
             add(memoryGetDefinition())
         }
+        // [T-lucia-model-compact] M2 (FreeHand): compaction on the model's own
+        // call. Context management is not memory — a helper manages its own
+        // context too, so there is no isHelper gate here.
+        add(contextCompactDefinition())
         if (!isHelper && delegateEnabled) {
             add(subAgentTaskDefinition(rosterNames))
         }
@@ -113,6 +117,23 @@ object AgentTools {
                 "child_session_id",
             ),
         )
+
+    /**
+     * [T-lucia-model-compact] FreeHand M2: the model compacts its own context
+     * on its own judgment, instead of only being compacted by the harness
+     * threshold. The threshold safety net stays; this tool lets the model act
+     * BEFORE it fires, keeping what matters to its plan.
+     */
+    private fun contextCompactDefinition(): AgentToolDefinition = AgentToolDefinition(
+        name = "context_compact",
+        description = "Compact this conversation's context on your own initiative: older turns are replaced by a structured summary, recent turns stay verbatim. Use when the context meter shows you nearing the window, or when a long task's early exploration no longer matters and you want room for what comes next. Runs at the next iteration boundary, before your following request; you keep working in the same turn. The automatic threshold compaction still exists as a safety net — this tool is for acting before it fires. Optional `focus`: what the summary must preserve with priority (paths, decisions, open threads).",
+        parameters = mapOf(
+            "tool_title" to AgentToolParam("string", "A concise 5-10 word summary shown to the user on the tool block. Use the same language as the user."),
+            "focus" to AgentToolParam("string", "Optional. What the summary should preserve with priority — e.g. 'the migration plan and all file paths'. Omit for a balanced summary."),
+        ),
+        required = listOf("tool_title"),
+        propertyOrdering = listOf("tool_title", "focus"),
+    )
 
     // Aligned with iOS AIChatViewModel.swift:4982-4993
     private fun shellExecuteDefinition(): AgentToolDefinition = AgentToolDefinition(

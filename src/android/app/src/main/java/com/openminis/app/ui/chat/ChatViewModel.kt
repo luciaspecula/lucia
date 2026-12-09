@@ -5106,6 +5106,25 @@ class ChatViewModel(
 
     private fun meterK(n: Int): String = if (n >= 1000) "%.1fk".format(n / 1000.0) else n.toString()
 
+    // ---- [T-lucia-model-compact] FreeHand M2: compaction on the model's call ----
+    @Volatile private var modelCompactRequested = false
+    @Volatile private var modelCompactFocus: String? = null
+    /** Consumed by generateCompactSummary; set at the boundary, cleared after. */
+    @Volatile private var compactFocusHint: String? = null
+
+    private fun executeContextCompactTool(argsJson: String): ToolExecutionResult {
+        val focus = try { JSONObject(argsJson).optString("focus", "").trim() } catch (_: Exception) { "" }
+        modelCompactFocus = focus.ifEmpty { null }
+        modelCompactRequested = true
+        AppLogger.info(TAG, "[ModelCompact] requested by the model, focus=${modelCompactFocus?.take(80) ?: "-"}")
+        return ToolExecutionResult(
+            "Compaction scheduled: it runs at the next iteration boundary, before your following request. " +
+                "Older turns become a structured summary; recent turns stay verbatim. " +
+                "Continue your work — your next request will see the compacted context.",
+            true,
+        )
+    }
+
     /**
      * The reminder text, naming only the files actually present in this
      * request's system prompt.
@@ -5430,6 +5449,13 @@ class ChatViewModel(
                     "Write everything in past tense, framed as \"what was discussed / what " +
                     "was done\", NOT as an ongoing goal or todo list."
             )
+            // [T-lucia-model-compact] M2: the model's own focus hint, when the
+            // compaction was requested via context_compact rather than by the
+            // threshold ladder. Applies to every split of a long transcript.
+            compactFocusHint?.let {
+                append("\n\nThe agent asked to preserve with priority: ")
+                append(it)
+            }
         }
         val model = currentModel
         val contextWindow = model?.contextWindow ?: 128_000
@@ -5738,6 +5764,28 @@ class ChatViewModel(
      * must read the freshly-compacted history.
      */
     private suspend fun inLoopContextCheck(compactionsSoFar: Int): InLoopContextAction {
+        // [T-lucia-model-compact] M2: the model asked for compaction itself —
+        // honour it at this safe boundary, before the policy check. The
+        // maxInLoopCompactions cap still bounds thrash; a model request does
+        // NOT set lastInLoopCompactionMadeNoProgress (that guard is for the
+        // automatic ladder's retries, not an intentional call).
+        if (modelCompactRequested) {
+            modelCompactRequested = false
+            val focus = modelCompactFocus
+            modelCompactFocus = null
+            if (compactionsSoFar < maxInLoopCompactions) {
+                compactFocusHint = focus
+                AppLogger.info(TAG, "[ModelCompact] running model-requested compact #${compactionsSoFar + 1}")
+                val ok = awaitCompaction()
+                compactFocusHint = null
+                if (ok) {
+                    trimReplanPending = true
+                    replanTrim("model-compact", allowCollapse = true)
+                    return InLoopContextAction.COMPACTED
+                }
+                AppLogger.warning(TAG, "[ModelCompact] failed — falling through to the policy check")
+            }
+        }
         // [T-ctx-measure-outbound] Judge the request this iteration will send.
         // The provider's count for the previous one is stale the moment a
         // compaction or offload changes the history, and the one-shot "stale"
@@ -14318,6 +14366,7 @@ class ChatViewModel(
                     )
                 }
             "memory_get" -> executeMemoryGetTool(argsJson)
+            "context_compact" -> executeContextCompactTool(argsJson)
             // [T-port-user-ask] Card in the chat, then wait for the user.
             // [T-user-ask-exposure-guard] A run that does not offer the tool (the
             // setting is off, a helper / sub agent, a scheduled or other headless
