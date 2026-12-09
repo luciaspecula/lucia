@@ -55,6 +55,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- [T-lucia-cell-phone-state] A5: android-cell sims/signal read the data
+         network type, roaming and SIM info via TelephonyManager, which requires
+         READ_PHONE_STATE. Without this declaration the system cannot grant it
+         (empty dialog → instant false), so the cell report degraded to
+         "unknown". Declared 10.12 with Denis's approval; reversible. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
