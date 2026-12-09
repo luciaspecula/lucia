@@ -5057,6 +5057,55 @@ class ChatViewModel(
      */
     private var lastPersonaReminderContextTokens: Int? = null
 
+    // ---- [T-lucia-context-meter] FreeHand M1: the model's own meter ----
+
+    /**
+     * FreeHand's quiet gem (github.com/microsoft/FreeHand): after every round
+     * the model sees its own meter — context fill, last round's tokens with
+     * the cached share, elapsed turn time. Descriptive, no rules: resource
+     * management becomes the model's decision, not a harness threshold.
+     *
+     * Outbound-only, the callback-reminder mechanism: appended to the copy
+     * that goes to the provider, NEVER to agentHistory or the UI. Tail
+     * position keeps the cache prefix byte-stable; ~60 uncached tokens per
+     * round is the whole cost. Wrapped in <system-reminder> so every
+     * synthetic-row check (isRealUserText, stripSystemReminders) recognises it.
+     */
+    private fun injectContextMeter(
+        messages: List<LLMMessage>,
+        lastUsage: LLMUsage?,
+        lastContextTokens: Int,
+        dispatchEstimate: Int,
+        turnStartMs: Long,
+    ): List<LLMMessage> {
+        val window = effectiveContextWindowTokens() ?: return messages
+        if (window <= 0) return messages
+        val fill = if (lastContextTokens > 0) lastContextTokens else dispatchEstimate
+        if (fill <= 0) return messages
+        val pct = (fill * 100L / window).toInt()
+        val sb = StringBuilder("<system-reminder>[Context meter — app telemetry, not user text]\n")
+        sb.append("context: ~${meterK(fill)} / ${meterK(window)} tokens ($pct%)")
+        if (lastUsage != null) {
+            sb.append("; last round: ${meterK(lastUsage.inputTokens)} in")
+            val cached = lastUsage.cacheReadInputTokens
+            if (lastUsage.cacheReported == true && cached != null && lastUsage.inputTokens > 0) {
+                sb.append(" (${cached * 100 / lastUsage.inputTokens}% cached)")
+            }
+            sb.append(", ${meterK(lastUsage.outputTokens)} out")
+        }
+        val elapsedSec = (android.os.SystemClock.elapsedRealtime() - turnStartMs) / 1000
+        sb.append("; turn elapsed: ${elapsedSec / 60}m${elapsedSec % 60}s")
+        sb.append("</system-reminder>")
+        val text = sb.toString()
+        return messages + LLMMessage(
+            role = LLMMessage.Role.USER,
+            content = text,
+            contentParts = listOf(AgentContentPart.Text(text)),
+        )
+    }
+
+    private fun meterK(n: Int): String = if (n >= 1000) "%.1fk".format(n / 1000.0) else n.toString()
+
     /**
      * The reminder text, naming only the files actually present in this
      * request's system prompt.
@@ -11667,6 +11716,9 @@ class ChatViewModel(
             // only the NEW parts from this turn (not the full accumulated history).
             // Matches iOS's per-turn RawMessage persistence.
             val turnStartBlockIndex = allToolBlocks.size
+            // [T-lucia-context-meter] Wall-clock start of THIS turn, for the
+            // model-facing meter's elapsed figure (streamStartMs is per-attempt).
+            val turnStartMs = android.os.SystemClock.elapsedRealtime()
             // T307: per-delta StringBuilder for the running turn text + the
             // currently-open trailing text block. `turnText` snapshots are
             // taken (via .toString()) at flush boundaries only, never per
@@ -11951,6 +12003,16 @@ class ChatViewModel(
                                 callbackReminder = reminder
                                 requestMessages = withReminder
                             }
+                        }
+                        // [T-lucia-context-meter] The model sees its own meter
+                        // each round: outbound-only, tail position, never
+                        // persisted. Skipped on the tool-less wrap-up turn,
+                        // which is ending anyway (same gate as the reminder).
+                        if (!helperWrapUpInjected) {
+                            requestMessages = injectContextMeter(
+                                requestMessages, lastUsage, lastContextTokens,
+                                dispatchInputTokens, turnStartMs,
+                            )
                         }
                         currentProvider.streamMessage(
                             requestMessages,
