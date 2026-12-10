@@ -202,6 +202,27 @@
     <string name="settings_memory_subtitle">Persistent knowledge across sessions</string>
     <string name="settings_diary">Diary</string>
     <string name="settings_diary_subtitle">Daily chronicle and notes</string>
+    <string name="voice_settings_title">Voice</string>
+    <string name="voice_settings_subtitle">Local speech, on demand</string>
+    <string name="voice_mode_title">Read aloud</string>
+    <string name="voice_mode_off">Off</string>
+    <string name="voice_mode_off_desc">Never speak</string>
+    <string name="voice_mode_on_request">On request</string>
+    <string name="voice_mode_on_request_desc">Speak when asked</string>
+    <string name="voice_mode_read_aloud">Read replies</string>
+    <string name="voice_mode_read_aloud_desc">Speak each assistant reply</string>
+    <string name="voice_rate_title">Rate</string>
+    <string name="voice_pitch_title">Pitch</string>
+    <string name="voice_engine_title">Engine</string>
+    <string name="voice_engine_system">System (on-device)</string>
+    <string name="voice_engine_piper">Piper (local)</string>
+    <string name="voice_engine_piper_soon">Requires model + espeak-ng, coming soon</string>
+    <string name="voice_pick_title">Voice</string>
+    <string name="voice_pick_auto">Auto (Russian)</string>
+    <string name="voice_no_ru_voices">No on-device Russian voices found</string>
+    <string name="voice_footer_local_only">Synthesis is on-device; no audio or text leaves the phone.</string>
+    <string name="voice_preview">Preview</string>
+    <string name="voice_preview_sample">Hello, I am Lucia. This is my voice.</string>
     <!-- [T-mcp-integration-android] MCP Integrations settings entry + management screen -->
     <string name="settings_mcp">MCP Integrations</string>
     <string name="settings_mcp_subtitle">Connect Model Context Protocol servers</string>
