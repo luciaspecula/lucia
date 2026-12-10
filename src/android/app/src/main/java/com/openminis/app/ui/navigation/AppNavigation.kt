@@ -890,6 +890,24 @@ fun AppNavigation(
             )
         }
 
+        composable(
+            route = Routes.DIARY_ENTRY,
+            arguments = listOf(navArgument("entryId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val entryId = backStackEntry.arguments?.getString("entryId") ?: return@composable
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val store = remember { com.openminis.app.diary.DiaryStore(ctx) }
+            val entry = remember(entryId) { store.get(entryId) }
+            com.openminis.app.diary.DiaryEntryScreen(
+                entry = entry,
+                onBack = { navController.safePopBackStack() },
+                onDelete = {
+                    store.delete(entryId)
+                    navController.safePopBackStack()
+                },
+            )
+        }
+
         composable(Routes.SHARED_FOLDERS) {
             SharedFoldersScreen(
                 onBack = { navController.safePopBackStack() },

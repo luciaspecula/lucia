@@ -79,7 +79,19 @@ class DiaryStore(ctx: Context) : SQLiteOpenHelper(ctx, DB, null, 1) {
         return out
     }
 
-    fun get(id: String): Entry? = list(limit = 500).firstOrNull { it.id == id }
+    fun get(id: String): Entry? {
+        readableDatabase.rawQuery(
+            "SELECT id,ts,kind,title,body,source FROM entries WHERE id=? LIMIT 1",
+            arrayOf(id),
+        ).use { c ->
+            if (!c.moveToFirst()) return null
+            return Entry(
+                c.getString(0), c.getLong(1),
+                runCatching { Kind.valueOf(c.getString(2)) }.getOrDefault(Kind.NOTE),
+                c.getString(3), c.getString(4), c.getString(5),
+            )
+        }
+    }
 
     fun count(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM entries", null).use {
         if (it.moveToFirst()) it.getInt(0) else 0
