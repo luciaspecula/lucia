@@ -30,7 +30,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.util.concurrent.TimeUnit
 import com.openminis.app.provider.failOnSilentEmptyCompletion
 import com.openminis.app.provider.thinking.ThinkingRuleResolver
 
@@ -81,14 +80,10 @@ class AnthropicProvider(
     /** Use Bearer auth for custom (non-Anthropic) base URLs or OAuth. */
     private val isCustomEndpoint: Boolean = basePath != "https://api.anthropic.com"
 
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.MINUTES)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        // [T-android-stale-conn-retry-hang] Shared pool — see NetworkMonitor.
-        // Network-transition eviction must reach provider connections.
-        .connectionPool(com.openminis.app.network.NetworkMonitor.sharedLLMConnectionPool)
-        .build()
+    // [T-android-stale-conn-retry-hang] llmBuilder: shared LLM pool —
+    // network-transition eviction must reach provider connections.
+    // 600_000 ms == the historical 10-minute read timeout.
+    private val baseClient = com.openminis.app.network.NetworkHttp.llmBuilder(readTimeoutMs = 600_000).build()
 
     /** [T-net-android-phase3] Policy tag (prov:<instanceId>), set by ProviderFactory. */
     override var netTag: String? = null

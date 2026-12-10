@@ -8,11 +8,9 @@ import com.openminis.app.provider.ModelsDevApi
 import com.openminis.app.provider.ProviderModelsCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * [T-codex-dynamic-discovery GH#319] Live model discovery for the Codex OAuth
@@ -73,10 +71,9 @@ object CodexModelsApi {
      * never stall a Refresh tap for minutes. Discovery is strictly optional —
      * every failure path here has a fallback — so it gets a short leash.
      */
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val client = com.openminis.app.network.NetworkHttp.newClient(
+        connectTimeoutMs = 15_000, readTimeoutMs = 20_000,
+    )
 
     /**
      * Namespaced away from `"openai"` so a Codex discovery result and an

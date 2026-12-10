@@ -4,7 +4,6 @@ import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Fetches weather data from the Open-Meteo public API (no API key required).
@@ -16,13 +15,11 @@ object WeatherManager {
     private const val TAG = "WeatherManager"
     private const val BASE_URL = "https://api.open-meteo.com/v1/forecast"
 
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .connectionPool(okhttp3.ConnectionPool(5, 30, TimeUnit.SECONDS))
-        .build()
+    // [Wave C2] Was a private pool (5 idle / 30 s); now the shared app pool
+    // (5 idle / 5 min) so network-transition eviction reaches it too.
+    private val baseClient = com.openminis.app.network.NetworkHttp.newBuilder(
+        connectTimeoutMs = 5_000, readTimeoutMs = 8_000, callTimeoutMs = 12_000,
+    ).retryOnConnectionFailure(true).build()
 
     // [FEAT-261021-16] Follows the default route in Settings > Network; the
     // same client object when nothing is configured.

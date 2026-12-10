@@ -666,15 +666,12 @@ class OpenAIProvider private constructor(
     // or the server itself stopped emitting bytes. Each milestone goes
     // through AppLogger.info at the OkHttpEvents tag with the call's
     // identity hash so concurrent streams can be disambiguated.
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(600, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        // [T-android-stale-conn-retry-hang] Shared pool so NetworkMonitor's
-        // network-transition eviction reaches THIS client's connections —
-        // a per-client pool was never evicted, and a dead h2 tunnel through
-        // a local proxy got reused on every retry (silent infinite hang).
-        .connectionPool(com.openminis.app.network.NetworkMonitor.sharedLLMConnectionPool)
+    // [T-android-stale-conn-retry-hang] llmBuilder uses the shared LLM pool
+    // so NetworkMonitor's network-transition eviction reaches THIS client's
+    // connections — a per-client pool was never evicted, and a dead h2
+    // tunnel through a local proxy got reused on every retry (silent
+    // infinite hang). 600_000 ms == the historical 600 s read timeout.
+    private val baseClient = com.openminis.app.network.NetworkHttp.llmBuilder(readTimeoutMs = 600_000)
         .eventListenerFactory { OkHttpNetTraceListener() }
         .build()
 

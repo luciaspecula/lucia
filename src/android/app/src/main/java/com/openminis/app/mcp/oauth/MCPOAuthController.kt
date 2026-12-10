@@ -17,7 +17,6 @@ import org.json.JSONObject
 import java.io.File
 import java.net.URI
 import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -620,11 +619,12 @@ class MCPOAuthController(
         /** How long the sign-in page may stay unanswered (iOS: 300 s). */
         const val CALLBACK_TIMEOUT_MS = 300_000L
 
+        // [Wave C2] Single construction point (the app injects mcpOAuthHttp
+        // instead; this default only serves direct constructor users).
         private val defaultHttp: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .build()
+            com.openminis.app.network.NetworkHttp.newClient(
+                connectTimeoutMs = 30_000, readTimeoutMs = 30_000,
+            )
         }
 
         /** A name that is one plain file name: not blank, no path separator or

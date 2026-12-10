@@ -50,12 +50,9 @@ object NetworkUrlRequest {
      * redirect between https and http.
      */
     private val baseClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .followSslRedirects(false)
-            .connectTimeout(0, TimeUnit.MILLISECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .writeTimeout(0, TimeUnit.MILLISECONDS)
-            .build()
+        NetworkHttp.newBuilder(
+            connectTimeoutMs = 0, readTimeoutMs = 0, writeTimeoutMs = 0,
+        ).followSslRedirects(false).build()
     }
 
     /** The routed OkHttp client for [tag], or null when HttpURLConnection is used unchanged. */

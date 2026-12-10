@@ -19,7 +19,6 @@ import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import java.util.concurrent.TimeUnit
 
 // [T-provider-quota] Vendor detection, the adapter contract / registry, and
 // the active-query adapters. Port of iOS QuotaAdapters.swift.
@@ -144,12 +143,9 @@ class QuotaOkHttpTransport(private val netTag: String? = null) : QuotaHttpTransp
 
     private companion object {
         val baseClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .callTimeout(20, TimeUnit.SECONDS)
-                .cache(null)
-                .build()
+            com.openminis.app.network.NetworkHttp.newBuilder(
+                connectTimeoutMs = 10_000, readTimeoutMs = 10_000, callTimeoutMs = 20_000,
+            ).cache(null).build()
         }
     }
 

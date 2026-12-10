@@ -7,12 +7,13 @@ import com.openminis.app.provider.ProviderModelsCache
 import com.openminis.app.provider.applyUserAgentOverride
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 
 object GeminiModelsApi {
-    private val client = OkHttpClient()
+    // [Wave C2] Built by the single NetworkHttp factory (OkHttp-default
+    // timeouts, shared app connection pool).
+    private val client = com.openminis.app.network.NetworkHttp.newClient()
     private val cache = ProviderModelsCache("gemini")
 
     /**

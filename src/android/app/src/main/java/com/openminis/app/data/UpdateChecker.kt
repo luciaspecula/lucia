@@ -18,7 +18,6 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.util.concurrent.TimeUnit
 
 /**
  * Checks GitHub releases for a build newer than the running one and
@@ -85,10 +84,9 @@ object UpdateChecker {
         data class Error(val message: String) : DownloadResult()
     }
 
-    private val baseClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
+    private val baseClient = com.openminis.app.network.NetworkHttp.newClient(
+        connectTimeoutMs = 15_000, readTimeoutMs = 60_000,
+    )
 
     // [FEAT-261021-16] Follows the default route in Settings > Network; the
     // same client object when nothing is configured.

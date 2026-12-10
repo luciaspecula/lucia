@@ -8,7 +8,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 /**
  * Lucia wave 6: git as a backup destination.
@@ -117,9 +116,10 @@ class GitHubDestination(
         fun sha256(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
+        // [Wave C2] Single construction point. GitHub auth stays per-request
+        // (Bearer token header), so no interceptor is needed here.
+        fun defaultClient(): OkHttpClient = com.openminis.app.network.NetworkHttp.newClient(
+            connectTimeoutMs = 20_000, readTimeoutMs = 60_000,
+        )
     }
 }

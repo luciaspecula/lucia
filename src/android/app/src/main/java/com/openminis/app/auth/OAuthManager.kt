@@ -16,7 +16,6 @@ import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.concurrent.TimeUnit
 
 abstract class OAuthManager(
     protected val context: Context,
@@ -44,10 +43,9 @@ abstract class OAuthManager(
         )
 
         /** Shared OkHttp client for all OAuth HTTP requests (respects system proxy). */
-        internal val baseHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .build()
+        internal val baseHttpClient = com.openminis.app.network.NetworkHttp.newClient(
+            connectTimeoutMs = 15_000, readTimeoutMs = 15_000,
+        )
 
         /**
          * [T-android-oauth-log-redaction] Make an HTTP body safe to log:

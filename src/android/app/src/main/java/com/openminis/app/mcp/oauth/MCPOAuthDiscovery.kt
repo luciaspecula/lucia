@@ -11,7 +11,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * [T-mcp-oauth-signin-android] Discovery + Dynamic Client Registration for a
@@ -309,11 +308,9 @@ class MCPOAuthDiscovery(
         private const val PROBE_BODY = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"""
 
         private val defaultClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .callTimeout(30, TimeUnit.SECONDS)
-                .build()
+            com.openminis.app.network.NetworkHttp.newClient(
+                connectTimeoutMs = 20_000, readTimeoutMs = 20_000, callTimeoutMs = 30_000,
+            )
         }
 
         /**

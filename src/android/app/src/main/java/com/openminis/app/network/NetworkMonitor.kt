@@ -173,8 +173,11 @@ class NetworkMonitor {
      */
     private fun evictConnectionPool() {
         sharedLLMConnectionPool.evictAll()
+        // [Wave C2] Short-lived app requests share NetworkHttp's general
+        // pool; evict it too so stale sockets never survive a network flap.
+        NetworkHttp.sharedConnectionPool.evictAll()
         okHttpClient?.connectionPool?.evictAll()
-        Log.d(TAG, "OkHttp connection pools evicted (shared LLM pool + registered client)")
+        Log.d(TAG, "OkHttp connection pools evicted (shared LLM + app pools + registered client)")
     }
 
     /**

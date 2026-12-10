@@ -26,7 +26,6 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.URLEncoder
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -142,10 +141,9 @@ class SkillRepository(private val context: Context) {
         }
     }
 
-    private val baseHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val baseHttpClient = com.openminis.app.network.NetworkHttp.newClient(
+        connectTimeoutMs = 15_000, readTimeoutMs = 30_000,
+    )
 
     // [FEAT-261021-16] Follows the default route in Settings > Network; the
     // same client object when nothing is configured.
@@ -307,6 +305,33 @@ class SkillRepository(private val context: Context) {
         cursor.close()
         if (override != null) return override
         return _skills.value.find { it.id == skillId }?.isEnabled ?: false
+    }
+
+    /**
+     * [T-prompt-head-cache] Cheap change-detector for [skillPromptFragment],
+     * so buildSystemPrompt can cache the assembled static head instead of
+     * re-running the per-skill [isEnabledForSession] DB probe on every send.
+     * Covers every input the fragment reads:
+     *  - the in-memory skill list (structural hashCode: id/name/description/
+     *    enabled/useCount/updatedAt — a rescan, toggle or recordSkillUse
+     *    re-publishes the list and changes the hash);
+     *  - this session's override rows (one indexed query, few rows);
+     *  - the calendar day: the fragment's "recent within 7 days" tier uses a
+     *    wall-clock cutoff, so a day rollover must re-select even when the
+     *    list itself is unchanged.
+     */
+    fun promptFragmentSignature(sessionId: String): String {
+        val overrides = StringBuilder()
+        val cursor = db.rawQuery(
+            "SELECT skill_id, is_enabled FROM session_skill_overrides WHERE session_id=? ORDER BY skill_id",
+            arrayOf(sessionId)
+        )
+        while (cursor.moveToNext()) {
+            overrides.append(cursor.getString(0)).append('=').append(cursor.getInt(1)).append(',')
+        }
+        cursor.close()
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        return "${_skills.value.hashCode()}|$overrides|$day"
     }
 
     fun setSessionOverride(sessionId: String, skillId: String, enabled: Boolean) {

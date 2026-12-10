@@ -366,9 +366,9 @@ class OpenAIOAuthManager(context: Context, instanceId: String) : OAuthManager(co
      * (network may have switched between cold-start and tap-Sign-in).
      */
     private val systemAwareHttpClient: okhttp3.OkHttpClient by lazy {
-        okhttp3.OkHttpClient.Builder()
-            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        com.openminis.app.network.NetworkHttp.newBuilder(
+            connectTimeoutMs = 15_000, readTimeoutMs = 15_000,
+        )
             .proxySelector(ProxySelector.getDefault())
             .addNetworkInterceptor { chain ->
                 val req = chain.request()

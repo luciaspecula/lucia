@@ -4,7 +4,9 @@ import com.openminis.app.logging.AppLogger
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.WeakHashMap
+import java.util.concurrent.TimeUnit
 import okhttp3.Authenticator
+import okhttp3.ConnectionPool
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 
@@ -168,6 +170,79 @@ object NetworkHttp {
             entry()?.connectFailed(uri, sa, ioe) ?: base.connectFailed(uri, sa, ioe)
         }
     }
+
+    // ── [Wave C2] The one place OkHttpClient CONFIGURATION is built ──────
+    //
+    // Every OkHttp call site builds its base client through newBuilder /
+    // newClient / llmBuilder below instead of a hand-rolled
+    // OkHttpClient.Builder(), so timeouts are declared as parameters in one
+    // schema and all short-lived app requests share one connection pool
+    // (fewer sockets, and NetworkMonitor's network-transition eviction
+    // reaches them). Site-specific extras (auth/proxy/logging interceptors,
+    // event listeners, redirect policy) stay at the call site, chained on
+    // the returned Builder — the factory only owns the common part.
+
+    /**
+     * Shared pool for short-lived app requests (model lists, quota, OAuth,
+     * updates, skills, weather, backups, voice TTS). OkHttp's own defaults:
+     * 5 idle connections, 5-minute keep-alive. Evicted by
+     * [NetworkMonitor.evictConnectionPool] on network transitions.
+     */
+    val sharedConnectionPool = ConnectionPool()
+
+    /**
+     * [T-android-stale-conn-retry-hang] Shared pool for the long-lived LLM
+     * streaming clients (OpenAI / Anthropic / Gemini). Kept separate from
+     * [sharedConnectionPool] so a burst of short app calls can never recycle
+     * the idle h2 tunnels the streams rely on; evicted on network
+     * transitions (moved here from NetworkMonitor, which still exposes it
+     * under its old name).
+     */
+    val sharedLLMConnectionPool = ConnectionPool(5, 5, TimeUnit.MINUTES)
+
+    /**
+     * A builder pre-set with the app's common configuration. The defaults
+     * are OkHttp's own (10 s connect / read / write, no call timeout), so
+     * `newClient()` is behaviourally a plain `OkHttpClient()` except for the
+     * shared pool; every site passes its historical timeouts explicitly.
+     * Dispatchers stay per-client on purpose: a shared dispatcher's global
+     * 64-call cap would let long SSE streams starve short app requests.
+     */
+    fun newBuilder(
+        connectTimeoutMs: Long = 10_000,
+        readTimeoutMs: Long = 10_000,
+        writeTimeoutMs: Long = 10_000,
+        callTimeoutMs: Long = 0,
+        connectionPool: ConnectionPool = sharedConnectionPool,
+    ): OkHttpClient.Builder = OkHttpClient.Builder()
+        .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
+        .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+        .writeTimeout(writeTimeoutMs, TimeUnit.MILLISECONDS)
+        .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
+        .connectionPool(connectionPool)
+
+    /** [newBuilder] finished in one call, for sites without extra tuning. */
+    fun newClient(
+        connectTimeoutMs: Long = 10_000,
+        readTimeoutMs: Long = 10_000,
+        writeTimeoutMs: Long = 10_000,
+        callTimeoutMs: Long = 0,
+        connectionPool: ConnectionPool = sharedConnectionPool,
+    ): OkHttpClient = newBuilder(connectTimeoutMs, readTimeoutMs, writeTimeoutMs, callTimeoutMs, connectionPool).build()
+
+    /**
+     * Base for an LLM streaming provider: 30 s connect / write, a long read
+     * timeout for SSE idle gaps, and [sharedLLMConnectionPool] so
+     * network-transition eviction reaches the streams. Callers chain their
+     * own extras (e.g. OpenAI's net-trace event listener) before build().
+     */
+    fun llmBuilder(readTimeoutMs: Long): OkHttpClient.Builder =
+        newBuilder(
+            connectTimeoutMs = 30_000,
+            readTimeoutMs = readTimeoutMs,
+            writeTimeoutMs = 30_000,
+            connectionPool = sharedLLMConnectionPool,
+        )
 
     /** Tests only. */
     internal fun clearCacheForTest() = synchronized(cache) { cache.clear() }

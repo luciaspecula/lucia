@@ -8,13 +8,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -149,10 +147,9 @@ object OpenRouterOAuthManager {
             .replace("=", "")
     }
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    private val client = com.openminis.app.network.NetworkHttp.newClient(
+        connectTimeoutMs = 15_000, readTimeoutMs = 15_000,
+    )
 
     /** [FEAT-261021-16] [netTag]: the instance's Settings > Network tag. */
     private fun exchangeCode(code: String, verifier: String, netTag: String): String {

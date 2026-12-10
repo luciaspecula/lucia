@@ -11,13 +11,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
 object OpenRouterModelsApi {
-    private val client = OkHttpClient()
+    // [Wave C2] Built by the single NetworkHttp factory (OkHttp-default
+    // timeouts, shared app connection pool).
+    private val client = com.openminis.app.network.NetworkHttp.newClient()
     // [T-openrouter-voice-catalog] "-v2": entries saved before the speech /
     // transcription catalogs were merged in hold no voice models and no
     // voiceRole, and would otherwise be served for up to 7 more days — the

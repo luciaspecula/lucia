@@ -13,7 +13,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * [T-android-provider-voice] VoiceProvider base class — Android port of iOS
@@ -66,11 +65,9 @@ open class VoiceProvider(
         private const val TAG = "VoiceProvider"
 
         /** TTS responses can be large and slow — generous timeouts (iOS: 120s). */
-        val httpClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
-            .writeTimeout(120, TimeUnit.SECONDS)
-            .build()
+        val httpClient: OkHttpClient = com.openminis.app.network.NetworkHttp.newClient(
+            connectTimeoutMs = 30_000, readTimeoutMs = 120_000, writeTimeoutMs = 120_000,
+        )
 
         /**
          * Reduce a language tag (e.g. "zh-CN", "zh-Hans-CN", "en") to its
