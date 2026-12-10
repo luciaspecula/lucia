@@ -1,32 +1,37 @@
 package com.openminis.app.speech
 
 import android.content.Context
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import com.openminis.app.logging.AppLogger
-import java.util.Locale
-import java.util.UUID
 
 /**
- * [T-lucia-voice-8.5] Wave 8.5 — [VoiceEngine] backed by Android's
- * android.speech.tts.TextToSpeech, strictly with an INSTALLED on-device
- * voice (never `isNetworkConnectionRequired`, never a cloud engine).
+ * [T-lucia-voice-8.5][T-lucia-voice-b1] Wave B1 — [VoiceEngine] backed by
+ * Android's TextToSpeech, strictly with an INSTALLED on-device voice (never
+ * `isNetworkConnectionRequired`, never a cloud engine).
  *
- * Lazy by design: no TextToSpeech instance exists until the first [speak].
- * [VoiceManager] calls [release] after an idle window so the bound TTS
- * service does not sit in memory (or keep the device warm) between uses.
+ * Consolidation: this used to be a SECOND full Android-TTS wrapper (~200
+ * lines duplicating lazy bind, pre-init buffering, UtteranceProgressListener,
+ * rate/pitch/voice application and shutdown from [TextToSpeechManager]).
+ * It is now a THIN ADAPTER over [TextToSpeechManager] — the single low-level
+ * TTS class in the app — translating the [VoiceSettings] domain onto it:
  *
- * Threading: every TTS call happens on the MAIN thread (the engine's binder
- * callbacks are marshalled there too), so `tts`, the pre-init queue and the
- * busy flag need no cross-thread locking beyond @Volatile reads from the
- * manager's idle check.
+ *  - rate/pitch  → the manager's setters, clamped by [VoiceSettings.clampRate]
+ *    / [VoiceSettings.clampPitch] (the settings-domain clamp, one place);
+ *  - voiceId     → [TextToSpeechManager.preferredVoiceName];
+ *  - null voiceId→ [TextToSpeechManager.preferredVoiceLanguage] = "ru":
+ *    best installed offline ru voice by quality, degrading to Locale("ru")
+ *    — the exact 8.5 policy, now implemented once inside the manager;
+ *  - QUEUE_FLUSH semantics, pre-init buffering and busy tracking come from
+ *    the manager (speak buffers until onInit, isSpeaking flips on completion).
  *
- * This class is intentionally separate from the older [TextToSpeechManager]
- * (which drives the streaming ReadAloudPlayer path): the 8.5 foundation is
- * request-scoped and idle-released, while that one is a long-lived player.
+ * Lazy by design: no TextToSpeech instance exists until the first [speak]
+ * (throwaway probe instances from VoiceManager.availableVoices stay free).
+ * [VoiceManager] calls [release] after the shared idle window.
+ *
+ * Threading: every call is posted to MAIN, matching both the manager's
+ * confinement and the facade's; the manager's own binder-thread marshalling
+ * handles the rest.
  */
 class SystemTtsEngine(context: Context) : VoiceEngine {
 
@@ -37,138 +42,45 @@ class SystemTtsEngine(context: Context) : VoiceEngine {
     private val appContext: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
-    @Volatile
-    private var tts: TextToSpeech? = null
-
-    @Volatile
-    private var ready = false
-
-    @Volatile
-    private var initFailed = false
-
-    @Volatile
-    private var speaking = false
-
-    /** Text that arrived while the engine was still binding. Flushed on init. */
-    private val pending = mutableListOf<String>()
-
-    /** Last settings applied to the bound engine — avoids re-setting voice each call. */
-    private var appliedVoiceKey: String? = null
+    /** Live manager; null until first speak / after idle release. Main-only. */
+    private var manager: TextToSpeechManager? = null
 
     override val id: String get() = VoiceEngineKind.SYSTEM.id
 
     override val isAvailable: Boolean
-        get() = !initFailed
+        get() = manager?.initFailed != true
 
     override val isBusy: Boolean
-        get() = speaking || pending.isNotEmpty() || (tts != null && !ready && !initFailed)
+        get() = manager?.let {
+            // Speaking or queued (isSpeaking covers the pre-init buffer too),
+            // or still binding — never release mid-utterance.
+            it.isSpeaking.value || (!it.isInitialized && !it.initFailed)
+        } == true
 
     override fun speak(text: String, settings: VoiceSettings) {
         if (text.isBlank()) return
-        main.post { speakOnMain(text, settings) }
-    }
-
-    private fun speakOnMain(text: String, settings: VoiceSettings) {
-        if (initFailed) {
-            AppLogger.warning(TAG, "speak dropped: engine init previously failed")
-            return
-        }
-        val engine = tts
-        if (engine == null) {
-            // First use: bind lazily; the utterance waits for onInit.
-            pending.clear()
-            pending.add(text)
-            lastSettings = settings
-            tts = TextToSpeech(appContext) { status ->
-                main.post { onInit(status) }
+        main.post {
+            val m = manager ?: TextToSpeechManager().also {
+                it.init(appContext)
+                manager = it
             }
-            return
-        }
-        if (!ready) {
-            pending.clear() // speak() semantics: flush whatever came before
-            pending.add(text)
-            lastSettings = settings
-            return
-        }
-        applySettings(engine, settings)
-        val rc = runCatching {
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), UUID.randomUUID().toString())
-        }.getOrDefault(TextToSpeech.ERROR)
-        if (rc != TextToSpeech.SUCCESS) {
-            AppLogger.warning(TAG, "speak rejected by engine (rc=$rc len=${text.length})")
-            speaking = false
-        }
-    }
-
-    private var lastSettings: VoiceSettings = VoiceSettings()
-
-    private fun onInit(status: Int) {
-        val engine = tts ?: return // released while binding
-        if (status != TextToSpeech.SUCCESS) {
-            initFailed = true
-            pending.clear()
-            AppLogger.warning(TAG, "TTS init failed (status=$status) — no usable system engine")
-            return
-        }
-        ready = true
-        runCatching {
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    main.post { speaking = true }
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    main.post { speaking = false }
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    main.post { speaking = false }
-                }
-
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    main.post { speaking = false }
-                }
-            })
-        }
-        val queued = pending.toList()
-        pending.clear()
-        for (t in queued) speakOnMain(t, lastSettings)
-    }
-
-    private fun applySettings(engine: TextToSpeech, settings: VoiceSettings) {
-        runCatching { engine.setSpeechRate(settings.rate.coerceIn(0.5f, 2.0f)) }
-        runCatching { engine.setPitch(settings.pitch.coerceIn(0.5f, 2.0f)) }
-        val key = settings.voiceId ?: "<auto-ru>"
-        if (key == appliedVoiceKey) return
-        // Voice enumeration can throw on some OEM engines — degrade to locale.
-        val onDevice = runCatching { engine.voices.orEmpty() }
-            .getOrDefault(emptySet())
-            .filter {
-                !it.isNetworkConnectionRequired &&
-                    it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+            if (m.initFailed) {
+                AppLogger.warning(TAG, "speak dropped: engine init previously failed")
+                return@post
             }
-        val chosen = settings.voiceId?.let { wanted -> onDevice.firstOrNull { it.name == wanted } }
-            ?: onDevice.filter { it.locale.language == "ru" }.maxByOrNull { it.quality }
-        if (chosen != null) {
-            val rc = runCatching { engine.setVoice(chosen) }.getOrDefault(TextToSpeech.ERROR)
-            if (rc == TextToSpeech.SUCCESS) {
-                appliedVoiceKey = key
-                return
-            }
+            m.speechRate = VoiceSettings.clampRate(settings.rate)
+            m.speechPitch = VoiceSettings.clampPitch(settings.pitch)
+            // Explicit pick wins; otherwise the best installed on-device ru
+            // voice (see preferredVoiceLanguage) — never a network voice.
+            m.preferredVoiceName = settings.voiceId
+            m.preferredVoiceLanguage = "ru"
+            // QUEUE_FLUSH + pre-init buffering live in the manager.
+            m.speak(text)
         }
-        // Fallback: plain locale — still resolved to an installed offline voice
-        // by the engine itself (LANG_MISSING_DATA would surface as speak rc).
-        runCatching { engine.setLanguage(Locale("ru")) }
-        appliedVoiceKey = key
     }
 
     override fun stop() {
-        main.post {
-            pending.clear()
-            runCatching { tts?.stop() }
-            speaking = false
-        }
+        main.post { manager?.stop() }
     }
 
     override suspend fun availableVoices(): List<VoiceOption> =
@@ -180,17 +92,10 @@ class SystemTtsEngine(context: Context) : VoiceEngine {
 
     override fun release() {
         main.post {
-            pending.clear()
-            speaking = false
-            ready = false
-            appliedVoiceKey = null
-            val engine = tts
-            tts = null
-            if (engine != null) {
-                runCatching { engine.stop() }
-                runCatching { engine.shutdown() }
-                AppLogger.info(TAG, "TTS released after idle")
-            }
+            val m = manager ?: return@post
+            manager = null
+            m.shutdown()
+            AppLogger.info(TAG, "TTS released after idle")
         }
     }
 }

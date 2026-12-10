@@ -99,15 +99,8 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
-    private var isPaused = false
     private var pendingTexts = mutableListOf<String>()
     private var pausedAtIndex = 0
-
-    /**
-     * Rolling buffer of partial-streaming text that hasn't hit a sentence
-     * boundary yet. Cleared by [flush] or [stop]. See [appendText].
-     */
-    private val sentenceBuffer = StringBuilder()
 
     var speechRate: Float = 1.0f
         set(value) {
@@ -246,11 +239,9 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
             return
         }
 
-        isPaused = false
         pendingTexts.clear()
         pendingTexts.add(text)
         pausedAtIndex = 0
-        sentenceBuffer.setLength(0)
 
         autoDetectAndSetLanguage(text)
 
@@ -308,52 +299,6 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
     }
 
     /**
-     * Feed a chunk of streaming AI output. Any complete sentences the chunk
-     * produces (boundary characters: `。！？.!?\n` — same set as iOS
-     * `extractNewSentences` in AIChatViewModel) are immediately enqueued for
-     * TTS via [speakQueued], so the first sentence starts speaking the moment
-     * its terminator arrives instead of waiting for the full response.
-     *
-     * Incomplete tail text stays in [sentenceBuffer] until the next call, or
-     * until [flush] runs at stream end.
-     *
-     * Safe to call before [init]/onInit — chunks are still split; the TTS
-     * engine simply drops them if not yet ready (speakQueued guards).
-     */
-    fun appendText(chunk: String) {
-        if (chunk.isEmpty()) return
-        sentenceBuffer.append(chunk)
-        val sentences = extractCompleteSentences(sentenceBuffer)
-        if (sentences.isEmpty()) return
-        for (sentence in sentences) {
-            speakQueued(sentence)
-        }
-    }
-
-    /**
-     * Emit the remaining buffered tail (a sentence fragment with no trailing
-     * punctuation) as a final utterance. Call at the end of a streaming
-     * response. Mirrors iOS's post-stream "flush remaining speech" logic.
-     */
-    fun flush() {
-        if (sentenceBuffer.isEmpty()) return
-        val tail = sentenceBuffer.toString().trim()
-        sentenceBuffer.setLength(0)
-        if (tail.isNotEmpty()) {
-            speakQueued(tail)
-        }
-    }
-
-    /**
-     * [T-android-tts-intranumber-guard] Delegates to the shared
-     * [SpeechSentenceSplitter] so this path and [ReadAloudPlayer] apply the same
-     * terminator set AND the same intra-number guards ("3.14" is never cut into
-     * "3." + "14").
-     */
-    private fun extractCompleteSentences(buffer: StringBuilder): List<String> =
-        SpeechSentenceSplitter.extractCompleteSentences(buffer)
-
-    /**
      * Stops all speech immediately.
      */
     fun stop() {
@@ -361,40 +306,12 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
         // [T-android-tts-locale GH#324] One explicit `--voice` utterance must
         // not pin the language for every later one.
         explicitLocale = null
-        isPaused = false
         pendingTexts.clear()
         pausedAtIndex = 0
-        sentenceBuffer.setLength(0)
         // A stop while the engine is still binding must also drop the buffered
         // utterances, or they'd blurt out the moment onInit lands.
         synchronized(queueLock) { preInitQueue.clear() }
         _isSpeaking.value = false
-    }
-
-    /**
-     * Toggles pause/resume. Since Android TTS doesn't natively support pause,
-     * this stops playback and tracks position for manual resume.
-     */
-    fun togglePause() {
-        if (isPaused) {
-            // Resume: replay remaining texts from where we paused
-            isPaused = false
-            if (pausedAtIndex < pendingTexts.size) {
-                val remaining = pendingTexts.subList(pausedAtIndex, pendingTexts.size)
-                remaining.forEachIndexed { index, text ->
-                    autoDetectAndSetLanguage(text)
-                    val params = buildSpeechParams()
-                    val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                    tts?.speak(text, queueMode, params, generateUtteranceId())
-                }
-                _isSpeaking.value = true
-            }
-        } else {
-            // Pause: stop and mark position
-            isPaused = true
-            tts?.stop()
-            _isSpeaking.value = false
-        }
     }
 
     /**
@@ -439,6 +356,19 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
     @Volatile
     var preferredVoiceName: String? = null
 
+    /**
+     * [T-lucia-voice-b1] Wave B1 — preferred on-device voice LANGUAGE (e.g.
+     * "ru"), used when no [preferredVoiceName] is picked: the best installed
+     * offline voice of that language by quality, degrading to the bare
+     * locale. This is the voice-choice policy that used to be duplicated in
+     * SystemTtsEngine.applySettings; it now lives HERE, in the single
+     * Android-TTS wrapper, and SystemTtsEngine is a thin adapter that sets
+     * this to "ru". Null (the default) keeps the per-utterance language
+     * auto-detection the read-aloud / android-speak paths rely on.
+     */
+    @Volatile
+    var preferredVoiceLanguage: String? = null
+
     private fun autoDetectAndSetLanguage(text: String) {
         preferredVoiceName?.let { wanted ->
             val v = runCatching { tts?.voices?.firstOrNull { it.name == wanted } }.getOrNull()
@@ -453,6 +383,26 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
         // [T-android-tts-locale GH#324] An explicit caller choice outranks
         // detection — see [explicitLocale] for why this guard has to exist.
         explicitLocale?.let { applyResolvedLocale(it); return }
+
+        // [T-lucia-voice-b1] Language preference (facade engines): best
+        // installed on-device voice of that language, else the bare locale.
+        // Moved verbatim from SystemTtsEngine.applySettings so the choice is
+        // implemented once. Enumeration can throw on some OEM engines.
+        preferredVoiceLanguage?.let { lang ->
+            val onDevice = runCatching { tts?.voices.orEmpty() }
+                .getOrDefault(emptySet())
+                .filter {
+                    !it.isNetworkConnectionRequired &&
+                        it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+                }
+            val best = onDevice.filter { it.locale.language == lang }.maxByOrNull { it.quality }
+            if (best != null) {
+                val rc = runCatching { tts?.setVoice(best) }.getOrDefault(TextToSpeech.ERROR)
+                if (rc == TextToSpeech.SUCCESS) return
+            }
+            applyResolvedLocale(Locale(lang))
+            return
+        }
 
         applyResolvedLocale(TtsLocaleResolver.resolve(text, savedAppLanguageTag()))
     }
@@ -511,11 +461,13 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
             override fun onDone(utteranceId: String?) {
                 // [T-android-tts-init-thread] Progress callbacks arrive on a
                 // binder thread. This used to bump pausedAtIndex and read
-                // pendingTexts.size straight from there, while togglePause()
-                // takes a subList VIEW of that same list on main — a
-                // concurrent stop() clearing it makes the view throw. Confine
-                // both to the main thread so pendingTexts/pausedAtIndex have a
-                // single owner.
+                // pendingTexts.size straight from there, while main-thread
+                // callers mutate that same list — a concurrent stop()
+                // clearing it raced the read. Confine both to the main
+                // thread so pendingTexts/pausedAtIndex have a single owner.
+                // [T-lucia-voice-b1] The dead togglePause() pause/resume
+                // bookkeeping was removed: per-message play/pause lives in
+                // the playback layer (ChatScreen gutter + ReadAloudPlayer).
                 Handler(Looper.getMainLooper()).post {
                     pausedAtIndex++
                     // Only mark as not speaking if nothing else is queued

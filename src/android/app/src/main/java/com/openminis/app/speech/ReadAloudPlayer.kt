@@ -62,7 +62,36 @@ import kotlin.coroutines.resume
 class ReadAloudPlayer(context: Context) {
 
     private val appContext = context.applicationContext
-    private val system = TextToSpeechManager().also { it.init(appContext) }
+
+    /**
+     * [T-lucia-voice-b1] Wave B1 — the system engine binds LAZILY on the
+     * first system utterance (constructing the player no longer spins up a
+     * TextToSpeech service) and is released after the facade's idle window
+     * via the shared [VoiceIdleRelease] — the same policy [VoiceManager]
+     * applies to its request-scoped engines. The `system` accessor keeps
+     * every call site (and the pinned source guards) unchanged.
+     */
+    private var systemEngine: TextToSpeechManager? = null
+    private val system: TextToSpeechManager
+        get() = systemEngine ?: TextToSpeechManager().also {
+            it.init(appContext)
+            systemEngine = it
+        }
+
+    /** Idle release of the lazily-bound system engine (main-thread confined). */
+    private val systemIdle = VoiceIdleRelease(
+        isBusy = { pending.get() > 0 || systemEngine?.isSpeaking?.value == true },
+        onRelease = {
+            systemEngine?.let {
+                it.shutdown()
+                systemEngine = null
+                AppLogger.info(
+                    TAG,
+                    "system TTS released after ${VoiceManager.IDLE_SHUTDOWN_MS / 1000}s idle",
+                )
+            }
+        },
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = Channel<String>(Channel.UNLIMITED)
@@ -187,6 +216,9 @@ class ReadAloudPlayer(context: Context) {
                 if (pending.decrementAndGet() <= 0) {
                     _isSpeaking.value = false
                     if (ownsCapsule()) VoiceOutputState.isSpeaking.value = false
+                    // [T-lucia-voice-b1] Queue drained — start the idle window;
+                    // a new utterance before it fires re-arms via isBusy.
+                    systemIdle.arm()
                 }
             }
         }
@@ -328,7 +360,8 @@ class ReadAloudPlayer(context: Context) {
 
         playbackFinisher?.invoke()
         releasePlayer()
-        system.stop()
+        systemEngine?.stop()
+        systemIdle.arm()
         focus.releaseNow(this)
         pending.set(0)
         _isSpeaking.value = false
@@ -365,7 +398,8 @@ class ReadAloudPlayer(context: Context) {
         // MediaPlayer will never deliver.
         playbackFinisher?.invoke()
         releasePlayer()
-        system.stop()
+        systemEngine?.stop()
+        systemIdle.arm()
         // [T-readaloud-focus] Stop / mute / disable / dispose: no grace.
         focus.releaseNow(this)
         pending.set(0)
@@ -382,7 +416,9 @@ class ReadAloudPlayer(context: Context) {
         worker?.cancel()
         queue.close()
         scope.cancel()
-        system.shutdown()
+        systemIdle.cancel()
+        systemEngine?.shutdown()
+        systemEngine = null
         systemBoost.release()
         // Deregister by identity: removing a mid-stack player leaves the rest
         // intact, and dropping the top hands the capsule back to the player
@@ -436,7 +472,7 @@ class ReadAloudPlayer(context: Context) {
         AppLogger.error(
             TAG,
             "read-aloud produced NO audio: providerConfigured=$providerConfigured " +
-                "systemEngine=${if (system.initFailed) "init-failed" else "unavailable"}",
+                "systemEngine=${if (systemEngine?.initFailed == true) "init-failed" else "unavailable"}",
         )
         if (unavailableNotified) return
         unavailableNotified = true

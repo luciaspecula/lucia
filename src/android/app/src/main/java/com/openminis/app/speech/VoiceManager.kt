@@ -40,7 +40,21 @@ object VoiceManager {
     /** Live engine instance; null while idle-released. Main-thread only. */
     private var engine: VoiceEngine? = null
 
-    private val idleCheck = Runnable { onIdleTimeout() }
+    /**
+     * [T-lucia-voice-b1] Idle release now lives in the shared
+     * [VoiceIdleRelease] — the same policy also guards the playback layer's
+     * system engine inside [ReadAloudPlayer].
+     */
+    private val idle = VoiceIdleRelease(
+        isBusy = { engine?.isBusy == true },
+        onRelease = {
+            engine?.let {
+                it.release()
+                engine = null
+                AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
+            }
+        },
+    )
 
     /** Lightweight: store the app context, create nothing. */
     fun attach(context: Context) {
@@ -104,7 +118,7 @@ object VoiceManager {
                 engine = e
             }
             e.speak(text, s)
-            armIdleCheck()
+            idle.arm()
         }
     }
 
@@ -146,7 +160,7 @@ object VoiceManager {
     fun stop() {
         main.post {
             engine?.stop()
-            armIdleCheck()
+            idle.arm()
         }
     }
 
@@ -174,7 +188,7 @@ object VoiceManager {
             main.post {
                 engine?.release()
                 engine = null
-                main.removeCallbacks(idleCheck)
+                idle.cancel()
             }
         }
     }
@@ -199,22 +213,16 @@ object VoiceManager {
         appContext?.let { VoiceSettings.setPiperVoice(it, voiceId) }
     }
 
-    // ── Idle release ───────────────────────────────────────────────────────
+    // ── Playback layer entry point ─────────────────────────────────────────
 
-    private fun armIdleCheck() {
-        main.removeCallbacks(idleCheck)
-        main.postDelayed(idleCheck, IDLE_SHUTDOWN_MS)
-    }
-
-    private fun onIdleTimeout() {
-        val e = engine ?: return
-        if (e.isBusy) {
-            // Still speaking (long reply) — check again later, don't cut it.
-            armIdleCheck()
-            return
-        }
-        e.release()
-        engine = null
-        AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
-    }
+    /**
+     * [T-lucia-voice-b1] Wave B1 — the facade is the single creation point
+     * for the read-aloud playback layer (reply streaming in ChatScreen and
+     * the lazy selection/gutter player). The player itself is cheap to
+     * construct: its system TTS engine binds lazily on the first utterance
+     * and is idle-released through the same [VoiceIdleRelease] policy this
+     * facade uses for its request-scoped engines.
+     */
+    fun createReadAloudPlayer(context: Context): ReadAloudPlayer =
+        ReadAloudPlayer(context.applicationContext)
 }

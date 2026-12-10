@@ -54,6 +54,17 @@ data class VoiceSettings(
     companion object {
         const val PREFS = "lucia_voice"
 
+        /**
+         * [T-lucia-voice-b1] Wave B1 — the ONE rate/pitch clamp for the voice
+         * settings domain. Previously the same coerceIn(0.5f, 2.0f) was
+         * repeated in load/save/setRate/setPitch AND re-applied inside
+         * SystemTtsEngine; every settings-side site now goes through here.
+         * (TextToSpeechManager keeps its wider 0.1..3 engine-side clamp —
+         * that is the android-speak CLI contract, not the settings domain.)
+         */
+        fun clampRate(v: Float): Float = v.coerceIn(0.5f, 2.0f)
+        fun clampPitch(v: Float): Float = v.coerceIn(0.5f, 2.0f)
+
         private const val KEY_MODE = "mode"
         private const val KEY_RATE = "rate"
         private const val KEY_PITCH = "pitch"
@@ -67,8 +78,8 @@ data class VoiceSettings(
             val d = VoiceSettings()
             return VoiceSettings(
                 mode = VoiceMode.from(p.getString(KEY_MODE, d.mode.id)),
-                rate = p.getFloat(KEY_RATE, d.rate).coerceIn(0.5f, 2.0f),
-                pitch = p.getFloat(KEY_PITCH, d.pitch).coerceIn(0.5f, 2.0f),
+                rate = clampRate(p.getFloat(KEY_RATE, d.rate)),
+                pitch = clampPitch(p.getFloat(KEY_PITCH, d.pitch)),
                 voiceId = p.getString(KEY_VOICE_ID, null)?.takeIf { it.isNotBlank() },
                 engine = VoiceEngineKind.from(p.getString(KEY_ENGINE, d.engine.id)),
                 piperVoice = PiperModelManager.normalize(p.getString(KEY_PIPER_VOICE, d.piperVoice)),
@@ -80,8 +91,8 @@ data class VoiceSettings(
                 .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_MODE, s.mode.id)
-                .putFloat(KEY_RATE, s.rate.coerceIn(0.5f, 2.0f))
-                .putFloat(KEY_PITCH, s.pitch.coerceIn(0.5f, 2.0f))
+                .putFloat(KEY_RATE, clampRate(s.rate))
+                .putFloat(KEY_PITCH, clampPitch(s.pitch))
                 .putString(KEY_VOICE_ID, s.voiceId?.takeIf { it.isNotBlank() })
                 .putString(KEY_ENGINE, s.engine.id)
                 .putString(KEY_PIPER_VOICE, PiperModelManager.normalize(s.piperVoice))
@@ -93,10 +104,10 @@ data class VoiceSettings(
             save(ctx, load(ctx).copy(mode = mode))
 
         fun setRate(ctx: Context, rate: Float) =
-            save(ctx, load(ctx).copy(rate = rate.coerceIn(0.5f, 2.0f)))
+            save(ctx, load(ctx).copy(rate = clampRate(rate)))
 
         fun setPitch(ctx: Context, pitch: Float) =
-            save(ctx, load(ctx).copy(pitch = pitch.coerceIn(0.5f, 2.0f)))
+            save(ctx, load(ctx).copy(pitch = clampPitch(pitch)))
 
         fun setVoice(ctx: Context, voiceId: String?) =
             save(ctx, load(ctx).copy(voiceId = voiceId))

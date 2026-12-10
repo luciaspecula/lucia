@@ -4,14 +4,16 @@ import android.content.Context
 import com.openminis.app.speech.ReadAloudPlayer
 
 /**
- * [T-android-selection-readaloud] Defers [ReadAloudPlayer] construction until
- * something is actually spoken.
+ * [T-android-selection-readaloud][T-lucia-voice-b1] Defers [ReadAloudPlayer]
+ * construction until something is actually spoken.
  *
- * Constructing the player binds an Android TextToSpeech engine (see
- * `TextToSpeechManager.init`), so building one eagerly for every ChatScreen
- * would pay that cost for the large majority of sessions that never use the
- * selection toolbar's Read Aloud action. [shutdown] is safe to call when
- * nothing was ever created.
+ * Wave B1: the player is created through the [com.openminis.app.speech.VoiceManager]
+ * facade (the single creation point for the playback layer) and is itself
+ * cheap now — its system TTS engine binds lazily on the first utterance and
+ * is idle-released by the facade's shared idle policy. This wrapper still
+ * defers the player's scope/channel allocation for the large majority of
+ * sessions that never use the selection toolbar / gutter Read Aloud action.
+ * [shutdown] is safe to call when nothing was ever created.
  */
 internal class LazyReadAloudPlayer(context: Context) {
 
@@ -31,7 +33,8 @@ internal class LazyReadAloudPlayer(context: Context) {
         if (text.isBlank()) return
         com.openminis.app.speech.VoiceOutputState.activateForExplicitReadAloud()
         val p = player ?: synchronized(this) {
-            player ?: ReadAloudPlayer(appContext).also { player = it }
+            player ?: com.openminis.app.speech.VoiceManager.createReadAloudPlayer(appContext)
+                .also { player = it }
         }
         p.speak(text)
     }

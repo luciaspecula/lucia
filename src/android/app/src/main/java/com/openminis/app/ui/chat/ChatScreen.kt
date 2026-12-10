@@ -7715,7 +7715,7 @@ fun ChatScreen(
                             // fallback) instead of always using the on-device
                             // engine, and sanitizes Markdown before speaking.
                             val replyTts = remember {
-                                com.openminis.app.speech.ReadAloudPlayer(context)
+                                com.openminis.app.speech.VoiceManager.createReadAloudPlayer(context)
                             }
                             // The previous bare TextToSpeechManager() was never
                             // shut down, leaking an engine binding on every
