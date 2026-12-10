@@ -37,6 +37,14 @@ internal class LazyReadAloudPlayer(context: Context) {
     }
 
     /**
+     * [T-listen-gutter-button] Whether the underlying player (if ever built)
+     * is currently speaking. Cheap, synchronous, never binds an engine — the
+     * per-message "Прослушать" gutter button polls this while a message is
+     * playing so its Pause icon flips back to VolumeUp when playback ends.
+     */
+    fun isSpeakingNow(): Boolean = player?.isSpeaking?.value ?: false
+
+    /**
      * [T-android-readaloud-stop-stale] Stop whatever is currently being read.
      *
      * Deliberately does NOT bind an engine: if nothing has ever been spoken

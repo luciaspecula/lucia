@@ -102,6 +102,7 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AppShortcut
 import androidx.compose.material.icons.filled.ArrowCircleUp
@@ -4548,6 +4549,57 @@ fun ChatScreen(
                 DisposableEffect(selectionReader) {
                     onDispose { selectionReader.shutdown() }
                 }
+                // [T-listen-gutter-button] Visible per-message "Прослушать"
+                // button in a thin right gutter beside assistant text, shown
+                // only when the voice mode is ON_REQUEST ("по запросу") and
+                // the message is not streaming. Tapping speaks the WHOLE
+                // message through the same screen-scoped selectionReader;
+                // tapping the playing message's Pause icon stops it.
+                //
+                // Which message is currently playing — drives the play↔pause
+                // icon swap and guarantees only ONE message shows Pause.
+                var playingMessageId by remember { mutableStateOf<String?>(null) }
+                // Poll the lazy player while something is playing so the icon
+                // flips back when playback finishes on its own (or is stopped
+                // elsewhere, e.g. the selection toolbar or a stale-stop).
+                LaunchedEffect(playingMessageId, selectionReader) {
+                    if (playingMessageId == null) return@LaunchedEffect
+                    while (true) {
+                        kotlinx.coroutines.delay(250)
+                        if (!selectionReader.isSpeakingNow()) {
+                            playingMessageId = null
+                            break
+                        }
+                    }
+                }
+                // Voice mode as observable state: re-read on any change to the
+                // "lucia_voice" prefs so toggling the mode in settings
+                // recomposes the feed without a screen restart. Read-only —
+                // VoiceSettings itself is owned elsewhere.
+                var listenVoiceMode by remember {
+                    mutableStateOf(com.openminis.app.speech.VoiceSettings.load(context).mode)
+                }
+                DisposableEffect(context) {
+                    val prefs = context.applicationContext.getSharedPreferences(
+                        com.openminis.app.speech.VoiceSettings.PREFS,
+                        android.content.Context.MODE_PRIVATE,
+                    )
+                    val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                        listenVoiceMode = com.openminis.app.speech.VoiceSettings.load(context).mode
+                    }
+                    prefs.registerOnSharedPreferenceChangeListener(listener)
+                    onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+                }
+                // Play/pause toggle for one concrete assistant message.
+                val toggleMessageReadAloud: (String, String) -> Unit = { messageId, fullText ->
+                    if (playingMessageId == messageId) {
+                        selectionReader.stop()
+                        playingMessageId = null
+                    } else {
+                        playingMessageId = messageId
+                        selectionReader.speak(fullText)
+                    }
+                }
                 // [T-android-readaloud-stop-stale] A reply the user asked to be
                 // read aloud keeps playing while the next turn is being
                 // generated — desirable during thinking, but once the new reply
@@ -4555,7 +4607,11 @@ fun ChatScreen(
                 // overlap. The ViewModel signals on the first text delta; the
                 // player is screen-scoped, so the stop happens here.
                 LaunchedEffect(viewModel, selectionReader) {
-                    viewModel.stopStaleReadAloud.collect { selectionReader.stop() }
+                    viewModel.stopStaleReadAloud.collect {
+                        selectionReader.stop()
+                        // [T-listen-gutter-button] Reset the gutter Pause icon too.
+                        playingMessageId = null
+                    }
                 }
                 val markdownToolbar = remember(context, messageBounds, viewModel, inputFocusRequester, keyboardController, selectionController, selectionReader, chatSearch) {
                     MinisMarkdownTextToolbar(
@@ -5054,6 +5110,13 @@ fun ChatScreen(
                                 slotKey = "text:${item.block.id}",
                                 markdown = item.messageMarkdown,
                             ) {
+                                // [T-listen-gutter-button] Right-gutter Listen button.
+                                AssistantListenGutter(
+                                    visible = listenVoiceMode == com.openminis.app.speech.VoiceMode.ON_REQUEST &&
+                                        !item.isStreaming,
+                                    playing = playingMessageId == item.messageId,
+                                    onToggle = { toggleMessageReadAloud(item.messageId, item.messageMarkdown) },
+                                ) {
                                 // T-android-gc-storm-issue17: collapse oversized frozen
                                 // assistant text before feeding the markdown parser, which
                                 // is the GC-storm hotspot for legacy sessions.
@@ -5074,12 +5137,23 @@ fun ChatScreen(
                                         ),
                                     )
                                 }
+                                } // AssistantListenGutter
                             }
                             is FlatChatItem.AssistantMarkdownBlock -> BoundsTrackedBlock(
                                 messageId = item.messageId,
                                 slotKey = "mdblock:${item.parentBlockId}:${item.blockIndex}",
                                 markdown = item.messageMarkdown,
                             ) {
+                                // [T-listen-gutter-button] One Listen button per
+                                // message: only the last text fragment carries it,
+                                // and it speaks the WHOLE message (messageMarkdown),
+                                // not just this fragment.
+                                AssistantListenGutter(
+                                    visible = listenVoiceMode == com.openminis.app.speech.VoiceMode.ON_REQUEST &&
+                                        !item.messageIsStreaming && item.isLastBlockOfMessage,
+                                    playing = playingMessageId == item.messageId,
+                                    onToggle = { toggleMessageReadAloud(item.messageId, item.messageMarkdown) },
+                                ) {
                                 // [T-414-usage-tap-band] Rows of the reply's final
                                 // text block carry the capsule's tap band.
                                 UsageTapBandRowScope(
@@ -5105,6 +5179,7 @@ fun ChatScreen(
                                     )
                                 }
                                 }
+                                } // AssistantListenGutter
                             }
                             is FlatChatItem.AssistantThinking -> {
                                 // T300: hide Deep Thinking block when the user
@@ -5337,6 +5412,13 @@ fun ChatScreen(
                                 slotKey = "legacy",
                                 markdown = item.messageMarkdown,
                             ) {
+                                // [T-listen-gutter-button] Right-gutter Listen button.
+                                AssistantListenGutter(
+                                    visible = listenVoiceMode == com.openminis.app.speech.VoiceMode.ON_REQUEST &&
+                                        !item.isStreaming,
+                                    playing = playingMessageId == item.messageId,
+                                    onToggle = { toggleMessageReadAloud(item.messageId, item.content) },
+                                ) {
                                 // [T-414-usage-tap-band] A legacy reply's content is
                                 // its only text and is drawn last: one row, the
                                 // capsule's anchor.
@@ -5359,6 +5441,7 @@ fun ChatScreen(
                                     )
                                 }
                                 }
+                                } // AssistantListenGutter
                             }
                         }
                         } // ChatSearchRowScope
@@ -8812,3 +8895,45 @@ private fun SpeedTierNavBadge(tier: com.openminis.app.data.SpeedTier, textSize: 
  */
 internal fun hasMovableShareContent(inputText: String, attachmentCount: Int): Boolean =
     inputText.isNotBlank() || attachmentCount > 0
+/**
+ * [T-listen-gutter-button] Thin right gutter with a visible Listen button
+ * beside an assistant message (voice mode "по запросу" / ON_REQUEST only).
+ *
+ * Layout: the message content takes weight(1f) and the trailing IconButton
+ * sits in a narrow (~32dp) gutter, vertically centered against the content —
+ * the text never runs under the button. The icon is VolumeUp ("Прослушать")
+ * normally and Pause while THIS message is being read aloud; tapping toggles
+ * play/stop via the screen-scoped selectionReader (no new TTS instance).
+ *
+ * When [visible] is false the content is emitted unchanged — zero layout
+ * impact for user rows, streaming replies, or voice modes off / read_aloud.
+ */
+@Composable
+private fun AssistantListenGutter(
+    visible: Boolean,
+    playing: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!visible) {
+        content()
+        return
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) { content() }
+        IconButton(
+            onClick = onToggle,
+            modifier = Modifier.size(32.dp),
+        ) {
+            Icon(
+                imageVector = if (playing) Icons.Filled.Pause else Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = if (playing) "Остановить озвучку" else "Прослушать",
+                tint = ChatColors.secondaryText,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
