@@ -219,6 +219,7 @@ class AgentForegroundService : Service() {
      */
     private var overlayController: ToolOverlayController? = null
     private var potokJob: kotlinx.coroutines.Job? = null
+    private var sessionPowerJob: kotlinx.coroutines.Job? = null
     private val potokScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
     )
@@ -263,6 +264,7 @@ class AgentForegroundService : Service() {
         acquireWakeLock()
         startOverlayObserver()
         startAskingObserver()
+        startSessionPowerObserver()
         Log.d(TAG, "Service created")
     }
 
@@ -488,6 +490,8 @@ class AgentForegroundService : Service() {
     override fun onDestroy() {
         isAlive = false
         releaseWakeLock()
+        sessionPowerJob?.cancel()
+        potokJob?.cancel()
         try {
             overlayController?.hide()
         } catch (_: Throwable) {}
@@ -536,11 +540,34 @@ class AgentForegroundService : Service() {
      * Once a minute is plenty — the time constants are hours. The drives decide
      * whether she speaks first; the notification shows what she is doing.
      */
+    // [T-lucia-bg-battery] Wake lock + Potok ticker follow ACTIVE sessions, not
+    // service liveness. An idle presence service must not hold a partial wake
+    // lock (CPU can't sleep) nor tick drives every minute. PotokHeart decay is
+    // time-based (dtHours), so event-driven ticks stay accurate; a catch-up tick
+    // on the busy→idle edge settles elapsed time. Idle = no wake lock, no ticker;
+    // the process stays alive for presence and is woken by alarms/WorkManager.
+    private fun startSessionPowerObserver() {
+        sessionPowerJob?.cancel()
+        sessionPowerJob = potokScope.launch {
+            SessionActivityTracker.activeSessions.collect { active ->
+                if (active.isEmpty()) {
+                    releaseWakeLock()
+                    potokJob?.cancel()
+                    runCatching { com.openminis.app.agent.potok.PotokHeart.get(this@AgentForegroundService).tick() }
+                } else {
+                    acquireWakeLock()
+                    startPotokTicker()
+                }
+            }
+        }
+    }
+
     private fun startPotokTicker() {
         val heart = com.openminis.app.agent.potok.PotokHeart.get(this)
         potokJob?.cancel()
         potokJob = potokScope.launch {
             while (isActive) {
+                if (SessionActivityTracker.activeSessions.value.isEmpty()) break
                 runCatching { heart.tick() }
                 delay(60_000L)
             }
