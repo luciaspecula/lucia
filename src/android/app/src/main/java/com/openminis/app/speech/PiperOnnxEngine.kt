@@ -48,8 +48,9 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
     companion object {
         private const val TAG = "PiperOnnxEngine"
 
-        /** Where the downloaded voice model lives (kept for callers of 8.5 stub). */
-        fun modelDir(context: Context): File = PiperModelManager.voiceDir(context)
+        /** Where a downloaded voice model lives (kept for callers of 8.5 stub). */
+        fun modelDir(context: Context, voiceId: String = PiperModelManager.DEFAULT_VOICE_ID): File =
+            PiperModelManager.voiceDir(context, voiceId)
 
         /** espeak-ng data is extracted from AAR assets once per process. */
         @Volatile private var phonemizerInitialized = false
@@ -79,23 +80,29 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
     @Volatile private var cancelled = false
     @Volatile private var released = false
     @Volatile private var tts: OfflineTts? = null
+    /** Voice id the live [tts] session was created for; swap on change. */
+    @Volatile private var loadedVoiceId: String? = null
     @Volatile private var track: AudioTrack? = null
     private var job: Job? = null
     private val ttsLock = Any()
 
     override val id: String get() = VoiceEngineKind.PIPER.id
 
-    /** True once the user has downloaded the voice model. */
+    /** True once the user has downloaded the selected voice model. */
     override val isAvailable: Boolean
-        get() = PiperModelManager.isInstalled(appContext)
+        get() = PiperModelManager.isReady(
+            appContext,
+            VoiceSettings.load(appContext).piperVoice,
+        )
 
     override val isBusy: Boolean get() = busy
 
     override fun speak(text: String, settings: VoiceSettings) {
-        if (!isAvailable) {
+        val voiceId = PiperModelManager.normalize(settings.piperVoice)
+        if (!PiperModelManager.isReady(appContext, voiceId)) {
             AppLogger.warning(
                 TAG,
-                "piper speak skipped: voice model not downloaded — " +
+                "piper speak skipped: voice model $voiceId not downloaded — " +
                     "Settings > Voice > Download model (filesDir/piper-voices)",
             )
             return
@@ -104,9 +111,16 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
         stop() // QUEUE_FLUSH semantics
         cancelled = false
         busy = true
+        val previous = job
         job = scope.launch {
             try {
-                val engine = ensureTts()
+                // A voice switch must not free the native session while a
+                // previous generate() is still in flight — join it first.
+                if (loadedVoiceId != null && loadedVoiceId != voiceId) {
+                    runCatching { previous?.join() }
+                }
+                if (cancelled || released) return@launch
+                val engine = ensureTts(voiceId)
                 val espeakVoice = espeakVoiceFor(engine)
                 val result = piperPhonemizeText(text, espeakVoice)
                     ?: error("phonemization failed for voice=$espeakVoice")
@@ -143,23 +157,37 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
     }
 
     override suspend fun availableVoices(): List<VoiceOption> =
-        if (isAvailable) {
-            listOf(
+        PiperModelManager.VOICES
+            .filter { PiperModelManager.isReady(appContext, it.id) }
+            .map {
                 VoiceOption(
-                    id = PiperModelManager.VOICE_ID,
-                    label = "Piper · Ирина (нейроголос)",
+                    id = it.id,
+                    label = "Piper · " + voiceLabel(it),
                     localeTag = "ru-RU",
-                ),
-            )
-        } else {
-            emptyList()
+                )
+            }
+
+    private fun voiceLabel(v: PiperModelManager.PiperVoice): String {
+        val nameRes = when (v.id) {
+            "ru_RU-irina-medium" -> com.openminis.app.R.string.voice_piper_voice_irina
+            "ru_RU-denis-medium" -> com.openminis.app.R.string.voice_piper_voice_denis
+            "ru_RU-dmitri-medium" -> com.openminis.app.R.string.voice_piper_voice_dmitri
+            else -> com.openminis.app.R.string.voice_piper_voice_ruslan
         }
+        val genderRes = if (v.female) {
+            com.openminis.app.R.string.voice_piper_female
+        } else {
+            com.openminis.app.R.string.voice_piper_male
+        }
+        return appContext.getString(nameRes) + " (" + appContext.getString(genderRes) + ")"
+    }
 
     override fun release() {
         released = true
         stop()
         val session = tts
         tts = null
+        loadedVoiceId = null
         val pending = job
         // Never free the native session while generate() is in flight; join
         // the worker off the main thread, then free. Finalizer is the net.
@@ -172,17 +200,21 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
 
     // ── internals ──────────────────────────────────────────────────────────
 
-    private fun ensureTts(): OfflineTts {
-        tts?.let { return it }
+    private fun ensureTts(voiceId: String): OfflineTts {
+        tts?.let { if (loadedVoiceId == voiceId) return it }
         synchronized(ttsLock) {
-            tts?.let { return it }
+            tts?.let { if (loadedVoiceId == voiceId) return it }
             check(!released) { "engine released" }
             ensurePhonemizer(appContext)
-            val dir = PiperModelManager.voiceDir(appContext)
+            // Voice changed (or first use): free the old session, load anew.
+            val old = tts
+            tts = null
+            if (old != null) runCatching { old.release() }
+            val dir = PiperModelManager.voiceDir(appContext, voiceId)
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(
-                        model = File(dir, PiperModelManager.MODEL_FILE).absolutePath,
+                        model = PiperModelManager.modelFile(appContext, voiceId).absolutePath,
                         tokens = File(dir, PiperModelManager.TOKENS_FILE).absolutePath,
                     ),
                     numThreads = 2,
@@ -193,6 +225,7 @@ class PiperOnnxEngine(context: Context) : VoiceEngine {
             )
             val created = OfflineTts(assetManager = null, config = config)
             tts = created
+            loadedVoiceId = voiceId
             return created
         }
     }

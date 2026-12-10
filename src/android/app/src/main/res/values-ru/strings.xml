@@ -175,7 +175,16 @@
     <string name="voice_engine_system">Системный (на устройстве)</string>
     <string name="voice_engine_piper">Piper (локальный)</string>
     <string name="voice_engine_piper_soon">Нужны модель + espeak-ng, скоро</string>
-    <string name="voice_piper_model_ready">Модель «Ирина» на устройстве (ru_RU, medium)</string>
+    <string name="voice_piper_model_ready">Модель голоса на устройстве (ru_RU, medium)</string>
+    <string name="voice_piper_voices_title">Голос Piper</string>
+    <string name="voice_piper_voice_irina">Ирина</string>
+    <string name="voice_piper_voice_denis">Денис</string>
+    <string name="voice_piper_voice_dmitri">Дмитрий</string>
+    <string name="voice_piper_voice_ruslan">Руслан</string>
+    <string name="voice_piper_female">женский</string>
+    <string name="voice_piper_male">мужской</string>
+    <string name="voice_piper_model_installed">На устройстве · офлайн</string>
+    <string name="voice_piper_download_size">Скачать (~%1$d МБ)</string>
     <string name="voice_piper_model_missing">Нейроголос; нужно скачать модель (~64 МБ)</string>
     <string name="voice_piper_download">Скачать модель (~64 МБ)</string>
     <string name="voice_piper_downloading">Загрузка модели… %1$d%%</string>

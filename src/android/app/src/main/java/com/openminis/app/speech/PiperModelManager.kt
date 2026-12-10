@@ -7,6 +7,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,104 +15,147 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
 /**
- * [T-lucia-voice-8.5] Wave 8.5 — on-demand download of the Piper RU voice.
+ * [T-lucia-voice-8.5] On-demand download of Piper RU voices (multi-voice).
  *
- * The 63 MB model is deliberately NOT bundled in the APK. The user taps
- * «Скачать модель» in Settings › Voice (or the first piper speak explains
- * that the model is missing); we then fetch the official sherpa-onnx model
- * archive once, extract ONLY the files inference needs and keep them in
- * filesDir/piper-voices/<voice>/. Everything after the download is offline.
+ * Models are deliberately NOT bundled in the APK. The user picks a voice in
+ * Settings › Voice and taps «Скачать»; we fetch the official sherpa-onnx
+ * model archive once, extract ONLY the files inference needs and keep them
+ * in filesDir/piper-voices/<voiceId>/. Everything after that is offline.
  *
- * Archive layout (tar.bz2):
- *   vits-piper-ru_RU-irina-medium/ru_RU-irina-medium.onnx      (~63 MB)
- *   vits-piper-ru_RU-irina-medium/ru_RU-irina-medium.onnx.json (metadata)
- *   vits-piper-ru_RU-irina-medium/tokens.txt                   (phoneme ids)
- *   vits-piper-ru_RU-irina-medium/espeak-ng-data/…             (SKIPPED —
- *       the phonemizer AAR already ships espeak-ng-data in assets)
+ * Archive layout (tar.bz2), same for every voice:
+ *   vits-piper-<voiceId>/<voiceId>.onnx        (~63 MB)
+ *   vits-piper-<voiceId>/<voiceId>.onnx.json   (metadata)
+ *   vits-piper-<voiceId>/tokens.txt            (phoneme ids)
+ *   vits-piper-<voiceId>/espeak-ng-data/…      (SKIPPED — the phonemizer
+ *       AAR already ships espeak-ng-data in assets)
+ *
+ * Download state is tracked PER VOICE in [states] (absent key = Idle).
  */
 object PiperModelManager {
 
     private const val TAG = "PiperModelManager"
 
-    /** Stable voice id used in VoiceSettings.voiceId and the settings picker. */
-    const val VOICE_ID = "ru_RU-irina-medium"
+    /** A selectable Piper voice from the official sherpa-onnx release. */
+    data class PiperVoice(
+        /** Stable id, e.g. "ru_RU-irina-medium"; also the on-disk dir name. */
+        val id: String,
+        /** true = female voice, false = male (shown in the picker). */
+        val female: Boolean,
+        /** Approximate archive size in MB, shown before the download. */
+        val approxMb: Int,
+    )
 
-    const val MODEL_FILE = "ru_RU-irina-medium.onnx"
+    /** Default keeps pre-multi-voice installs working (irina dir reuse). */
+    const val DEFAULT_VOICE_ID = "ru_RU-irina-medium"
+
+    /** Backwards-compatible alias used by older call sites. */
+    const val VOICE_ID = DEFAULT_VOICE_ID
+
     const val TOKENS_FILE = "tokens.txt"
 
-    /** Official sherpa-onnx model release asset (same bytes as HF csukuangfj). */
-    private const val ARCHIVE_URL =
-        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/" +
-            "vits-piper-ru_RU-irina-medium.tar.bz2"
+    /** The catalog offered in Settings › Voice (all ru_RU, medium). */
+    val VOICES: List<PiperVoice> = listOf(
+        PiperVoice("ru_RU-irina-medium", female = true, approxMb = 64),
+        PiperVoice("ru_RU-denis-medium", female = false, approxMb = 64),
+        PiperVoice("ru_RU-dmitri-medium", female = false, approxMb = 64),
+        PiperVoice("ru_RU-ruslan-medium", female = false, approxMb = 64),
+    )
 
-    /** Approximate archive size, shown in the UI before the download starts. */
-    const val APPROX_DOWNLOAD_MB = 64
+    fun voiceById(id: String?): PiperVoice? = VOICES.firstOrNull { it.id == id }
+
+    /** Unknown/blank ids fall back to the default so old prefs stay valid. */
+    fun normalize(id: String?): String =
+        voiceById(id)?.id ?: DEFAULT_VOICE_ID
+
+    private fun archiveUrl(voiceId: String): String =
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/" +
+            "vits-piper-$voiceId.tar.bz2"
 
     sealed interface State {
-        /** No download in flight; check [isInstalled] for on-disk presence. */
+        /** No download in flight; check [isReady] for on-disk presence. */
         data object Idle : State
         data class Downloading(val percent: Int) : State
         data object Ready : State
         data class Failed(val message: String) : State
     }
 
-    private val _state = MutableStateFlow<State>(State.Idle)
-    val state: StateFlow<State> = _state
+    /** Per-voice download state; a missing key means [State.Idle]. */
+    private val _states = MutableStateFlow<Map<String, State>>(emptyMap())
+    val states: StateFlow<Map<String, State>> = _states
 
-    fun voiceDir(context: Context): File =
-        File(context.applicationContext.filesDir, "piper-voices/$VOICE_ID")
+    fun stateFor(voiceId: String): State = _states.value[voiceId] ?: State.Idle
 
-    fun modelFile(context: Context): File = File(voiceDir(context), MODEL_FILE)
+    private fun setState(voiceId: String, s: State) {
+        _states.update { it + (voiceId to s) }
+    }
 
-    fun tokensFile(context: Context): File = File(voiceDir(context), TOKENS_FILE)
+    /** Root dir of a voice: filesDir/piper-voices/<voiceId>/. */
+    fun voiceDir(context: Context, voiceId: String = DEFAULT_VOICE_ID): File =
+        File(context.applicationContext.filesDir, "piper-voices/$voiceId")
+
+    /** Alias kept for callers that want the model root of a voice. */
+    fun path(context: Context, voiceId: String): File = voiceDir(context, voiceId)
+
+    fun modelFile(context: Context, voiceId: String = DEFAULT_VOICE_ID): File =
+        File(voiceDir(context, voiceId), "$voiceId.onnx")
+
+    fun tokensFile(context: Context, voiceId: String = DEFAULT_VOICE_ID): File =
+        File(voiceDir(context, voiceId), TOKENS_FILE)
 
     /** True when both inference files are on disk (download completed). */
-    fun isInstalled(context: Context): Boolean =
-        modelFile(context).length() > 0 && tokensFile(context).length() > 0
+    fun isReady(context: Context, voiceId: String = DEFAULT_VOICE_ID): Boolean =
+        modelFile(context, voiceId).length() > 0 && tokensFile(context, voiceId).length() > 0
+
+    /** Backwards-compatible alias. */
+    fun isInstalled(context: Context, voiceId: String = DEFAULT_VOICE_ID): Boolean =
+        isReady(context, voiceId)
 
     /**
-     * Download + extract the voice. Idempotent: a no-op when already
-     * installed or a download is running. Never throws — failures land in
-     * [state] as [State.Failed] with a human-readable message.
+     * Download + extract [voiceId]. Idempotent: a no-op when already
+     * installed or a download of THIS voice is running (other voices may
+     * download in parallel). Never throws — failures land in [states] as
+     * [State.Failed] with a human-readable message.
      */
-    suspend fun download(context: Context) = withContext(Dispatchers.IO) {
+    suspend fun download(context: Context, voiceId: String = DEFAULT_VOICE_ID) = withContext(Dispatchers.IO) {
         val ctx = context.applicationContext
-        if (isInstalled(ctx)) {
-            _state.value = State.Ready
+        if (isReady(ctx, voiceId)) {
+            setState(voiceId, State.Ready)
             return@withContext
         }
-        if (_state.value is State.Downloading) return@withContext
-        _state.value = State.Downloading(0)
-        val tmpArchive = File(ctx.cacheDir, "piper-model.tar.bz2.part")
-        val staging = File(ctx.filesDir, "piper-voices/.staging-$VOICE_ID")
+        synchronized(this) {
+            if (stateFor(voiceId) is State.Downloading) return@withContext
+            setState(voiceId, State.Downloading(0))
+        }
+        val tmpArchive = File(ctx.cacheDir, "piper-$voiceId.tar.bz2.part")
+        val staging = File(ctx.filesDir, "piper-voices/.staging-$voiceId")
         try {
-            downloadArchive(tmpArchive)
-            _state.value = State.Downloading(100) // extraction phase
+            downloadArchive(voiceId, tmpArchive)
+            setState(voiceId, State.Downloading(100)) // extraction phase
             staging.deleteRecursively()
             staging.mkdirs()
-            extractModel(tmpArchive, staging)
-            val target = voiceDir(ctx)
+            extractModel(voiceId, tmpArchive, staging)
+            val target = voiceDir(ctx, voiceId)
             target.deleteRecursively()
             if (!staging.renameTo(target)) {
                 throw IOException("cannot move model into ${target.absolutePath}")
             }
-            AppLogger.info(TAG, "piper voice $VOICE_ID installed at ${target.absolutePath}")
-            _state.value = State.Ready
+            AppLogger.info(TAG, "piper voice $voiceId installed at ${target.absolutePath}")
+            setState(voiceId, State.Ready)
         } catch (t: Throwable) {
-            AppLogger.error(TAG, "piper model download failed: ${t.message ?: t.javaClass.simpleName}")
+            AppLogger.error(TAG, "piper model $voiceId download failed: ${t.message ?: t.javaClass.simpleName}")
             staging.deleteRecursively()
-            _state.value = State.Failed(t.message ?: t.javaClass.simpleName)
+            setState(voiceId, State.Failed(t.message ?: t.javaClass.simpleName))
         } finally {
             tmpArchive.delete()
         }
     }
 
-    private fun downloadArchive(dest: File) {
+    private fun downloadArchive(voiceId: String, dest: File) {
         val client = OkHttpClient.Builder()
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
-        val request = Request.Builder().url(ARCHIVE_URL).build()
+        val request = Request.Builder().url(archiveUrl(voiceId)).build()
         client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} for model archive")
             val body = resp.body ?: throw IOException("empty response body")
@@ -129,7 +173,7 @@ object PiperModelManager {
                         val p = ((read * 100) / total).toInt().coerceIn(0, 99)
                         if (p != lastPercent) {
                             lastPercent = p
-                            _state.value = State.Downloading(p)
+                            setState(voiceId, State.Downloading(p))
                         }
                     }
                 }
@@ -138,8 +182,9 @@ object PiperModelManager {
         }
     }
 
-    /** Pull only .onnx / .onnx.json / tokens.txt out of the tar.bz2. */
-    private fun extractModel(archive: File, destDir: File) {
+    /** Pull only <voiceId>.onnx / .onnx.json / tokens.txt out of the tar.bz2. */
+    private fun extractModel(voiceId: String, archive: File, destDir: File) {
+        val modelFileName = "$voiceId.onnx"
         var gotModel = false
         var gotTokens = false
         TarArchiveInputStream(BZip2CompressorInputStream(archive.inputStream().buffered())).use { tar ->
@@ -147,17 +192,17 @@ object PiperModelManager {
                 val entry = tar.nextEntry ?: break
                 if (!entry.isFile) continue
                 val name = entry.name.substringAfterLast('/')
-                val wanted = name == MODEL_FILE || name == TOKENS_FILE ||
+                val wanted = name == modelFileName || name == TOKENS_FILE ||
                     name.endsWith(".onnx.json")
                 if (!wanted) continue // skip espeak-ng-data & scripts
                 val out = File(destDir, name)
                 out.outputStream().use { tar.copyTo(it) }
-                if (name == MODEL_FILE) gotModel = true
+                if (name == modelFileName) gotModel = true
                 if (name == TOKENS_FILE) gotTokens = true
             }
         }
         if (!gotModel || !gotTokens) {
-            throw IOException("archive is missing model.onnx or tokens.txt")
+            throw IOException("archive is missing $modelFileName or tokens.txt")
         }
     }
 }

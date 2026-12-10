@@ -75,6 +75,20 @@ object VoiceManager {
         speakInternal(ctx.getString(R.string.voice_preview_sample), s)
     }
 
+    /**
+     * Audition a specific Piper voice WITHOUT persisting the choice — the
+     * settings list lets the user hear a voice before selecting it. Falls
+     * back to system (with the usual hint) if the model is not downloaded.
+     */
+    fun previewPiperVoice(piperVoiceId: String) {
+        val ctx = appContext ?: return
+        val s = VoiceSettings.load(ctx).copy(
+            engine = VoiceEngineKind.PIPER,
+            piperVoice = PiperModelManager.normalize(piperVoiceId),
+        )
+        speakInternal(ctx.getString(R.string.voice_preview_sample), s)
+    }
+
     private fun speakInternal(text: String, s: VoiceSettings) {
         main.post {
             val ctx = appContext ?: return@post
@@ -103,7 +117,7 @@ object VoiceManager {
      * instead of silence or a cryptic log line.
      */
     private fun effectiveKind(ctx: Context, s: VoiceSettings): VoiceEngineKind =
-        if (s.engine == VoiceEngineKind.PIPER && !PiperModelManager.isInstalled(ctx)) {
+        if (s.engine == VoiceEngineKind.PIPER && !PiperModelManager.isReady(ctx, s.piperVoice)) {
             AppLogger.info(TAG, "piper selected but model not downloaded — falling back to system (on-device)")
             if (!piperModelHintShown) {
                 piperModelHintShown = true
@@ -181,6 +195,10 @@ object VoiceManager {
         appContext?.let { VoiceSettings.setEngine(it, kind) }
     }
 
+    fun setPiperVoice(voiceId: String) {
+        appContext?.let { VoiceSettings.setPiperVoice(it, voiceId) }
+    }
+
     // ── Idle release ───────────────────────────────────────────────────────
 
     private fun armIdleCheck() {
@@ -197,6 +215,10 @@ object VoiceManager {
         }
         e.release()
         engine = null
+        AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
+    }
+}
+= null
         AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
     }
 }

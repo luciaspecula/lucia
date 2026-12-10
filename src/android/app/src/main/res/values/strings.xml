@@ -217,7 +217,16 @@
     <string name="voice_engine_system">System (on-device)</string>
     <string name="voice_engine_piper">Piper (local)</string>
     <string name="voice_engine_piper_soon">Requires model + espeak-ng, coming soon</string>
-    <string name="voice_piper_model_ready">Irina model on device (ru_RU, medium)</string>
+    <string name="voice_piper_model_ready">Voice model on device (ru_RU, medium)</string>
+    <string name="voice_piper_voices_title">Piper voice</string>
+    <string name="voice_piper_voice_irina">Irina</string>
+    <string name="voice_piper_voice_denis">Denis</string>
+    <string name="voice_piper_voice_dmitri">Dmitri</string>
+    <string name="voice_piper_voice_ruslan">Ruslan</string>
+    <string name="voice_piper_female">female</string>
+    <string name="voice_piper_male">male</string>
+    <string name="voice_piper_model_installed">On device · offline</string>
+    <string name="voice_piper_download_size">Download (~%1$d MB)</string>
     <string name="voice_piper_model_missing">Neural voice; requires a model download (~64 MB)</string>
     <string name="voice_piper_download">Download model (~64 MB)</string>
     <string name="voice_piper_downloading">Downloading model… %1$d%%</string>

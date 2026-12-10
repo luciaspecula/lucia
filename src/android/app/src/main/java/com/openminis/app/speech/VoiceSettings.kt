@@ -48,6 +48,8 @@ data class VoiceSettings(
     /** Engine voice name (TextToSpeech Voice.name); null = auto (best ru on-device). */
     val voiceId: String? = null,
     val engine: VoiceEngineKind = VoiceEngineKind.SYSTEM,
+    /** Selected Piper voice (PiperModelManager catalog id); irina by default. */
+    val piperVoice: String = PiperModelManager.DEFAULT_VOICE_ID,
 ) {
     companion object {
         const val PREFS = "lucia_voice"
@@ -57,6 +59,7 @@ data class VoiceSettings(
         private const val KEY_PITCH = "pitch"
         private const val KEY_VOICE_ID = "voiceId"
         private const val KEY_ENGINE = "engine"
+        private const val KEY_PIPER_VOICE = "piperVoice"
 
         fun load(ctx: Context): VoiceSettings {
             val p = ctx.applicationContext
@@ -68,6 +71,7 @@ data class VoiceSettings(
                 pitch = p.getFloat(KEY_PITCH, d.pitch).coerceIn(0.5f, 2.0f),
                 voiceId = p.getString(KEY_VOICE_ID, null)?.takeIf { it.isNotBlank() },
                 engine = VoiceEngineKind.from(p.getString(KEY_ENGINE, d.engine.id)),
+                piperVoice = PiperModelManager.normalize(p.getString(KEY_PIPER_VOICE, d.piperVoice)),
             )
         }
 
@@ -80,6 +84,7 @@ data class VoiceSettings(
                 .putFloat(KEY_PITCH, s.pitch.coerceIn(0.5f, 2.0f))
                 .putString(KEY_VOICE_ID, s.voiceId?.takeIf { it.isNotBlank() })
                 .putString(KEY_ENGINE, s.engine.id)
+                .putString(KEY_PIPER_VOICE, PiperModelManager.normalize(s.piperVoice))
                 .apply()
         }
 
@@ -98,5 +103,8 @@ data class VoiceSettings(
 
         fun setEngine(ctx: Context, engine: VoiceEngineKind) =
             save(ctx, load(ctx).copy(engine = engine))
+
+        fun setPiperVoice(ctx: Context, voiceId: String) =
+            save(ctx, load(ctx).copy(piperVoice = PiperModelManager.normalize(voiceId)))
     }
 }
