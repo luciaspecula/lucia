@@ -114,6 +114,23 @@ class GitBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         tasks.forEach { arr.put(it.toJson()) }
         File(state, "scheduled-tasks.json").writeText(arr.toString(2))
 
+        // [T-frontier-boost] Настройки буста промпта: артефакт + хэш базы +
+        // флаг ручной правки + версия правил. Per-model promptMode отдельно
+        // не снимается — он едет в категории Providers (overrides.promptMode
+        // в экспортном JSON ProviderRepository). Восстановление: записать
+        // text/hash/override обратно в prefs lucia_ui (boost_text,
+        // boost_base_hash, boost_manual_override) — либо просто перегенерировать
+        // на новой сборке, детерминированный boost(base) даст тот же текст.
+        runCatching {
+            val ui = ctx.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
+            val boost = org.json.JSONObject()
+            boost.put("rulesVersion", com.openminis.app.agent.PromptBoost.RULES_VERSION)
+            boost.put("baseHash", ui.getString("boost_base_hash", "") ?: "")
+            boost.put("manualOverride", ui.getBoolean("boost_manual_override", false))
+            boost.put("text", ui.getString("boost_text", "") ?: "")
+            File(state, "prompt-boost.json").writeText(boost.toString(2))
+        }
+
         val scriptsDir = File(state, "sandbox-scripts").apply { mkdirs() }
         val root = File(File(ctx.filesDir, "alpine-rootfs"), "root")
         if (root.isDirectory) {

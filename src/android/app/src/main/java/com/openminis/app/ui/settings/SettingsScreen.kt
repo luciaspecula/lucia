@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Dashboard
@@ -107,6 +108,10 @@ fun SettingsScreen(
     // Agent Runtime section; default no-op for callers that haven't wired
     // the route yet.
     onSoulClick: () -> Unit = {},
+    // [T-frontier-boost] Prompt boost artifact viewer/editor, right below
+    // Soul: both shape what the model reads, but boost touches the harness,
+    // never the personality. Default no-op like its siblings.
+    onPromptBoostClick: () -> Unit = {},
     onPermissionsClick: () -> Unit = {},
     onUsageClick: () -> Unit = {},
     onAppearanceClick: () -> Unit = {},
@@ -246,6 +251,14 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_soul),
                     subtitle = stringResource(R.string.settings_soul_subtitle),
                     onClick = onSoulClick,
+                )
+                // [T-frontier-boost] Harness prompt cleanup for frontier models.
+                SettingsItem(
+                    icon = Icons.Outlined.Bolt,
+                    iconColor = Color(0xFF34C759),
+                    title = stringResource(R.string.settings_prompt_boost),
+                    subtitle = stringResource(R.string.settings_prompt_boost_subtitle),
+                    onClick = onPromptBoostClick,
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Psychology,

@@ -104,6 +104,24 @@ object LuciaConfigFields {
             ),
         ))
 
+        // [T-frontier-boost] The boost artifact lives in the same lucia_ui
+        // prefs; exposing it here lets the agent inspect/pin its own harness
+        // text via minis-config. Per-model promptMode rides the provider
+        // config (models array), not these prefs.
+        r.register(PrefsBoolField(
+            "lucia.prompt.boost.override", "Boost manual override",
+            "true = the stored boost text is hand-pinned; auto-regeneration is paused until Regenerate.",
+            ui, "boost_manual_override", false,
+        ))
+        r.register(PrefsStringField(
+            "lucia.prompt.boost.text", "Boost artifact text",
+            "The cleaned harness prompt served to models with promptMode=boost. Editing via the UI pins it; setting it here does NOT set the override flag.",
+            ui, "boost_text", "",
+            readable = com.openminis.app.config.readable.ConfigReadable(
+                com.openminis.app.config.readable.ConfigValueFormatter.Text(),
+            ),
+        ))
+
         r.register(PrefsStringField(
             "lucia.reflex.mode", "Reflex mode",
             "STRICT (warnings block), SOFT (warnings recorded, action proceeds), OFF (gate disabled).",

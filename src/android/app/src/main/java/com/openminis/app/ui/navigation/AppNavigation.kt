@@ -192,6 +192,8 @@ object Routes {
     const val MCP = "mcp"
     /** [T-soul-md] SOUL.md editor. */
     const val SOUL = "soul"
+    /** [T-frontier-boost] Boost artifact viewer/editor. */
+    const val PROMPT_BOOST = "prompt_boost"
     const val VOICE = "voice"
     const val MEMORY_FILE_EDIT = "memory_file/{fileName}/{isGlobal}"
     const val PERMISSIONS = "permissions"
@@ -675,6 +677,7 @@ fun AppNavigation(
                 onAgentToolsClick = { navController.safeNavigate(Routes.AGENT_TOOLS) },
                 onMcpClick = { navController.safeNavigate(Routes.MCP) },
                 onSoulClick = { navController.safeNavigate(Routes.SOUL) },
+                onPromptBoostClick = { navController.safeNavigate(Routes.PROMPT_BOOST) },
                 onVoiceClick = { navController.safeNavigate(Routes.VOICE) },
                 onPermissionsClick = { navController.safeNavigate(Routes.PERMISSIONS) },
                 onUsageClick = { navController.safeNavigate(Routes.USAGE_STATS) },
@@ -1485,6 +1488,13 @@ fun AppNavigation(
         // [T-soul-md] SOUL.md editor.
         composable(Routes.SOUL) {
             com.openminis.app.ui.settings.SoulSettingsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        // [T-frontier-boost] Boost artifact viewer/editor.
+        composable(Routes.PROMPT_BOOST) {
+            com.openminis.app.ui.settings.PromptBoostScreen(
                 onBack = { navController.safePopBackStack() },
             )
         }

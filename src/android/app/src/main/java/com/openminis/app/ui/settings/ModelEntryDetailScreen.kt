@@ -10,6 +10,9 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -75,6 +78,16 @@ fun ModelEntryDetailScreen(
     // only thing that distinguishes a deliberate choice from an untouched
     // default on a control with no empty state. See the save block below.
     var thinkingTouched by remember { mutableStateOf(false) }
+    // [T-frontier-boost] Per-model harness prompt mode, shown right next to
+    // the thinking control. Same touched-flag intent rule as the switches:
+    // an untouched Save keeps whatever override already existed.
+    var promptBoost by remember {
+        mutableStateOf(
+            com.openminis.app.agent.PromptBoost.normalizeMode(overrides.promptMode) ==
+                com.openminis.app.agent.PromptBoost.MODE_BOOST,
+        )
+    }
+    var promptModeTouched by remember { mutableStateOf(false) }
     var isHidden by remember { mutableStateOf(entry.isHidden) }
     var showQuickTest by remember { mutableStateOf(false) }
 
@@ -167,6 +180,8 @@ fun ModelEntryDetailScreen(
                         inputModalitiesTouched = inputModalitiesTouched,
                         outputModalities = newOutputs,
                         outputModalitiesTouched = outputModalitiesTouched,
+                        promptModeBoost = promptBoost,
+                        promptModeTouched = promptModeTouched,
                     )
                     val updated = if (entry.isCustom) {
                         entry.copy(baseModel = baseModel.copy(id = modelId), overrides = newOverrides, isHidden = isHidden)
@@ -255,6 +270,39 @@ fun ModelEntryDetailScreen(
                 onCheckedChange = { thinkingEnabled = it; thinkingTouched = true },
                 showDivider = false,
             )
+            // [T-frontier-boost] «Обычный / Буст» — sits with the thinking
+            // controls because both shape how the model reasons: thinking
+            // sets the effort, prompt mode sets the harness text it reads.
+            SettingsCardBlock {
+                Text(
+                    text = stringResource(R.string.modeldetail_prompt_mode),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+                val modes = listOf(
+                    false to R.string.modeldetail_prompt_mode_normal,
+                    true to R.string.modeldetail_prompt_mode_boost,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    modes.forEachIndexed { idx, (boost, labelRes) ->
+                        SegmentedButton(
+                            selected = promptBoost == boost,
+                            onClick = { promptBoost = boost; promptModeTouched = true },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
+                            icon = {},
+                        ) {
+                            Text(stringResource(labelRes), maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.modeldetail_prompt_mode_footer),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
 
         // ── Visibility ──────────────────────────────────────────────────
@@ -410,6 +458,10 @@ internal fun buildModelOverrides(
     inputModalitiesTouched: Boolean,
     outputModalities: List<String>,
     outputModalitiesTouched: Boolean,
+    // [T-frontier-boost] Defaults keep older callers (unit tests) compiling;
+    // untouched → carry the existing override, same rule as the switches.
+    promptModeBoost: Boolean = false,
+    promptModeTouched: Boolean = false,
 ): ModelOverrides = ModelOverrides(
     displayName = if (displayNameTouched) {
         displayNameText.trim().takeIf { it.isNotEmpty() }
@@ -434,4 +486,11 @@ internal fun buildModelOverrides(
     topP = existing.topP,
     customHeaders = existing.customHeaders,
     extraBodyParams = existing.extraBodyParams,
+    // [T-frontier-boost] "Normal" stores null (inherit), so an entry flipped
+    // back to normal keeps ModelOverrides.isEmpty meaningful.
+    promptMode = if (promptModeTouched) {
+        if (promptModeBoost) com.openminis.app.agent.PromptBoost.MODE_BOOST else null
+    } else {
+        existing.promptMode
+    },
 )

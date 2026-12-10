@@ -290,6 +290,27 @@
     <string name="mcp_delete_message">Это удалит сервер из servers.json. Действие необратимо.</string>
     <string name="settings_soul">Soul</string>
     <string name="settings_soul_subtitle">Постоянная личность и идентичность (SOUL.md)</string>
+    <!-- [T-frontier-boost] Очистка харнес-промпта для frontier-моделей. -->
+    <string name="settings_prompt_boost">Буст промпта</string>
+    <string name="settings_prompt_boost_subtitle">Очищенный харнес-промпт для frontier-моделей</string>
+    <string name="prompt_boost_section_status">Состояние</string>
+    <string name="prompt_boost_status_mode">Источник текста</string>
+    <string name="prompt_boost_status_override">Ручная правка</string>
+    <string name="prompt_boost_status_auto">Авто</string>
+    <string name="prompt_boost_status_rules">Версия правил</string>
+    <string name="prompt_boost_status_hash">Хэш базы</string>
+    <string name="prompt_boost_section_text">Текст буста</string>
+    <string name="prompt_boost_footer_edit">Сохранение правки закрепляет текст и приостанавливает авто-перегенерацию, пока вы не нажмёте «Перегенерировать». Правила безопасности (секреты, разрешения, необратимые действия, работа с minis://) буст никогда не удаляет.</string>
+    <string name="prompt_boost_save">Сохранить правку</string>
+    <string name="prompt_boost_regenerate">Перегенерировать</string>
+    <string name="prompt_boost_saved">Сохранено</string>
+    <string name="prompt_boost_no_base">Сначала отправьте одно сообщение в чате, чтобы база промпта была захвачена, затем перегенерируйте.</string>
+    <string name="prompt_boost_applied_rules">Применённые правила</string>
+    <string name="prompt_boost_applied_rules_footer">Трансформы, реально изменившие базовый текст — краткий diff того, что убрал буст.</string>
+    <string name="modeldetail_prompt_mode">Режим промпта</string>
+    <string name="modeldetail_prompt_mode_normal">Обычный</string>
+    <string name="modeldetail_prompt_mode_boost">Буст</string>
+    <string name="modeldetail_prompt_mode_footer">Буст подаёт этой модели очищенный харнес-промпт: крики и дубли prose убраны, цели и правила безопасности сохранены. Личность (SOUL) не затрагивается.</string>
     <string name="soul_settings_title">Soul</string>
     <string name="soul_section_preview">Предпросмотр</string>
     <string name="soul_section_identity">Идентичность</string>

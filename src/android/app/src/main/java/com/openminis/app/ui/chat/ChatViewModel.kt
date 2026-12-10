@@ -16606,7 +16606,7 @@ Interactive terminal (stdin/passwords/TUI): Markdown link minis://open_terminal.
 Discipline: don't narrate routine low-risk calls — act directly. Reasonable defaults over questions. Reply in the user's language; concise; action over explanation.
 $compactMemory
 """
-        val base = if (promptProfile == "local") localBase else identitySection + """You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.
+        val fullBase = if (promptProfile == "local") localBase else identitySection + """You should proactively use shell commands to accomplish the user's tasks — installing packages (apk add), writing and running scripts, managing files, networking, and any other operations a Linux terminal can perform.
 
 Available tools:
 - shell_execute: Run any shell command. Each invocation is an isolated process with stdout/stderr captured. Prefer this for most tasks — it is a real Linux environment with persistent filesystem. Common tools (python3, pip, curl, wget, git, ssh, etc.) can be installed via apk add; Python packages via pip install. Use `which <cmd>` to check if a tool is already installed before running apk add — many packages persist across sessions. When you need to wait before checking results (e.g. polling, waiting for a process), use the `delay` parameter instead of `sleep` in the command — delay blocks the agent flow without occupying the shell, so other concurrent tasks can use it during the wait. This avoids resource contention. Execution discipline for long-running or dispatched work: make tool calls immediately instead of describing intentions, and keep working until the task is complete. Within a turn, `delay` is your wait mechanism — to follow up on something still running, chain delay-then-check calls at a task-appropriate interval until you have the result or hit a sensible retry cap. For a check that should happen AFTER this turn ends, register it by running `minis-scheduled create …` via shell_execute (see the CLI list) — it fires a new turn at the scheduled time through a system alarm. NEVER end a turn with a promise of future action: 'I'll keep monitoring', 'will sync the result later', and ending right after a single still-running status check with 'let's keep waiting' are all the same violation — once your turn ends, NOTHING runs until the user's next message. If polling to completion is genuinely not worth blocking the turn, close honestly instead: either register a `minis-scheduled` follow-up (say so, with its task id) or state that you will only learn the outcome when the user next messages; see 'Scheduled tasks' later in this prompt.
@@ -16697,6 +16697,33 @@ Environment variables:
 - To check if a variable is set, use `[ -n "${'$'}VAR" ] && echo 'set' || echo 'not set'`. NEVER use echo ${'$'}VAR, printenv VAR, or any command that would output the actual value into the conversation context.${memorySystemSection}
 
 Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended, so in-app scheduled scripts may not run as expected. For follow-ups and recurring prompts, run `minis-scheduled create …` via shell_execute: it fires through a system alarm, so it runs a new turn even when Minis is in the background or closed (a force-stop cancels pending tasks until the app is next opened). For a plain reminder that only needs to notify the user, running `android-alarm` via shell_execute (the system Clock app) or a system-level schedule (Google Calendar event, Tasker automation, etc.) also works. (Waiting or polling WITHIN the current turn is different — that is what shell_execute `delay` chains are for, per the shell_execute notes above.)"""
+
+        // [T-frontier-boost] Per-model prompt mode. When the ACTIVE model's
+        // entry carries promptMode="boost", serve the PromptBoost-cleaned
+        // harness base instead of the full one. Scope discipline:
+        //  - the transform touches ONLY the harness base above; SOUL/GLOBAL
+        //    and the skill/MCP/memory fragments below are model-independent
+        //    and still appended verbatim;
+        //  - the "local" profile is orthogonal and stays as-is: it is already
+        //    a compact prompt for the weak on-device driver, boost targets
+        //    frontier models reading the full base;
+        //  - byte-stability: PromptBoostStore.resolve is a pure prefs read for
+        //    an unchanged base (regen only when the base hash drifts and no
+        //    manual override pins the artifact), so the cache-friendly static
+        //    head survives exactly like the unboosted base;
+        //  - fallback: any store failure returns fullBase, never a broken prompt.
+        val boostEntries = providerRepository.config.value.modelEntries
+        val boostActiveEntry = _activeEntryId.value?.let { id -> boostEntries.find { it.id == id } }
+            ?: currentModel?.let { m -> boostEntries.find { it.baseModel.id == m.id } }
+        val base = if (
+            promptProfile != "local" &&
+            com.openminis.app.agent.PromptBoost.normalizeMode(boostActiveEntry?.overrides?.promptMode) ==
+            com.openminis.app.agent.PromptBoost.MODE_BOOST
+        ) {
+            com.openminis.app.agent.PromptBoostStore.resolve(context, fullBase)
+        } else {
+            fullBase
+        }
 
         // Match iOS order exactly: skills → global memory → recent daily memory.
         // See ios/Agent/Chat/AIChatViewModel.swift:4375-4387. Each fragment is

@@ -3291,6 +3291,10 @@ class ProviderRepository(private val context: Context) {
                         }
                         entry.overrides.temperature?.let { o.put("temperature", it) }
                         entry.overrides.topP?.let { o.put("topP", it) }
+                        // [T-frontier-boost] Additive + optional like every
+                        // sibling key: older builds ignore it, the import
+                        // side reads it independently.
+                        entry.overrides.promptMode?.let { o.put("promptMode", it) }
                         entry.overrides.customHeaders?.let { headers ->
                             if (headers.isNotEmpty()) {
                                 val h = JSONObject()
@@ -3833,6 +3837,11 @@ class ProviderRepository(private val context: Context) {
                                     as? kotlinx.serialization.json.JsonObject
                             }.getOrNull()
                         },
+                        // [T-frontier-boost] Symmetric with the export above;
+                        // absent key stays null (= normal). Unknown strings
+                        // are kept verbatim here and clamped at the read site
+                        // by PromptBoost.normalizeMode.
+                        promptMode = overridesObj.optString("promptMode", "").ifEmpty { null },
                     )
                 } else {
                     ModelOverrides()

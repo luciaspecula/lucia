@@ -341,6 +341,27 @@
     <!-- T-soul-md — SOUL.md personality / identity settings -->
     <string name="settings_soul">Soul</string>
     <string name="settings_soul_subtitle">Persistent personality and identity (SOUL.md)</string>
+    <!-- [T-frontier-boost] Harness prompt cleanup for frontier models. -->
+    <string name="settings_prompt_boost">Prompt boost</string>
+    <string name="settings_prompt_boost_subtitle">Cleaned-up harness prompt for frontier models</string>
+    <string name="prompt_boost_section_status">Status</string>
+    <string name="prompt_boost_status_mode">Artifact source</string>
+    <string name="prompt_boost_status_override">Manual override</string>
+    <string name="prompt_boost_status_auto">Auto</string>
+    <string name="prompt_boost_status_rules">Rules version</string>
+    <string name="prompt_boost_status_hash">Base hash</string>
+    <string name="prompt_boost_section_text">Boost text</string>
+    <string name="prompt_boost_footer_edit">Saving a hand edit pins the artifact and pauses auto-regeneration until you press Regenerate. Safety rules (secrets, permissions, irreversible actions, minis:// handling) are never removed by the boost.</string>
+    <string name="prompt_boost_save">Save manual edit</string>
+    <string name="prompt_boost_regenerate">Regenerate</string>
+    <string name="prompt_boost_saved">Saved</string>
+    <string name="prompt_boost_no_base">Send one chat message first so the base prompt is captured, then regenerate.</string>
+    <string name="prompt_boost_applied_rules">Applied rules</string>
+    <string name="prompt_boost_applied_rules_footer">Transforms that actually changed the base text — the lightweight diff of what the boost removed.</string>
+    <string name="modeldetail_prompt_mode">Prompt mode</string>
+    <string name="modeldetail_prompt_mode_normal">Normal</string>
+    <string name="modeldetail_prompt_mode_boost">Boost</string>
+    <string name="modeldetail_prompt_mode_footer">Boost serves this model a cleaned-up harness prompt: shouting and duplicate prose removed, goals and safety rules kept. Personality (SOUL) is unaffected.</string>
     <string name="soul_settings_title">Soul</string>
     <string name="soul_section_preview">Preview</string>
     <string name="soul_section_identity">Identity</string>

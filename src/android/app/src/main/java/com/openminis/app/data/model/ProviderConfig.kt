@@ -429,6 +429,13 @@ data class ModelOverrides(
     val customHeaders: Map<String, String>? = null,
     /** Raw JSON merged into the request body for provider-specific knobs. */
     val extraBodyParams: JsonObject? = null,
+    // [T-frontier-boost] Per-model harness prompt mode: "normal" (default,
+    // null = inherit normal) or "boost" — serve the PromptBoost-cleaned base
+    // (see agent/PromptBoost.kt). Stored as a plain optional String, not an
+    // enum, so an unknown value from a newer build decodes without throwing
+    // and PromptBoost.normalizeMode clamps it to "normal". Nullable with a
+    // default → older persisted JSON / backups round-trip cleanly.
+    val promptMode: String? = null,
 ) {
     val isEmpty: Boolean
         get() = displayName == null
@@ -447,6 +454,10 @@ data class ModelOverrides(
             && topP == null
             && customHeaders == null
             && extraBodyParams == null
+            // [T-frontier-boost] Must participate: an entry whose ONLY user
+            // intent is promptMode="boost" must not look empty, or export
+            // and the overrides blob would drop it (same lesson as above).
+            && promptMode == null
 }
 
 @Serializable
