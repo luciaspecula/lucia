@@ -222,6 +222,19 @@ fun settingsTree(): List<SettingsGroup> = listOf(
                 iconColor = Color(0xFF007AFF),
                 route = Routes.PERMISSIONS,
             ),
+            // [T-settings-tree][A1-nav-graph] SystemPermissionsScreen (a11y
+            // service status, OEM autostart/battery guidance, restricted-
+            // settings unlock) had NO entry anywhere after the tree refactor:
+            // route `system_permissions` was a true orphan. Restore its entry
+            // next to the app-level Permissions leaf.
+            SettingsLeaf(
+                id = "system_permissions",
+                titleRes = R.string.system_permissions_title,
+                subtitleRes = R.string.system_permissions_subtitle,
+                icon = Icons.Outlined.FrontHand,
+                iconColor = Color(0xFF34C759),
+                route = Routes.SYSTEM_PERMISSIONS,
+            ),
             SettingsLeaf(
                 id = "agent_tools",
                 titleRes = R.string.settings_agent_tools,

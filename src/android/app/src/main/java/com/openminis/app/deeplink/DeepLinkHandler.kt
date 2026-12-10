@@ -207,6 +207,16 @@ object DeepLinkHandler {
             }
             "dns", "container-dns", "container_dns" -> DeepLinkAction.OpenSettingsScreen(Routes.CONTAINER_DNS)
             "permissions" -> DeepLinkAction.OpenPermissionSettings
+            // [A1-nav-graph] OS-level permissions (accessibility service,
+            // restricted settings) — distinct from app-level `permissions`.
+            "system-permissions", "system_permissions" ->
+                DeepLinkAction.OpenSettingsScreen(Routes.SYSTEM_PERMISSIONS)
+            // [A1-nav-graph] `sub_agents` is the pre-rename alias of the
+            // roster page (`agents` → Routes.AGENTS renders the same
+            // SubAgentsScreen). Without this mapping the SUB_AGENTS
+            // composable had no inbound edge at all.
+            "sub-agents", "sub_agents" ->
+                DeepLinkAction.OpenSettingsScreen(Routes.SUB_AGENTS)
             // mirrors live as a section inside Rootfs management — no
             // standalone destination, so route both /mirrors and /rootfs
             // there. The user lands on the same screen; mirror config is

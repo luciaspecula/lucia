@@ -1596,14 +1596,18 @@ fun AppNavigation(
         composable(Routes.AGENTS) {
             com.openminis.app.ui.settings.SubAgentsScreen(
                 onBack = { navController.safePopBackStack() },
-                onOpen = { id -> navController.navigate("sub_agent/$id") },
+                onOpen = { id -> navController.safeNavigate("sub_agent/$id") },
             )
         }
 
+        // [A1-nav-graph] Pre-rename alias of AGENTS (same SubAgentsScreen).
+        // Kept and reachable via `minis://settings/sub-agents` /
+        // `minis://settings/sub_agents` (DeepLinkHandler); no settings-tree
+        // row so the roster is not listed twice.
         composable(Routes.SUB_AGENTS) {
             com.openminis.app.ui.settings.SubAgentsScreen(
                 onBack = { navController.safePopBackStack() },
-                onOpen = { id -> navController.navigate("sub_agent/$id") },
+                onOpen = { id -> navController.safeNavigate("sub_agent/$id") },
             )
         }
 
