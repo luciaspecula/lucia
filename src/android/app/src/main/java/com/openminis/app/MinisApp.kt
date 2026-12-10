@@ -275,6 +275,10 @@ class MinisApp : Application(), ImageLoaderFactory {
         // [T-oauth-wait-fgs] Before anything can start an OAuth callback server:
         // gives it a context to keep the process out of the freezer with.
         com.openminis.app.service.OAuthWaitKeepAlive.install(this)
+        // [T-lucia-voice-8.5] Local voice foundation: store the app context
+        // only — NO TTS engine is created here. The engine binds lazily on
+        // the first speak and is shut down after an idle window.
+        com.openminis.app.speech.VoiceManager.attach(this)
         // Lucia wave 6: the personality copy runs on its own schedule.
         runCatching {
             val prefs = getSharedPreferences(

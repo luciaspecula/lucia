@@ -181,17 +181,8 @@ fun CheckUpdateSection() {
                 }
             },
         )
-        // [T-update-channels] Channel: stable (default) or beta (asks first).
-        SettingsRow(
-            icon = Icons.Outlined.Science,
-            iconColor = Color(0xFFFF9500),
-            title = stringResource(R.string.update_channel_title),
-            subtitle = stringResource(
-                if (channel == UpdatePolicy.Channel.BETA) R.string.update_channel_beta else R.string.update_channel_stable,
-            ),
-            showDivider = BuildConfig.AUTO_UPDATE_CHECK,
-            onClick = { showChannelPicker = true },
-        )
+        // [T-lucia-single-channel] One update channel (our GitHub release repo);
+        // the stable/beta picker was removed — nothing to choose.
         // Automatic checks: a github-build setting; a store build never checks
         // on its own, so it has nothing to switch.
         if (BuildConfig.AUTO_UPDATE_CHECK) {
@@ -248,21 +239,6 @@ fun CheckUpdateSection() {
         }
     }
 
-    if (showChannelPicker) {
-        ChannelPickerDialog(
-            current = channel,
-            onPick = { picked ->
-                showChannelPicker = false
-                if (picked == UpdatePolicy.Channel.BETA && channel != UpdatePolicy.Channel.BETA) {
-                    confirmBeta = true
-                } else {
-                    UpdateStateStore.setChannel(context, picked)
-                    UpdateAutoChecker.maybeCheck(context, "channel")
-                }
-            },
-            onDismiss = { showChannelPicker = false },
-        )
-    }
     if (confirmBeta) {
         AlertDialog(
             onDismissRequest = { confirmBeta = false },

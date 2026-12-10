@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Psychology
@@ -109,6 +110,8 @@ fun SettingsScreen(
     onPermissionsClick: () -> Unit = {},
     onUsageClick: () -> Unit = {},
     onAppearanceClick: () -> Unit = {},
+    /** [T-lucia-voice-8.5] Settings › Voice (local on-device TTS). */
+    onVoiceClick: () -> Unit = {},
     onLogsClick: () -> Unit = {},
     // T219-2: Mount External Folders entry. Default no-op for any caller
     // that hasn't wired the route yet.
@@ -185,6 +188,19 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_appearance_subtitle),
                     onClick = onAppearanceClick,
+                    showDivider = false,
+                )
+            }
+
+            // -- Voice -- [T-lucia-voice-8.5] Local on-device voice: mode,
+            // rate/pitch, RU voice picker, engine (system / Piper later).
+            SettingsSection(title = stringResource(R.string.voice_settings_title)) {
+                SettingsItem(
+                    icon = Icons.Outlined.RecordVoiceOver,
+                    iconColor = Color(0xFF34C759),
+                    title = stringResource(R.string.voice_settings_title),
+                    subtitle = stringResource(R.string.voice_settings_subtitle),
+                    onClick = onVoiceClick,
                     showDivider = false,
                 )
             }
@@ -391,7 +407,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_privacy_policy),
                     subtitle = null,
                     // iOS canonical URL — ContentView.swift / AddProviderView.swift
-                    onClick = { openExternalUrl(context, "https://openminis.github.io/privacy-policy.html") },
+                    onClick = { openExternalUrl(context, "https://github.com/luciaspecula/lucia/blob/main/PRIVACY.md") },
                 )
                 SettingsItem(
                     icon = Icons.Outlined.Feedback,
@@ -416,14 +432,6 @@ fun SettingsScreen(
                     onClick = {
                         showFeedbackSheet = false
                         openExternalUrl(context, buildBugReportUrl())
-                    },
-                )
-                FeedbackSheetItem(
-                    icon = Icons.AutoMirrored.Outlined.Send,
-                    title = stringResource(R.string.settings_feedback_telegram),
-                    onClick = {
-                        showFeedbackSheet = false
-                        openExternalUrl(context, "https://t.me/+2NzhOJuzRyI1YmM1")
                     },
                 )
                 FeedbackSheetItem(
@@ -562,7 +570,7 @@ private fun buildFeedbackMailto(): String {
     """.trimIndent()
     val subject = java.net.URLEncoder.encode("Lucia Feedback", "UTF-8")
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
-    return "mailto:dev@openminis.app?subject=$subject&body=$encodedBody"
+    return "mailto:carlsonchik@gmail.com?subject=$subject&body=$encodedBody"
 }
 
 /**
