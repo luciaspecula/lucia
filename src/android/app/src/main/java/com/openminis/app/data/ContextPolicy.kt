@@ -343,8 +343,43 @@ object ContextSizeMeter {
     }
 
     /** System prompt plus tool schemas — the part the history-only estimate omitted. */
-    fun estimateFixedTokens(systemPrompt: String?, tools: List<AgentToolDefinition>): Int {
-        var total = systemPrompt?.let { estimateTokens(it) } ?: 0
+    fun estimateFixedTokens(systemPrompt: String?, tools: List<AgentToolDefinition>): Int =
+        (systemPrompt?.let { promptEstimateCached(it) } ?: 0) + toolsEstimateCached(tools)
+
+    /**
+     * [T-prompt-head-cache] The tool-schema share is stable for a whole
+     * session (agentTools only changes on a memory/browser/agents toggle, a
+     * roster rename or a model/vision switch), yet the loop re-measured every
+     * description character on EVERY iteration. Memoize by a structural
+     * signature — names in full, descriptions by cached String.hashCode +
+     * length, enum values verbatim (they carry the roster names), nested
+     * schema text by hash + length. Same collision class as the
+     * messageEstimateCache above (shape keys), strictly stronger (hashes, not
+     * just lengths); a miss recomputes the exact pre-cache figure, so the
+     * result is byte-identical memoization, never an approximation.
+     */
+    private fun toolsEstimateCached(tools: List<AgentToolDefinition>): Int {
+        if (tools.isEmpty()) return 0
+        val key = buildString {
+            for (tool in tools) {
+                append(tool.name).append('|')
+                    .append(tool.description.hashCode()).append(':').append(tool.description.length).append('|')
+                for ((name, param) in tool.parameters) {
+                    append(name).append(':')
+                        .append(param.description.hashCode()).append(':').append(param.description.length).append(':')
+                    param.enumValues?.forEach { append(it).append(',') }
+                    append('|')
+                    param.schema?.let {
+                        val text = it.estimationText
+                        append(text.hashCode()).append(':').append(text.length)
+                    }
+                    append('|')
+                }
+                append("||")
+            }
+        }
+        synchronized(toolsEstimateCache) { toolsEstimateCache[key]?.let { return it } }
+        var total = 0
         for (tool in tools) {
             total += estimateTokens(tool.name) + estimateTokens(tool.description) + 10
             for ((name, param) in tool.parameters) {
@@ -354,8 +389,31 @@ object ContextSizeMeter {
                 param.schema?.let { total += estimateTokens(it.estimationText) + 8 }
             }
         }
+        synchronized(toolsEstimateCache) { toolsEstimateCache[key] = total }
         return total
     }
+
+    private val toolsEstimateCache = object : LinkedHashMap<String, Int>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > 512
+    }
+
+    /**
+     * [T-prompt-head-cache] Single-entry memo for the prompt share: the loop
+     * calls estimateFixedTokens several times per iteration with the SAME
+     * prompt instance (loopSystemPrompt), and the head-cached prompt differs
+     * only in its short dynamic tail between turns. Exact string equality —
+     * no hashing, no approximation; a different prompt always re-measures.
+     */
+    private fun promptEstimateCached(prompt: String): Int {
+        val snap = lastPromptEstimate
+        if (snap != null && snap.first == prompt) return snap.second
+        val tokens = estimateTokens(prompt)
+        lastPromptEstimate = prompt to tokens
+        return tokens
+    }
+
+    @Volatile
+    private var lastPromptEstimate: Pair<String, Int>? = null
 
     /**
      * Bounds on reported / estimated. The floor is tight on purpose: the

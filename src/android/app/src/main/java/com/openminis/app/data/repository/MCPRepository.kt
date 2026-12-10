@@ -354,6 +354,31 @@ class MCPRepository(private val context: Context) {
     }
 
     /**
+     * [T-prompt-head-cache] Cheap change-detector for [mcpPromptFragment] +
+     * the servers.json reload buildSystemPrompt used to do unconditionally.
+     * stat() of servers.json catches out-of-band CLI / file-browser edits
+     * without reading or JSON-parsing the file; the in-memory list hash
+     * catches UI toggles; the override rows catch per-session flips. When
+     * this signature is unchanged, skipping reloadFromDisk() is safe: the
+     * file bytes (mtime+size) and the published list are exactly what the
+     * last reload produced.
+     */
+    fun promptFragmentSignature(sessionId: String): String {
+        val file = serversFile
+        val stat = if (file.exists()) "${file.lastModified()}:${file.length()}" else "absent"
+        val overrides = StringBuilder()
+        val cursor = db.rawQuery(
+            "SELECT mcp_id, is_enabled FROM mcp_session_overrides WHERE session_id=? ORDER BY mcp_id",
+            arrayOf(sessionId)
+        )
+        while (cursor.moveToNext()) {
+            overrides.append(cursor.getString(0)).append('=').append(cursor.getInt(1)).append(',')
+        }
+        cursor.close()
+        return "$stat|${_servers.value.hashCode()}|$overrides"
+    }
+
+    /**
      * [T-android-session-skill-override-init-timing] Re-point every
      * `mcp_session_overrides` row that was written against the draft session
      * id ([fromDraft], e.g. `__new__<uuid>`) onto the persisted session id

@@ -16507,10 +16507,18 @@ class ChatViewModel(
         // must be dropped when browser_use is switched off (same prompt/schema
         // drift rule as the parent's browser bullet below).
         val browserToolEnabled = com.openminis.app.tools.AgentToolSwitch.BROWSER.isEnabled(context)
-        val identitySection = helperConfig?.let {
-            com.openminis.app.agent.jobs.HelperRunner.identitySection(it, browserEnabled = browserToolEnabled)
-        }
-            ?: com.openminis.app.agent.SystemPromptBuilder.identitySection(context)
+        // [T-prompt-head-cache] The static head below (identity + harness base
+        // + boost + skills/MCP/GLOBAL/daily fragments) is expensive to assemble:
+        // SOUL.md read+parse, the ~15 KB template interpolation, the boost
+        // SHA-256, servers.json reload, GLOBAL/daily disk reads and per-item
+        // session-override DB probes — all repeated on every send AND every
+        // loop iteration. Cache the assembled head keyed by a cheap signature
+        // of EVERY input it reads (file stats, list hashes, override rows,
+        // prefs flags). Only the cheap inputs are recomputed per call; on an
+        // unchanged signature the head is returned byte-for-byte from cache,
+        // which also guarantees the provider-side prefix cache keeps hitting.
+        // The dynamic suffix (date/tz/lang/model count) stays outside the
+        // cache, appended fresh every turn.
         // [T-memory-toggle-gates-injection-and-tools-android] Mirror the iOS
         // gate: when memory is disabled for this session, replace the
         // "memory_write / memory_get" tool bullets and the "Memory system:"
@@ -16531,6 +16539,62 @@ ${com.openminis.app.agent.jobs.HelperRunner.systemPromptBullet(!isHelper && com.
             // tools it can't actually call.
             ""
         }
+        val delegationOffered = !isHelper &&
+            com.openminis.app.agent.jobs.AgentSettings.isEnabled(context)
+        // [T-lucia-prompt-profile] "full" vs "local" — read here (prefs are
+        // in-memory) so the profile participates in the cache key.
+        val luciaPrefs = context.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
+        val promptProfile = luciaPrefs.getString("prompt_profile", "full") ?: "full"
+        // [T-frontier-boost] Active-entry boost mode (in-memory config read).
+        val boostEntries = providerRepository.config.value.modelEntries
+        val boostActiveEntry = _activeEntryId.value?.let { id -> boostEntries.find { it.id == id } }
+            ?: currentModel?.let { m -> boostEntries.find { it.baseModel.id == m.id } }
+        val boostMode = com.openminis.app.agent.PromptBoost.normalizeMode(boostActiveEntry?.overrides?.promptMode)
+        val boostOn = promptProfile != "local" &&
+            boostMode == com.openminis.app.agent.PromptBoost.MODE_BOOST
+        // Signature of every input the static head reads. File sources are
+        // stat'ed (mtime+size), never read; list sources use structural
+        // hashes; the boost artifact is a prefs string whose hashCode is
+        // cached per instance (prefs returns the same instance until edited).
+        val soulFile = com.openminis.app.agent.SoulStore.fileLocation(context)
+        val boostStoredText = if (boostOn) {
+            luciaPrefs.getString(com.openminis.app.agent.PromptBoostStore.KEY_TEXT, null)
+        } else null
+        val headKey = buildString {
+            append("v1|").append(activeSessionId)
+            append('|').append(promptProfile)
+            append('|').append(memoryOn).append('|').append(browserToolEnabled)
+            append('|').append(userAskExposedThisRun).append('|').append(isHelper)
+            append('|').append(delegationOffered)
+            append('|').append(helperConfig?.hashCode() ?: 0)
+            append("|soul=").append(soulFile.lastModified()).append(':').append(soulFile.length())
+            // Full bullets text (small): covers the sub-agent roster and the
+            // delegation bullet without hashing collisions.
+            append("|bullets=").append(toolListMemoryBullets)
+            append("|boost=").append(boostMode).append('|').append(boostActiveEntry?.id)
+            append('|').append(boostStoredText?.hashCode() ?: 0).append(':').append(boostStoredText?.length ?: -1)
+            append('|').append(luciaPrefs.getString(com.openminis.app.agent.PromptBoostStore.KEY_BASE_HASH, ""))
+            append('|').append(luciaPrefs.getBoolean(com.openminis.app.agent.PromptBoostStore.KEY_MANUAL_OVERRIDE, false))
+            append('|').append(luciaPrefs.getInt(com.openminis.app.agent.PromptBoostStore.KEY_RULES_VERSION, -1))
+            append("|skills=").append(skillRepository?.promptFragmentSignature(activeSessionId) ?: "-")
+            append("|mcp=").append(mcpRepository?.promptFragmentSignature(activeSessionId) ?: "-")
+            append("|mem=").append(if (memoryOn) memoryRepository?.promptFragmentsSignature() ?: "-" else "off")
+        }
+        val cachedHead = promptHeadCache
+        if (cachedHead != null && cachedHead.key == headKey) {
+            AppLogger.info(
+                "XSessionDiag",
+                "[XSessionDiag] prompt/memory: session=${activeSessionId.take(8)} " +
+                    "memoryEnabled=$memoryOn " +
+                    "globalChars=${cachedHead.globalChars} " +
+                    "dailyChars=${cachedHead.dailyChars}",
+            )
+            return cachedHead.head + promptRuntimeSuffix(dateStr, tzId, lang, modelUseCount)
+        }
+        val identitySection = helperConfig?.let {
+            com.openminis.app.agent.jobs.HelperRunner.identitySection(it, browserEnabled = browserToolEnabled)
+        }
+            ?: com.openminis.app.agent.SystemPromptBuilder.identitySection(context)
         val memorySystemSection = if (memoryOn) {
             """
 
@@ -16570,8 +16634,6 @@ Memory system (currently DISABLED):
         // look like plausible ways to hand work off, and neither runs a tool
         // loop. Pointing at subagent_task from the place the wrong choice is
         // being made is what makes the redirect land.
-        val delegationOffered = !isHelper &&
-            com.openminis.app.agent.jobs.AgentSettings.isEnabled(context)
         val scheduledDelegateNote = if (delegationOffered) {
             " (Do NOT run minis-scheduled to delegate work you could hand to subagent_task.)"
         } else ""
@@ -16598,8 +16660,6 @@ Memory system (currently DISABLED):
         // on-device driver (gemma-12b-32k): same essential rules and parity
         // gates, prose stripped to terse bullets. Cold prefill drops from ~3-5
         // min toward ~1 min. Tool-schema descriptions are a separate track.
-        val promptProfile = context.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
-            .getString("prompt_profile", "full") ?: "full"
         val compactBrowser = if (browserToolEnabled) "- browser_use: web browsing (navigate/screenshot/click/type/get_text/scroll/fetch…). Google OAuth in WebView is blocked — don't retry; give a Chrome link, ask the user to paste the result.\n" else ""
         val compactMemory = if (memoryOn) "Memory ON: memory_write → daily log (proactive); GLOBAL.md only on explicit request (file_read then file_edit); never store secrets.\n" else "Memory OFF: no memory tools or injection; point the user to Settings → Memory to re-enable.\n"
         val localBase = identitySection + """
@@ -16733,14 +16793,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
         //    manual override pins the artifact), so the cache-friendly static
         //    head survives exactly like the unboosted base;
         //  - fallback: any store failure returns fullBase, never a broken prompt.
-        val boostEntries = providerRepository.config.value.modelEntries
-        val boostActiveEntry = _activeEntryId.value?.let { id -> boostEntries.find { it.id == id } }
-            ?: currentModel?.let { m -> boostEntries.find { it.baseModel.id == m.id } }
-        val base = if (
-            promptProfile != "local" &&
-            com.openminis.app.agent.PromptBoost.normalizeMode(boostActiveEntry?.overrides?.promptMode) ==
-            com.openminis.app.agent.PromptBoost.MODE_BOOST
-        ) {
+        val base = if (boostOn) {
             com.openminis.app.agent.PromptBoostStore.resolve(context, fullBase)
         } else {
             fullBase
@@ -16786,7 +16839,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                 "dailyChars=${dailyMemoryFragment?.length ?: 0}",
         )
 
-        return buildString {
+        val head = buildString {
             append(base)
             if (skillFragment != null) {
                 append("\n\n")
@@ -16804,15 +16857,50 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                 append("\n\n")
                 append(dailyMemoryFragment)
             }
-            // Runtime context goes last so the prefix above stays byte-stable
-            // across requests within the same day. Keep ordering deterministic
-            // (date → tz → lang → model count) — any reorder defeats the cache.
-            append("\n\nRuntime context:\n")
-            append("- Current date: ").append(dateStr).append(" (").append(tzId).append(")\n")
-            append("- Device language: ").append(lang).append("\n")
-            append("- minis-model-use models available: ").append(modelUseCount)
         }
+        // [T-prompt-head-cache] Publish the assembled head. Benign race: two
+        // concurrent misses with the same key build identical bytes, so
+        // last-write-wins is safe; @Volatile guarantees publication.
+        promptHeadCache = PromptHeadCache(
+            key = headKey,
+            head = head,
+            globalChars = globalMemoryFragment?.length ?: 0,
+            dailyChars = dailyMemoryFragment?.length ?: 0,
+        )
+        // Runtime context goes last so the prefix above stays byte-stable
+        // across requests within the same day. Keep ordering deterministic
+        // (date → tz → lang → model count) — any reorder defeats the cache.
+        return head + promptRuntimeSuffix(dateStr, tzId, lang, modelUseCount)
     }
+
+    /**
+     * [T-prompt-head-cache] The assembled static head of the system prompt
+     * (everything before "Runtime context"), keyed by a signature of all its
+     * inputs. One entry per ViewModel: the inputs are session-scoped, and a
+     * changed input replaces the entry rather than accumulating variants.
+     * Fragment lengths ride along so the XSessionDiag line stays identical
+     * on cache hits.
+     */
+    private data class PromptHeadCache(
+        val key: String,
+        val head: String,
+        val globalChars: Int,
+        val dailyChars: Int,
+    )
+
+    @Volatile
+    private var promptHeadCache: PromptHeadCache? = null
+
+    /**
+     * [T-prompt-head-cache] The per-turn dynamic tail, appended fresh on every
+     * build (cache hit or miss). Byte-for-byte the same concatenation the
+     * pre-cache buildString performed, in the same order.
+     */
+    private fun promptRuntimeSuffix(dateStr: String, tzId: String, lang: String, modelUseCount: Int): String =
+        "\n\nRuntime context:\n" +
+            "- Current date: " + dateStr + " (" + tzId + ")\n" +
+            "- Device language: " + lang + "\n" +
+            "- minis-model-use models available: " + modelUseCount
 
     // ─── Legacy tool execution methods (kept for compatibility) ───────────
 

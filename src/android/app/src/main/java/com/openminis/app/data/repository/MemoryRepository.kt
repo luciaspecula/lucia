@@ -254,6 +254,36 @@ class MemoryRepository(private val memoryDir: File) {
      * `AIChatViewModel.loadGlobalMemoryFragment()`. Returns null if the file
      * is missing or empty.
      */
+    /**
+     * [T-prompt-head-cache] Cheap change-detector for the two prompt
+     * fragments below, so buildSystemPrompt can cache the static head
+     * without re-reading GLOBAL.md and up to 30 daily-log candidates on
+     * every send. stat() only (mtime + size), never content reads:
+     *  - GLOBAL.md mtime/size — any edit or delete changes it;
+     *  - every daily candidate in the same 30-day window the loader walks,
+     *    so a memory_write append, an edit, a create or a delete of any
+     *    injectable log invalidates;
+     *  - today's date string — the loader's "Today's"/"Yesterday's" labels
+     *    and the window itself shift at midnight even when no file changed.
+     * Same-mtime+same-size content rewrites are the accepted residual risk
+     * (millisecond-resolution mtime makes this a sub-ms race).
+     */
+    fun promptFragmentsSignature(): String {
+        val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val now = Date()
+        val sb = StringBuilder(dateFmt.format(now))
+        val globalFile = File(memoryDir, GLOBAL_FILE)
+        sb.append("|g=").append(if (globalFile.exists()) "${globalFile.lastModified()}:${globalFile.length()}" else "absent")
+        for (dayOffset in 0 until MAX_LOOKBACK_DAYS) {
+            val dateStr = dateFmt.format(Date(now.time - dayOffset.toLong() * 86400_000L))
+            val file = File(memoryDir, "$dateStr.md")
+            if (file.exists()) {
+                sb.append('|').append(dateStr).append(':').append(file.lastModified()).append(':').append(file.length())
+            }
+        }
+        return sb.toString()
+    }
+
     fun loadGlobalMemoryFragment(): String? {
         val globalFile = File(memoryDir, GLOBAL_FILE)
         if (!globalFile.exists()) return null
