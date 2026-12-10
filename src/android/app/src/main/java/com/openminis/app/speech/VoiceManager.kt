@@ -218,7 +218,3 @@ object VoiceManager {
         AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
     }
 }
-= null
-        AppLogger.info(TAG, "voice engine released after ${IDLE_SHUTDOWN_MS / 1000}s idle")
-    }
-}
