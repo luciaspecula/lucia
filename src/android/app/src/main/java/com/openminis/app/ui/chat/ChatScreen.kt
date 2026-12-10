@@ -135,6 +135,7 @@ import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
@@ -3061,24 +3062,45 @@ fun ChatScreen(
                                 topBarSoul.name.isNotBlank() -> topBarSoul.name
                                 else -> stringResource(R.string.app_name)
                             }
-                            Text(
-                                text = displayTitle,
-                                fontSize = 16.sp,
-                                lineHeight = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ChatColors.primaryText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = noFontPad,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable {
-                                        coroutineScope.launch {
-                                            editingSession = viewModel.loadSessionEntity()
+                            // [T-lucia-8.4-state-now] Title row: the name
+                            // keeps its own tap target (rename sheet); the
+                            // small heart-monitor link beside it opens the
+                            // console-style "what's with me now" panel.
+                            var showStateNow by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = displayTitle,
+                                    fontSize = 16.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ChatColors.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = noFontPad,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            coroutineScope.launch {
+                                                editingSession = viewModel.loadSessionEntity()
+                                            }
                                         }
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                            )
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.MonitorHeart,
+                                    contentDescription = stringResource(R.string.state_now_title),
+                                    tint = ChatColors.tertiaryText,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .clickable { showStateNow = true }
+                                        .padding(2.dp),
+                                )
+                            }
+                            if (showStateNow) {
+                                StateNowDialog(onDismiss = { showStateNow = false })
+                            }
                             // Model picker subtitle: green dot + group +
                             // provider/model. Tap opens the model picker —
                             // separated from the title above so tapping the

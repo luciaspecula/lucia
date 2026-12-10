@@ -443,6 +443,17 @@
 
     <!-- T172 — components / onboarding / preview i18n -->
     <string name="common_close">Close</string>
+    <!-- Lucia 8.4: "what's with me now" state panel -->
+    <string name="state_now_title">What\'s with me now</string>
+    <string name="state_now_drives">DRIVES</string>
+    <string name="state_now_dream">DREAM</string>
+    <string name="state_now_world">OUTSIDE</string>
+    <string name="state_now_initiative">INITIATIVE</string>
+    <string name="state_now_silence">SILENCE</string>
+    <string name="state_now_none">none</string>
+    <string name="state_now_no_initiative">not scheduled</string>
+    <string name="state_now_in_minutes">in %1$d min</string>
+    <string name="state_now_loading">loading…</string>
     <string name="common_skip">Skip</string>
     <string name="common_next">Next</string>
     <string name="onboarding_welcome_title">Welcome to Lucia</string>

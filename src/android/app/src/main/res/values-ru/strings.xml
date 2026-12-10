@@ -379,6 +379,17 @@
     <string name="common_no">Нет</string>
     <string name="memory_file_empty">Пусто</string>
     <string name="common_close">Закрыть</string>
+    <!-- Lucia 8.4: окно состояния «что со мной сейчас» -->
+    <string name="state_now_title">Что со мной сейчас</string>
+    <string name="state_now_drives">ВЛЕЧЕНИЯ</string>
+    <string name="state_now_dream">СОН</string>
+    <string name="state_now_world">ВНЕШНЕЕ</string>
+    <string name="state_now_initiative">ИНИЦИАТИВА</string>
+    <string name="state_now_silence">МОЛЧАНИЕ</string>
+    <string name="state_now_none">нет</string>
+    <string name="state_now_no_initiative">нет запланированной</string>
+    <string name="state_now_in_minutes">через %1$d мин</string>
+    <string name="state_now_loading">загрузка…</string>
     <string name="common_skip">Пропустить</string>
     <string name="common_next">Далее</string>
     <string name="onboarding_welcome_title">Добро пожаловать в Lucia</string>
