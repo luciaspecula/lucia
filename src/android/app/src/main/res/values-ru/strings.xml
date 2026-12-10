@@ -160,6 +160,14 @@
     <string name="settings_memory_subtitle">Постоянные знания между сессиями</string>
     <string name="settings_diary">Дневник</string>
     <string name="settings_diary_subtitle">Хроника дня и заметки</string>
+    <string name="diary_filter_header">Фильтр</string>
+    <string name="diary_filter_all">всё</string>
+    <string name="diary_autofill">из хроник</string>
+    <string name="diary_autofill_added">Добавлено из хроник: %1$d</string>
+    <string name="diary_autofill_none">Новых записей в хрониках нет</string>
+    <string name="diary_section_entries">Записи</string>
+    <string name="diary_empty_title">Пока пусто</string>
+    <string name="diary_empty_description">Здесь появятся сны, замеченное в мире и решения промолчать.</string>
     <string name="voice_settings_title">Голос</string>
     <string name="voice_settings_subtitle">Локальная речь, по запросу</string>
     <string name="voice_mode_title">Читать вслух</string>

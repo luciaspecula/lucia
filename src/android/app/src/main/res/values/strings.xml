@@ -202,6 +202,14 @@
     <string name="settings_memory_subtitle">Persistent knowledge across sessions</string>
     <string name="settings_diary">Diary</string>
     <string name="settings_diary_subtitle">Daily chronicle and notes</string>
+    <string name="diary_filter_header">Filter</string>
+    <string name="diary_filter_all">All</string>
+    <string name="diary_autofill">From chronicles</string>
+    <string name="diary_autofill_added">Added from chronicles: %1$d</string>
+    <string name="diary_autofill_none">No new entries in the chronicles</string>
+    <string name="diary_section_entries">Entries</string>
+    <string name="diary_empty_title">Nothing here yet</string>
+    <string name="diary_empty_description">Dreams, things noticed in the world, and decisions to stay silent will appear here.</string>
     <string name="voice_settings_title">Voice</string>
     <string name="voice_settings_subtitle">Local speech, on demand</string>
     <string name="voice_mode_title">Read aloud</string>
