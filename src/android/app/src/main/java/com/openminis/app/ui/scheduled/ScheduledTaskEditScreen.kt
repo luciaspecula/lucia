@@ -1,9 +1,11 @@
 package com.openminis.app.ui.scheduled
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,11 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -40,12 +44,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.ui.chat.localizedName
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -63,9 +68,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
+import com.openminis.app.i18n.uppercaseForDisplay
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
 import com.openminis.app.ui.components.MinisTextButton
+import com.openminis.app.ui.settings.SettingsChoiceRow
+import com.openminis.app.ui.settings.SettingsSection
 import com.openminis.app.scheduled.ScheduledRepeatMode
 import com.openminis.app.scheduled.ScheduledTargetMode
 import com.openminis.app.scheduled.ScheduledTask
@@ -241,15 +249,19 @@ fun ScheduledTaskEditScreen(
     val canRunNow = canSave && runNowState?.status != ScheduledTasksViewModel.RunStatus.RUNNING
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = {
                     Text(
                         stringResource(
                             if (isNew) R.string.scheduled_task_new
                             else R.string.scheduled_task_edit,
                         ),
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 },
                 navigationIcon = {
@@ -425,7 +437,7 @@ private fun EditFormBody(
             .padding(padding)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         OutlinedTextField(
             value = label,
@@ -436,9 +448,7 @@ private fun EditFormBody(
         )
 
         // ── Target mode ──
-        Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_target))
-            Spacer(Modifier.height(8.dp))
+        FormSection(stringResource(R.string.scheduled_task_field_target)) {
             val targetOpts = listOf(
                 TargetKind.NEW to R.string.scheduled_task_target_new,
                 TargetKind.FOLLOW_UP to R.string.scheduled_task_target_followup,
@@ -477,9 +487,7 @@ private fun EditFormBody(
         // [T-android-scheduled-triggers] A trigger this editor cannot express
         // replaces the time / repeat / window pickers with a read-only line.
         if (fixedTriggerText != null) {
-            Column {
-                SectionLabel(stringResource(R.string.scheduled_task_field_trigger))
-                Spacer(Modifier.height(8.dp))
+            FormSection(stringResource(R.string.scheduled_task_field_trigger)) {
                 Text(fixedTriggerText, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -491,16 +499,12 @@ private fun EditFormBody(
         }
 
         // ── Time (compact) ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_time))
-            Spacer(Modifier.height(8.dp))
+        if (fixedTriggerText == null) FormSection(stringResource(R.string.scheduled_task_field_time)) {
             TimeInput(state = timeState)
         }
 
         // ── Repeat ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_repeat))
-            Spacer(Modifier.height(8.dp))
+        if (fixedTriggerText == null) FormSection(stringResource(R.string.scheduled_task_field_repeat)) {
             val options = listOf(
                 ScheduledRepeatMode.ONCE to R.string.scheduled_task_repeat_once,
                 ScheduledRepeatMode.DAILY to R.string.scheduled_task_repeat_daily,
@@ -546,9 +550,7 @@ private fun EditFormBody(
         }
 
         // ── Active window (start / end date) ──
-        if (fixedTriggerText == null) Column {
-            SectionLabel(stringResource(R.string.scheduled_task_field_active_window))
-            Spacer(Modifier.height(8.dp))
+        if (fixedTriggerText == null) FormSection(stringResource(R.string.scheduled_task_field_active_window)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) {
                     PickerRow(
@@ -609,7 +611,7 @@ private fun EditFormBody(
             onClear = if (thinkingLevel != null) ({ onPickThinking(null) }) else null,
         )
 
-        HorizontalDivider()
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
         MinisOutlinedButton(onClick = onRunNow, enabled = canRunNow, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -654,23 +656,23 @@ private fun EditFormBody(
         // editor honest about what it can and cannot know in advance.
         ModalBottomSheet(onDismissRequest = { showThinkingPicker = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
-                Text(
-                    stringResource(R.string.scheduled_task_field_thinking),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                )
-                // "App default" == inherit == null.
-                ThinkingChoiceRow(
-                    label = stringResource(R.string.scheduled_task_model_default),
-                    selected = thinkingLevel == null,
-                    onClick = { onPickThinking(null); showThinkingPicker = false },
-                )
-                for (level in ThinkingLevel.entries) {
-                    ThinkingChoiceRow(
-                        label = level.localizedName(LocalContext.current),
-                        selected = thinkingLevel == level,
-                        onClick = { onPickThinking(level); showThinkingPicker = false },
+                // Lucia B2: the sheet speaks the shared settings language —
+                // same card + choice rows as every Settings radio list.
+                SettingsSection(header = stringResource(R.string.scheduled_task_field_thinking)) {
+                    // "App default" == inherit == null.
+                    SettingsChoiceRow(
+                        title = stringResource(R.string.scheduled_task_model_default),
+                        selected = thinkingLevel == null,
+                        onSelect = { onPickThinking(null); showThinkingPicker = false },
                     )
+                    ThinkingLevel.entries.forEachIndexed { index, level ->
+                        SettingsChoiceRow(
+                            title = level.localizedName(LocalContext.current),
+                            selected = thinkingLevel == level,
+                            onSelect = { onPickThinking(level); showThinkingPicker = false },
+                            showDivider = index < ThinkingLevel.entries.size - 1,
+                        )
+                    }
                 }
             }
         }
@@ -756,9 +758,33 @@ private fun EditFormBody(
     }
 }
 
+/**
+ * Lucia B2: one form group in the SettingsSection language — small-caps
+ * header (labelSmall, Medium, 0.5sp tracking, 8dp gap) over a rounded 14dp
+ * surfaceContainerLow card. The form body already carries the 16dp screen
+ * inset, so the header adds 16dp to land on the card's content edge
+ * (the settings 32dp total). Replaces the old bodyMedium SectionLabel.
+ */
 @Composable
-private fun SectionLabel(text: String) {
-    Text(text, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Text(
+            title.uppercaseForDisplay(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.5.sp,
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -778,8 +804,12 @@ private fun PickerRow(
         trailingIcon = if (onClear != null) {
             {
                 IconButton(onClick = onClear) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(0.dp))
-                    Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         } else null,
@@ -808,13 +838,17 @@ private fun SessionPickerDialog(
                     CircularProgressIndicator()
                 }
             } else if (list.isEmpty()) {
-                Text(stringResource(R.string.scheduled_task_no_sessions))
+                Text(
+                    stringResource(R.string.scheduled_task_no_sessions),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(list, key = { it.id }) { s ->
                         Column(
                             Modifier.fillMaxWidth().clickable { onPick(s.id, s.title) }
-                                .padding(vertical = 10.dp),
+                                .padding(horizontal = 4.dp, vertical = 12.dp),
                         ) {
                             Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -847,13 +881,17 @@ private fun MessagePickerDialog(
                     CircularProgressIndicator()
                 }
             } else if (list.isEmpty()) {
-                Text(stringResource(R.string.scheduled_task_no_messages_in_session))
+                Text(
+                    stringResource(R.string.scheduled_task_no_messages_in_session),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             } else {
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(list, key = { it.id }) { m ->
                         Column(
                             Modifier.fillMaxWidth().clickable { onPick(m.id, m.preview) }
-                                .padding(vertical = 10.dp),
+                                .padding(horizontal = 4.dp, vertical = 12.dp),
                         ) {
                             Text(m.preview, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                         }
@@ -981,29 +1019,4 @@ private fun buildTask(
         anchorMs = fixedTrigger?.anchorMs,
         triggeredCount = fixedTrigger?.triggeredCount,
     )
-}
-
-/**
- * [T-android-scheduled-task-thinking] One selectable row in the thinking-level
- * sheet. Deliberately local to this screen: it is a plain label + check, and
- * the chat-side picker it visually echoes is coupled to a live ChatViewModel.
- */
-@Composable
-private fun ThinkingChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        if (selected) {
-            Icon(
-                Icons.Filled.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
 }

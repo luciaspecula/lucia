@@ -235,9 +235,10 @@ internal object ConfigBuiltins {
     /**
      * `updates.*` - Settings > About > Check for Updates. Both writes go
      * through UpdateStateStore, so the cached result of the old channel is
-     * dropped and the badge follows, exactly as with the picker; a channel
-     * change then starts the same check the picker starts. Nothing is
-     * downloaded or installed from here.
+     * dropped and the badge follows; a channel change then starts the same
+     * check the auto-checker runs. (Lucia B2: the in-UI stable/beta picker
+     * was removed — this config path is the remaining channel switch.)
+     * Nothing is downloaded or installed from here.
      */
     private fun registerUpdates(r: ConfigRegistry, context: Context) {
         val app = context.applicationContext

@@ -39,8 +39,6 @@ import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.ui.platform.LocalConfiguration
-import android.content.res.Configuration
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -53,17 +51,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.sandbox.TerminalSession
@@ -72,7 +66,6 @@ import com.openminis.app.ui.terminal.canvas.TerminalNativeViewCompose
 import com.openminis.app.ui.terminal.canvas.TerminalInputView
 import com.openminis.app.ui.terminal.canvas.rememberTerminalInputController
 import com.openminis.app.ui.terminal.emulator.TerminalEmulator
-import kotlinx.coroutines.launch
 
 // iOS-matched palette
 private val TerminalBg = Color(0xFF000000)
@@ -98,7 +91,6 @@ fun TerminalScreen(
     val emulator = remember { TerminalEmulator() }
     val context = LocalContext.current
     val inputController = rememberTerminalInputController()
-    val scope = rememberCoroutineScope()
     var ctrlActive by remember { mutableStateOf(false) }
 
     // Pipe PTY output → emulator.

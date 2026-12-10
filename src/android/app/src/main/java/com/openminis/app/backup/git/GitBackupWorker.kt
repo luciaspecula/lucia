@@ -20,14 +20,15 @@ import java.util.concurrent.TimeUnit
  * produced by the existing export flow. Package creation stays where it is;
  * this worker only moves bytes and keeps a manifest.
  *
- * Token lives in prefs, never in a file that is itself backed up.
+ * Token comes from the app-level GITHUB_TOKEN env var (encrypted env store) —
+ * never from plain prefs and never from a file that is itself backed up.
  */
 class GitBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ENABLED, false)) return Result.success()
-        val token = prefs.getString(KEY_TOKEN, null).orEmpty()
+        val token = resolveToken(applicationContext)
         val slug = prefs.getString(KEY_REPO, null).orEmpty()
         if (token.isBlank() || !slug.contains('/')) return Result.success()
 
@@ -144,12 +145,23 @@ class GitBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     companion object {
         const val PREFS = "lucia_backup"
         const val KEY_ENABLED = "enabled"
-        const val KEY_TOKEN = "token"
         const val KEY_REPO = "repo"
         const val KEY_BRANCH = "branch"
         const val KEY_LAST_RUN = "lastRunMs"
         const val KEY_LAST_REPORT = "lastReport"
         private const val WORK_NAME = "lucia-git-backup"
+
+        /**
+         * Lucia B2: single token source for the worker and [com.openminis.app.backup.StateRestore].
+         * The old plain-prefs `token` key had NO writer anywhere in the app
+         * (config exposes only enabled/repo/branch), so reading it was a dead
+         * end. The real secret is the app-level GITHUB_TOKEN env var stored in
+         * the encrypted env store — the same one the sandbox backup script
+         * uses. Read inside the app process, never logged, never persisted.
+         */
+        fun resolveToken(ctx: Context): String = runCatching {
+            com.openminis.app.data.repository.EnvVarRepository(ctx).allAsDict()["GITHUB_TOKEN"]
+        }.getOrNull().orEmpty()
 
         fun schedule(ctx: Context, enabled: Boolean) {
             val wm = WorkManager.getInstance(ctx)

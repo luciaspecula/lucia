@@ -57,6 +57,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -125,9 +126,13 @@ fun FileBrowserScreen(
     BackHandler(enabled = true, onBack = handleBack)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.filebrowser_title)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+                title = { Text(stringResource(R.string.filebrowser_title), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = handleBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
@@ -162,7 +167,7 @@ fun FileBrowserScreen(
                 onNavigate = { index -> viewModel.navigateToPathComponent(index) },
             )
 
-            HorizontalDivider()
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             // [T-file-search-ui] Search over this chat's files (names +
             // contents). Additive: a blank query keeps the normal listing,
@@ -199,12 +204,15 @@ fun FileBrowserScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             Icon(
                                 Icons.Filled.Folder,
                                 contentDescription = null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(36.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                             )
                             Text(
                                 stringResource(R.string.filebrowser_empty_folder),
@@ -235,7 +243,11 @@ fun FileBrowserScreen(
                                 onAddToHome = { source -> webAppSheetSource = source },
                             )
                             // [T-file-row-polish] The separator starts under the name.
-                            HorizontalDivider(modifier = Modifier.padding(start = ROW_TEXT_START))
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = ROW_TEXT_START, end = 14.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
                         }
                     }
                 }
@@ -306,7 +318,7 @@ private fun FileSearchField(
         onValueChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         placeholder = { Text(stringResource(R.string.filebrowser_search_hint)) },
         leadingIcon = {
             Icon(
@@ -360,12 +372,15 @@ private fun FileSearchResults(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Icon(
                         Icons.Filled.Search,
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                     )
                     Text(
                         stringResource(R.string.filebrowser_search_no_results),
@@ -397,7 +412,11 @@ private fun FileSearchResults(
                         // FileItem.from returns null then and the tap is a no-op.
                         FileItem.from(java.io.File(hit.hit.path))?.let(onOpen)
                     })
-                    HorizontalDivider(modifier = Modifier.padding(start = ROW_TEXT_START))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = ROW_TEXT_START, end = 14.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
                 }
             }
         }
@@ -472,7 +491,7 @@ private fun BreadcrumbBar(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(scrollState)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

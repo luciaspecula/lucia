@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -293,7 +294,7 @@ fun SessionSkillsSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.padding(bottom = 24.dp))
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
@@ -301,18 +302,15 @@ fun SessionSkillsSheet(
 
 @Composable
 private fun EmptySkillsCard() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp)
-            .padding(horizontal = 16.dp),
-    ) {
+    // Lucia B2: the same empty-state-in-card as Settings → Skills — the
+    // card owns the empty state instead of a bare column on the sheet.
+    SettingsSection {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 32.dp),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
                 Icons.Outlined.Description,
@@ -322,13 +320,13 @@ private fun EmptySkillsCard() {
             )
             Text(
                 stringResource(R.string.session_skills_empty_title),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.session_skills_empty_subtitle),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -417,7 +415,7 @@ private fun SessionSkillDetail(
                 }
             }
         }
-        Spacer(modifier = Modifier.padding(bottom = 24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

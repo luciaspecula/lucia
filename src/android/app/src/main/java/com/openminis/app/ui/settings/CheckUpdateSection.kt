@@ -21,9 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.Badge
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -81,10 +77,7 @@ fun CheckUpdateSection() {
     remember { UpdateStateStore.init(context) }
     // One shared badge state; the store computes it locally from the cache.
     val hasBadge by UpdateStateStore.hasUpdateBadge.collectAsState()
-    val channel by UpdateStateStore.channel.collectAsState()
     val autoEnabled by UpdateStateStore.autoEnabled.collectAsState()
-    var showChannelPicker by remember { mutableStateOf(false) }
-    var confirmBeta by remember { mutableStateOf(false) }
 
     var checking by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -237,25 +230,6 @@ fun CheckUpdateSection() {
                 },
             )
         }
-    }
-
-    if (confirmBeta) {
-        AlertDialog(
-            onDismissRequest = { confirmBeta = false },
-            title = { Text(stringResource(R.string.update_channel_beta_warning_title)) },
-            text = { Text(stringResource(R.string.update_channel_beta_warning_body)) },
-            confirmButton = {
-                MinisButton(onClick = {
-                    confirmBeta = false
-                    // Clears the cache; the check below then runs at once.
-                    UpdateStateStore.setChannel(context, UpdatePolicy.Channel.BETA)
-                    UpdateAutoChecker.maybeCheck(context, "channel")
-                }) { Text(stringResource(R.string.update_channel_beta_confirm)) }
-            },
-            dismissButton = {
-                MinisTextButton(onClick = { confirmBeta = false }) { Text(stringResource(R.string.cancel)) }
-            },
-        )
     }
 
     update?.let { u ->
@@ -473,53 +447,6 @@ private fun UpdateDialog(
 @Composable
 internal fun UpdateBadgeDot() {
     Badge()
-}
-
-@Composable
-private fun ChannelPickerDialog(
-    current: UpdatePolicy.Channel,
-    onPick: (UpdatePolicy.Channel) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.update_channel_title)) },
-        text = {
-            Column {
-                for (ch in UpdatePolicy.Channel.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPick(ch) }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = ch == current, onClick = { onPick(ch) })
-                        Column {
-                            Text(
-                                stringResource(
-                                    if (ch == UpdatePolicy.Channel.BETA) R.string.update_channel_beta else R.string.update_channel_stable,
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                stringResource(
-                                    if (ch == UpdatePolicy.Channel.BETA) R.string.update_channel_beta_desc
-                                    else R.string.update_channel_stable_desc,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            MinisTextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
 }
 
 /**

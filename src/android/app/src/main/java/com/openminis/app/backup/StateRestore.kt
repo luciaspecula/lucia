@@ -48,32 +48,19 @@ object StateRestore {
     fun isConfigured(ctx: Context): Boolean {
         val p = ctx.getSharedPreferences(GitBackupWorker.PREFS, Context.MODE_PRIVATE)
         val slug = p.getString(GitBackupWorker.KEY_REPO, null).orEmpty()
-        return slug.contains('/') && resolveToken(ctx, p).isNotBlank()
-    }
-
-    /**
-     * [T-lucia-state-restore-env] Token resolution: Worker prefs first, then
-     * the app-level GITHUB_TOKEN env var. Our nightly backup runs from the
-     * sandbox script with that env var, not from GitBackupWorker prefs —
-     * without this fallback the restore button sat disabled on the very
-     * installation that needed it (found in the 10.12 device verification).
-     * The value is read inside the app process and never logged.
-     */
-    private fun resolveToken(ctx: Context, p: android.content.SharedPreferences): String {
-        val prefsToken = p.getString(GitBackupWorker.KEY_TOKEN, null).orEmpty()
-        if (prefsToken.isNotBlank()) return prefsToken
-        return runCatching {
-            com.openminis.app.data.repository.EnvVarRepository(ctx).allAsDict()["GITHUB_TOKEN"]
-        }.getOrNull().orEmpty()
+        return slug.contains('/') && GitBackupWorker.resolveToken(ctx).isNotBlank()
     }
 
     fun fetchAndImport(ctx: Context): Report {
         val p = ctx.getSharedPreferences(GitBackupWorker.PREFS, Context.MODE_PRIVATE)
         val slug = p.getString(GitBackupWorker.KEY_REPO, null).orEmpty()
-        val token = resolveToken(ctx, p)
+        // Lucia B2: token resolution unified in GitBackupWorker.resolveToken —
+        // the app-level GITHUB_TOKEN env var (encrypted env store). The old
+        // plain-prefs `token` read was vestigial: nothing ever wrote that key.
+        val token = GitBackupWorker.resolveToken(ctx)
         val branch = p.getString(GitBackupWorker.KEY_BRANCH, "main") ?: "main"
         if (!slug.contains('/') || token.isBlank()) {
-            return Report(0, 0, 0, 0, listOf("git-бэкап не настроен (lucia.backup.repo / token)"))
+            return Report(0, 0, 0, 0, listOf("git-бэкап не настроен (lucia.backup.repo / GITHUB_TOKEN)"))
         }
         val (owner, repo) = slug.split('/', limit = 2)
         val client = GitHubDestination.defaultClient()
