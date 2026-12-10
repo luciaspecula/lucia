@@ -30,7 +30,7 @@ enum class VoiceEngineKind(val id: String) {
     /** Android TextToSpeech with an installed on-device voice. */
     SYSTEM("system"),
 
-    /** Piper neural TTS via ONNX Runtime — stub until the model lands. */
+    /** Piper neural TTS via sherpa-onnx (on-device); needs a downloaded model. */
     PIPER("piper");
 
     companion object {

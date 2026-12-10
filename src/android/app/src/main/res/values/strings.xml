@@ -217,6 +217,13 @@
     <string name="voice_engine_system">System (on-device)</string>
     <string name="voice_engine_piper">Piper (local)</string>
     <string name="voice_engine_piper_soon">Requires model + espeak-ng, coming soon</string>
+    <string name="voice_piper_model_ready">Irina model on device (ru_RU, medium)</string>
+    <string name="voice_piper_model_missing">Neural voice; requires a model download (~64 MB)</string>
+    <string name="voice_piper_download">Download model (~64 MB)</string>
+    <string name="voice_piper_downloading">Downloading model… %1$d%%</string>
+    <string name="voice_piper_download_failed">Model download failed: %1$s</string>
+    <string name="voice_piper_retry">Retry download</string>
+    <string name="voice_piper_need_model">Piper: model not downloaded. Settings → Voice → “Download model”. Using the system voice for now.</string>
     <string name="voice_pick_title">Voice</string>
     <string name="voice_pick_auto">Auto (Russian)</string>
     <string name="voice_no_ru_voices">No on-device Russian voices found</string>

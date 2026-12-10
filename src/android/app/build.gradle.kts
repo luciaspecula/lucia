@@ -409,6 +409,24 @@ dependencies {
     // Lucia: локальные эмбеддинги. Рантайм ~15 МБ; сама модель в сборку не входит.
     // Версия держится равной той, что несёт RealTimeCutVADLibraryForAndroid (1.20.0).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+
+    // [T-lucia-voice-8.5] Piper neural TTS, fully on-device (wave 8.5).
+    // sherpa-onnx ships the VITS/Piper inference + espeak-ng frontend as a
+    // prebuilt AAR from the official GitHub release (not on Maven Central):
+    //   https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar
+    // The static-link-onnxruntime variant is deliberate: ONNX Runtime is
+    // linked INTO libsherpa-onnx-jni.so, so it cannot clash with the
+    // libonnxruntime.so 1.20.0 already carried by the embedder/VAD AARs.
+    // Only arm64-v8a is packaged (see abiFilters), like every other native dep.
+    implementation(group = "", name = "sherpa-onnx", ext = "aar")
+    // piper-phonemize: text → IPA phonemes (espeak-ng). Its AAR bundles
+    // espeak-ng-data in assets (~18 MB raw, all languages) and a small JNI
+    // lib; the big ru voice model is NOT bundled — it is downloaded on user
+    // request into filesDir/piper-voices (see PiperModelManager).
+    //   https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-1.6.1.aar
+    implementation(group = "", name = "piper-phonemize", ext = "aar")
+    // tar.bz2 extraction for the on-demand voice model download.
+    implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     // ProcessLifecycleOwner — used by XAIOAuthManager to detect Custom

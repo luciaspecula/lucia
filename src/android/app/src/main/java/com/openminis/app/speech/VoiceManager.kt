@@ -94,10 +94,29 @@ object VoiceManager {
         }
     }
 
-    /** PIPER degrades to SYSTEM until the native Piper step lands. */
+    /** One-shot «download the model» hint per process (see effectiveKind). */
+    @Volatile private var piperModelHintShown = false
+
+    /**
+     * PIPER degrades to SYSTEM when the voice model has not been downloaded
+     * yet — never to a cloud voice. The user gets a one-time actionable hint
+     * instead of silence or a cryptic log line.
+     */
     private fun effectiveKind(ctx: Context, s: VoiceSettings): VoiceEngineKind =
-        if (s.engine == VoiceEngineKind.PIPER && !PiperOnnxEngine(ctx).isAvailable) {
-            AppLogger.info(TAG, "piper selected but unavailable — falling back to system (on-device)")
+        if (s.engine == VoiceEngineKind.PIPER && !PiperModelManager.isInstalled(ctx)) {
+            AppLogger.info(TAG, "piper selected but model not downloaded — falling back to system (on-device)")
+            if (!piperModelHintShown) {
+                piperModelHintShown = true
+                main.post {
+                    runCatching {
+                        android.widget.Toast.makeText(
+                            ctx,
+                            ctx.getString(R.string.voice_piper_need_model),
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
             VoiceEngineKind.SYSTEM
         } else {
             s.engine

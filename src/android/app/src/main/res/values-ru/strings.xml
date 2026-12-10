@@ -175,6 +175,13 @@
     <string name="voice_engine_system">Системный (на устройстве)</string>
     <string name="voice_engine_piper">Piper (локальный)</string>
     <string name="voice_engine_piper_soon">Нужны модель + espeak-ng, скоро</string>
+    <string name="voice_piper_model_ready">Модель «Ирина» на устройстве (ru_RU, medium)</string>
+    <string name="voice_piper_model_missing">Нейроголос; нужно скачать модель (~64 МБ)</string>
+    <string name="voice_piper_download">Скачать модель (~64 МБ)</string>
+    <string name="voice_piper_downloading">Загрузка модели… %1$d%%</string>
+    <string name="voice_piper_download_failed">Не удалось скачать модель: %1$s</string>
+    <string name="voice_piper_retry">Повторить загрузку</string>
+    <string name="voice_piper_need_model">Piper: модель не скачана. Настройки → Голос → «Скачать модель». Пока говорю системным голосом.</string>
     <string name="voice_pick_title">Голос</string>
     <string name="voice_pick_auto">Авто (русский)</string>
     <string name="voice_no_ru_voices">Русские голоса на устройстве не найдены</string>

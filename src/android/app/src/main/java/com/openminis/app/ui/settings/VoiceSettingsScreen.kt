@@ -24,11 +24,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
+import com.openminis.app.speech.PiperModelManager
 import com.openminis.app.speech.VoiceEngineKind
 import com.openminis.app.speech.VoiceManager
+import kotlinx.coroutines.launch
 import com.openminis.app.speech.VoiceMode
 import com.openminis.app.speech.VoiceOption
 import com.openminis.app.speech.VoiceSettings
@@ -60,6 +69,7 @@ fun VoiceSettingsScreen(
     var settings by remember { mutableStateOf(VoiceSettings.load(context)) }
     var voices by remember { mutableStateOf<List<VoiceOption>>(emptyList()) }
     var voicesLoaded by remember { mutableStateOf(false) }
+    val piperState by PiperModelManager.state.collectAsState()
 
     LaunchedEffect(Unit) {
         VoiceManager.attach(context)
@@ -135,13 +145,23 @@ fun VoiceSettingsScreen(
                 subtitle = null,
                 selected = settings.engine == VoiceEngineKind.SYSTEM,
             ) { update(settings.copy(engine = VoiceEngineKind.SYSTEM)) }
-            // Piper: visible but disabled until espeak-ng + model.onnx land.
+            // Piper: real on-device neural TTS (sherpa-onnx). Selectable at
+            // any time; without the downloaded model VoiceManager falls back
+            // to system with a «download the model» hint.
+            val piperInstalled = piperState is PiperModelManager.State.Ready ||
+                PiperModelManager.isInstalled(context)
             ModeRow(
                 title = stringResource(R.string.voice_engine_piper),
-                subtitle = stringResource(R.string.voice_engine_piper_soon),
-                selected = false,
-                enabled = false,
-            ) { /* disabled — requires the native Piper step */ }
+                subtitle = if (piperInstalled) {
+                    stringResource(R.string.voice_piper_model_ready)
+                } else {
+                    stringResource(R.string.voice_piper_model_missing)
+                },
+                selected = settings.engine == VoiceEngineKind.PIPER,
+            ) { update(settings.copy(engine = VoiceEngineKind.PIPER)) }
+            if (settings.engine == VoiceEngineKind.PIPER) {
+                PiperModelSection(installed = piperInstalled, state = piperState)
+            }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
@@ -288,6 +308,70 @@ private fun VoiceRow(
                 contentDescription = stringResource(R.string.voice_preview),
                 tint = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+/**
+ * [T-lucia-voice-8.5] Piper voice model block: download button with live
+ * progress, «ready» state with an audition button, retry on failure.
+ * The model (~64 MB) is fetched once into filesDir/piper-voices; synthesis
+ * afterwards is fully offline.
+ */
+@Composable
+private fun PiperModelSection(
+    installed: Boolean,
+    state: PiperModelManager.State,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        when {
+            state is PiperModelManager.State.Downloading -> {
+                Text(
+                    text = stringResource(R.string.voice_piper_downloading, state.percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { state.percent / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            installed -> {
+                Text(
+                    text = stringResource(R.string.voice_piper_model_ready),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(onClick = { VoiceManager.previewVoice(null) }) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.voice_preview))
+                }
+            }
+            else -> {
+                if (state is PiperModelManager.State.Failed) {
+                    Text(
+                        text = stringResource(R.string.voice_piper_download_failed, state.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                Button(onClick = { scope.launch { PiperModelManager.download(context) } }) {
+                    Text(
+                        stringResource(
+                            if (state is PiperModelManager.State.Failed) R.string.voice_piper_retry
+                            else R.string.voice_piper_download,
+                        ),
+                    )
+                }
+            }
         }
     }
 }
