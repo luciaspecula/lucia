@@ -33,7 +33,7 @@ import java.security.MessageDigest
 object PromptBoost {
 
     /** Bump when any rule changes semantics; stored artifacts regen on mismatch. */
-    const val RULES_VERSION = 1
+    const val RULES_VERSION = 2
 
     /** Per-model prompt mode values (ModelOverrides.promptMode). null = normal. */
     const val MODE_NORMAL = "normal"
@@ -98,6 +98,46 @@ object PromptBoost {
      * and dedupe runs last so it sees the final normalized wording.
      */
     val rules: List<Rule> = listOf(
+        // [T-frontier-boost-v2] Section compaction: the v1 boost only removed
+        // emphasis, leaving the giant CLI/minis/file-guideline catalogs intact
+        // (Denis: "космическая портянка с каждым запросом"). Collapse the big
+        // reference sections to terse equivalents; keep every boundary rule
+        // (permissions confirm, percent-encode, action-vs-resource, env traps).
+        Rule(
+            id = "compact_android_catalog",
+            summary = "Android/minis CLI catalog → one-line list + --help (keep confirm/scheduled gotchas)",
+        ) { text ->
+            text.replace(
+                Regex("Android framework commands[\\s\\S]*?(?=Interactive terminal)"),
+                """Android CLIs (android-*, on PATH, --help for details; JSON out; permission_denied → Settings → Permissions):
+alarm, calendar, clipboard, contacts, device, location, notification, open, photos, player, speak, speech, weather, shizuku-cli, a11y-cli.
+minis-open <url|path>: in-app preview. minis-sessions-cli: chat history (list/search/messages --id). minis-model-use: other models (list/run; --help). minis-config: settings get/set (writes need user confirmation). minis-scheduled: timed tasks (create --after/--interval/--time; crontab/at die when suspended — use this; target follow-up returns here; --help).
+
+""",
+            )
+        },
+        Rule(
+            id = "compact_minis_block",
+            summary = "minis:// scheme + display/encode/inline prose → terse rules (boundaries kept)",
+        ) { text ->
+            text.replace(
+                Regex("The minis:// URL scheme:[\\s\\S]*?(?=File creation guidelines:)"),
+                """minis:// = app-internal, NOT web. Action URLs (settings/open_terminal/views) → Markdown links, never browser_use. Resource URLs → browser ok; relative sub-resources resolve. Percent-encode non-ASCII filenames; tool results give a ready minis_url. Inline media (image/audio/video) via ![desc](minis://...); other files via [name](minis://...). /var/minis/: attachments, workspace, offloads, shared, memory/GLOBAL.md + daily, mounts/<name> (check first for user files).
+
+""",
+            )
+        },
+        Rule(
+            id = "compact_file_guidelines",
+            summary = "File-creation prose → terse environment traps (all traps kept)",
+        ) { text ->
+            text.replace(
+                Regex("File creation guidelines:[\\s\\S]*?(?=Tool call style:)"),
+                """Files: file_write create / file_edit modify (exact old_string, file_read first); shell runs commands, not writes. BusyBox ash: no heredoc/brace-expansion/bash-arrays; commands ≤1000 chars (else script file). ping blocked → curl/wget. Python: apk add py3-* (musl lacks wheels); matplotlib Agg. Background server: redirect > /dev/null 2>&1 & (else SIGPIPE). Search: rg not grep/find; search /var/minis first.
+
+""",
+            )
+        },
         Rule(
             id = "strip_emphasis_prefix",
             summary = "Drop IMPORTANT:/CRITICAL: prefixes (safety lines kept verbatim)",
