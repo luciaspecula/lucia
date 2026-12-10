@@ -1547,10 +1547,19 @@ class AgentForegroundService : Service() {
             this,
             dynamicIslandUserEnabled,
         )
+        // [T-lucia-shade-drives] Denis: show Potok drive values at the right of
+        // the shade notification, colon-separated: ":0.53 :0.12 :0.42 …".
+        val drivesSuffix = runCatching {
+            val s = com.openminis.app.agent.potok.PotokHeart.get(this).snapshot()
+            listOf("curiosity", "anxiety", "social", "unfinished", "fatigue")
+                .joinToString(" ") { k -> ":%.2f".format(java.util.Locale.US, s.optDouble(k, 0.0)) }
+        }.getOrNull().orEmpty()
+        val collapsedWithDrives = if (drivesSuffix.isEmpty()) collapsedText else "$collapsedText  $drivesSuffix"
+
         if (dynamicIslandOn && !presenceOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             return buildPromotedNotification(
                 titleText = titleText,
-                collapsedText = collapsedText,
+                collapsedText = collapsedWithDrives,
                 shortCritical = shortCritical,
                 smallIcon = smallIcon,
                 isToolRunning = isToolRunning,
@@ -1565,8 +1574,8 @@ class AgentForegroundService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
             .setContentTitle(stateEmojiFor(phase) + " " + titleText)
-            .setContentText(collapsedText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(collapsedText))
+            .setContentText(collapsedWithDrives)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(collapsedWithDrives))
             .setOngoing(true)
             // [T-android-notification-chronometer] Let the system render the
             // clock. SystemUI binds a real Chronometer view for this, so it
