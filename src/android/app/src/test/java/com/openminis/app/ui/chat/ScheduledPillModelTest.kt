@@ -144,10 +144,14 @@ class ScheduledPillModelTest {
     // --- Wiring ----------------------------------------------------------------
 
     @Test
-    fun `mounted under the app bar in the top bar slot, cancel-all is the Stop scope`() {
+    fun `mounted in the top bar title row, cancel-all is the Stop scope`() {
         val screen = ProductionSources.read("ui/chat/ChatScreen.kt")
         assertTrue(screen.contains("topBar = { Column {"))
-        assertTrue(screen.contains("            ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })\n        } },"))
+        // [T-sched-header-clock] The countdown moved from a pill under the bar
+        // to a small amber clock in the title row, beside MonitorHeart.
+        assertTrue(screen.contains("                                ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })"))
+        assertFalse("the big pill under the bar is gone",
+            screen.contains("            ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })\n        } },"))
         val pill = ProductionSources.read("ui/chat/ScheduledTaskPill.kt")
         assertTrue(pill.contains("manager.disableAllCreatedBy(sessionId, \"user cancelled all from the timer pill\")"))
         assertTrue("ticks only while resumed", pill.contains("lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED)"))

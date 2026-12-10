@@ -3098,6 +3098,16 @@ fun ChatScreen(
                                         .clickable { showStateNow = true }
                                         .padding(2.dp),
                                 )
+                                // [T-sched-header-clock] The scheduled-task
+                                // countdown as a small amber clock beside the
+                                // title / state icon (was a big pill under the
+                                // bar). [T-port-sched-pill-visible] The REAL
+                                // session id, read when it composes: a new chat
+                                // opens as a "__new__…" draft and gets its id on
+                                // the first message, while `sessionId` here
+                                // stays the draft id. Emits nothing when no run
+                                // is pending, so it takes no space.
+                                ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })
                             }
                             if (showStateNow) {
                                 StateNowDialog(onDismiss = { showStateNow = false })
@@ -3788,11 +3798,6 @@ fun ChatScreen(
                 // Font sizes + lineHeights stay untouched per spec.
                 expandedHeight = 68.dp,
             )
-            // [T-port-sched-pill-visible] The REAL session id, read when the
-            // pill composes. A new chat opens as a "__new__…" draft and gets
-            // its id on the first message, while `sessionId` here stays the
-            // draft id - so the pill matched no task in a chat started fresh.
-            ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })
         } },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
