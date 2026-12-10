@@ -55,6 +55,9 @@ object SessionConcurrencyManager {
     /** [T-STALL-DIAG] Heartbeat cadence while a turn is blocked on a slot. */
     private const val SLOT_WAIT_WARN_MS = 10_000L
 
+    /** [A2-leaks] Heartbeat cap: 180 × 10s = 30 min, then the watchdog exits. */
+    private const val SLOT_WAIT_WARN_MAX_TICKS = 180
+
     private val _runningSessions = MutableStateFlow<Set<String>>(emptySet())
     val runningSessions: StateFlow<Set<String>> = _runningSessions.asStateFlow()
 
@@ -104,11 +107,23 @@ object SessionConcurrencyManager {
                 "holders=${holdersAtWait.joinToString(",")} " +
                 "queueDepth=${_suspendedSessions.value.size}",
         )
-        val watchdog = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        // [A2-leaks] The watchdog used to run in a DETACHED scope: only the
+        // `finally` below cancelled it, so a caller abandoned without running
+        // its finally (killed streamJob, cancellation gap — the very leak this
+        // diag exists for) left a coroutine waking every 10s forever. Parent it
+        // to the caller's Job (SupervisorJob child: caller cancellation kills
+        // it at once, a watchdog failure cannot kill the turn), and bound the
+        // heartbeat so even a leaked slot stops waking the CPU after 30 min.
+        val callerJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val watchdog = kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob(callerJob),
+        ).launch {
             var waited = 0L
-            while (true) {
+            var ticks = 0
+            while (ticks < SLOT_WAIT_WARN_MAX_TICKS) {
                 kotlinx.coroutines.delay(SLOT_WAIT_WARN_MS)
                 waited += SLOT_WAIT_WARN_MS
+                ticks++
                 println(
                     "[T-STALL-DIAG] slot STILL-WAITING sid=$sessionId waitedMs=$waited " +
                         "holders=${_runningSessions.value.joinToString(",")} " +
@@ -116,6 +131,7 @@ object SessionConcurrencyManager {
                         "— if these holders are not live turns, slots have LEAKED",
                 )
             }
+            println("[T-STALL-DIAG] slot watchdog capped sid=$sessionId waitedMs=$waited — heartbeat stopped, wait continues")
         }
 
         // Queue and suspend

@@ -492,6 +492,9 @@ class AgentForegroundService : Service() {
         releaseWakeLock()
         sessionPowerJob?.cancel()
         potokJob?.cancel()
+        // [A2-leaks] Cancel the scope itself, not only its two known jobs:
+        // any other/future launch on potokScope must die with the service.
+        potokScope.cancel()
         try {
             overlayController?.hide()
         } catch (_: Throwable) {}

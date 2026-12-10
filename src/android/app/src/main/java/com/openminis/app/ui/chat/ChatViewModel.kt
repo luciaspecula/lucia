@@ -13067,11 +13067,32 @@ class ChatViewModel(
                         }
                     }
                 }
-                withContext(Dispatchers.Main) {
-                    updateAssistantMessage(assistantId, accumulatedText, false, allToolBlocks)
-                }
                 val turnParts = buildTurnParts(allToolBlocks, turnStartBlockIndex, toolInputMap)
                 val blockMeta = allToolBlocks.filter { it.kind == "tool_use" }.associateBy { it.id }
+                // [A2-no-reply] Тишина: если ВЕСЬ текст финального хода — маркер
+                // (NO_REPLY / .NO_REPLY), он не должен оставаться видимым в живом
+                // баббле. persistAssistantTurn уже не пишет его в БД, но лента
+                // показывала маркер до перезахода в сессию. Убираем текст хода из
+                // баббла; если баббл после этого пуст (ни прежнего текста, ни
+                // инструментов) — убираем баббл целиком. Нормальные сообщения с
+                // NO_REPLY ВНУТРИ текста не затрагиваются: isMarker — только про
+                // весь текст целиком.
+                if (com.openminis.app.agent.SilentTurn.isMarker(turnText)) {
+                    val priorText = accumulatedText.removeSuffix(turnText)
+                    withContext(Dispatchers.Main) {
+                        if (priorText.isBlank() && allToolBlocks.none { it.kind == "tool_use" }) {
+                            clearStreamFlushState(assistantId)
+                            _messages.value = _messages.value.filterNot { it.id == assistantId }
+                            _streamingById.value = _streamingById.value - assistantId
+                        } else {
+                            updateAssistantMessage(assistantId, priorText, false, allToolBlocks)
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        updateAssistantMessage(assistantId, accumulatedText, false, allToolBlocks)
+                    }
+                }
                 persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
                 // [T-error-persist-android] Empty-response hint: the model ended a
                 // turn (finish=stop/end_turn) with no visible text anywhere in the
@@ -17480,6 +17501,9 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
         val text = snapshot.asReversed().firstOrNull { msg ->
             msg.role == "assistant" && msg.content.isNotBlank()
         }?.content
+        // [A2-no-reply] Маркер тишины — не реплика: не показываем его в капсуле
+        // оверлея/уведомлении. Текст с маркером внутри — обычная реплика.
+        if (text != null && com.openminis.app.agent.SilentTurn.isMarker(text)) return
         SessionActivityTracker.publishLastReply(sessionId, text)
     }
 

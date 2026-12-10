@@ -18,8 +18,14 @@ object SilentTurn {
     /** Маркеры молчания. Регистр и обрамляющие пробелы не важны. */
     private val MARKERS = setOf("no_reply", "noreply", "silence", "тишина")
 
-    fun isMarker(text: String): Boolean =
-        text.trim().lowercase().removeSurrounding("`").trim() in MARKERS
+    fun isMarker(text: String): Boolean {
+        // [A2-no-reply] Служебная точка-префикс (".NO_REPLY") — тот же маркер:
+        // фоновые ходы иногда пишут его с ведущей точкой, и он проскальзывал
+        // в ленту как видимый текст. Снимаем её, как и backtick-обрамление.
+        val t = text.trim().lowercase().removeSurrounding("`").trim()
+            .removePrefix(".").trim()
+        return t in MARKERS
+    }
 
     /**
      * Ход тихий, если в нём нет работы (инструментов, картинок) и весь текст —
