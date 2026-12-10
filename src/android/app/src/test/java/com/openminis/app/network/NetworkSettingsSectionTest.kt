@@ -37,17 +37,20 @@ class NetworkSettingsSectionTest {
 
     @Test
     fun theNetworkSectionSitsBelowStorageWithFourRows() {
-        val s = ProductionSources.read("ui/settings/SettingsScreen.kt")
-        val storage = s.indexOf("// -- Storage --")
-        val network = s.indexOf("// -- Network --")
-        val permissions = s.indexOf("// -- Permissions --")
-        assertTrue(storage in 0 until network && network < permissions)
-        val section = s.substring(network, permissions)
-        for (cb in listOf("onNetworkClick", "onTailscaleClick", "onProxiesClick", "onContainerDnsClick")) {
-            assertTrue(cb, section.contains("onClick = $cb"))
+        // [T-settings-tree] The root is now a semantic tree; the Network group
+        // lives in SettingsTree.kt between Data & Storage and System, with the
+        // same four rows (Routing, Tailscale, Proxies, Container DNS).
+        val s = ProductionSources.read("ui/settings/SettingsTree.kt")
+        val data = s.indexOf("id = \"data\"")
+        val network = s.indexOf("id = \"network\"")
+        val system = s.indexOf("id = \"system\"")
+        assertTrue(data in 0 until network && network < system)
+        val section = s.substring(network, system)
+        for (r in listOf("Routes.NETWORK,", "Routes.NETWORK_TAILSCALE", "Routes.NETWORK_PROXIES", "Routes.CONTAINER_DNS")) {
+            assertTrue(r, section.contains("route = $r"))
         }
-        // No longer a row in Agent Runtime.
-        assertEquals(1, s.split("onClick = onNetworkClick").size - 1)
+        // Exactly one Network Routing leaf in the whole tree.
+        assertEquals(1, s.split("route = Routes.NETWORK,").size - 1)
         val nav = ProductionSources.read("ui/navigation/AppNavigation.kt")
         for (r in listOf("NETWORK_TAILSCALE", "NETWORK_PROXIES", "CONTAINER_DNS")) assertTrue(r, nav.contains("composable(Routes.$r)"))
     }

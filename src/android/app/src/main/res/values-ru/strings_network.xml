@@ -27,6 +27,8 @@
     <string name="network_sign_out_clear">Выйти и очистить</string>
     <string name="network_sign_out_clear_message">Ключ устройства будет удалён. При повторном включении Tailscale это устройство добавится как новая машина.</string>
     <string name="network_proxies">Прокси</string>
+    <string name="network_tailscale">Tailscale</string>
+    <string name="network_container_dns">DNS контейнера shell</string>
     <string name="network_add_proxy">Добавить прокси</string>
     <string name="network_edit_proxy">Изменить прокси</string>
     <string name="network_used_by">Где используется</string>

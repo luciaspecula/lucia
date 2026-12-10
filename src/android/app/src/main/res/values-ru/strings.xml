@@ -143,6 +143,24 @@
     <string name="browser_settings_ua_not_set">Не задано</string>
     <string name="settings_back">Назад</string>
     <string name="settings_title">Настройки</string>
+    <!-- [T-settings-tree] Semantic settings tree: root groups + search -->
+    <string name="settings_search_hint">Поиск по настройкам</string>
+    <string name="settings_search_clear">Очистить поиск</string>
+    <string name="settings_search_results">Результаты</string>
+    <string name="settings_search_empty">Ничего не найдено</string>
+    <string name="settings_group_personality">Личность</string>
+    <string name="settings_group_personality_subtitle">Soul и голос</string>
+    <string name="settings_group_memory">Память и знания</string>
+    <string name="settings_group_memory_subtitle">Память, дневник, навыки, общие папки</string>
+    <string name="settings_group_models">Модели и разум</string>
+    <string name="settings_group_models_subtitle">Провайдеры, группы, суб-агенты, MCP, буст промпта</string>
+    <string name="settings_group_tools">Инструменты и доступ</string>
+    <string name="settings_group_tools_subtitle">Разрешения, инструменты агента, переменные окружения</string>
+    <string name="settings_group_data">Данные и хранилище</string>
+    <string name="settings_group_data_subtitle">Хранилище rootfs, внешние папки, бекап и восстановление</string>
+    <string name="settings_group_network_subtitle">Маршрутизация, Tailscale, прокси, DNS</string>
+    <string name="settings_group_system">Система</string>
+    <string name="settings_group_system_subtitle">Оформление, фон и уведомления, логи, о приложении</string>
     <string name="settings_section_llm_providers">Провайдеры LLM</string>
     <string name="settings_section_llm_providers_footer">Настройте, какие модели использует Agent, управляйте ключами API и OAuth для каждого провайдера и создавайте группы моделей для резервирования или балансировки нагрузки.</string>
     <string name="settings_manage_providers">Управление провайдерами</string>
@@ -1979,6 +1997,7 @@
     <string name="scheduled_card_cancelled">Расписание отменено</string>
     <string name="scheduled_card_label">Запланированная задача</string>
     <string name="settings_agent_tools">Инструменты агента</string>
+    <string name="settings_agent_tools_subtitle">Какие дополнительные инструменты может использовать агент</string>
     <string name="settings_agents">Субагенты</string>
     <string name="settings_agents_subtitle">Именованные агенты, которым ассистент может делегировать</string>
     <string name="sub_agent_builtin_badge">Встроенный</string>

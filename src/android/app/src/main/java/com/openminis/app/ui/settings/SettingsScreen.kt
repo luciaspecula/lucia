@@ -1,461 +1,190 @@
 package com.openminis.app.ui.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.VpnLock
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Feedback
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderShared
-import androidx.compose.material.icons.outlined.FrontHand
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Handyman
-import androidx.compose.material.icons.outlined.Psychology
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.openminis.app.BuildConfig
 import com.openminis.app.R
 import com.openminis.app.ui.components.openExternalUrl
-import com.openminis.app.i18n.uppercaseForDisplay
+import com.openminis.app.ui.navigation.Routes
 
+/**
+ * [T-settings-tree] Settings ROOT: a search field on top plus the list of
+ * semantic groups from [settingsTree]. Tapping a group pushes the
+ * `settings_group/{id}` route ([SettingsGroupScreen], second level); its
+ * leaves open the existing detail screens (third level).
+ *
+ * SEARCH: a non-empty query flattens ALL leaves of ALL groups (title +
+ * subtitle, case-insensitive; a matching group title contributes all its
+ * leaves). Results are a flat list with a "Group › item" breadcrumb subtitle;
+ * tapping a result navigates straight to the target screen. An empty query
+ * shows the group tree again.
+ *
+ * Design is unified on SettingsComponents (SettingsScaffold / SettingsSection
+ * / SettingsRow) — the old private SettingsSection/SettingsItem clones are gone.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onProvidersClick: () -> Unit,
-    onModelGroupsClick: () -> Unit,
-    onRootfsClick: () -> Unit = {},
-    onBackupClick: () -> Unit = {},
-    onEnvVarsClick: () -> Unit = {},
-    /** [T-net-android-phase2] Settings › Network › Network Routing. */
-    onNetworkClick: () -> Unit = {},
-    /** [FEAT-261021-04] The other rows of the Network section. */
-    onTailscaleClick: () -> Unit = {},
-    onProxiesClick: () -> Unit = {},
-    onContainerDnsClick: () -> Unit = {},
-    onSkillsClick: () -> Unit = {},
-    onTerminalClick: () -> Unit = {},
-    onMemoryClick: () -> Unit = {},
-    onDiaryClick: () -> Unit = {},
-    /** [T-p2-agent-settings] Settings › Agents (delegation on/off), below Memory. */
-    onAgentsClick: () -> Unit = {},
-    onAgentToolsClick: () -> Unit = {},
-    // [T-mcp-integration-android] MCP Integrations page, listed directly below
-    // Memory. Default no-op for callers that haven't wired the route yet.
-    onMcpClick: () -> Unit = {},
-    // [T-soul-md] Soul settings page lives between Skills and Memory in the
-    // Agent Runtime section; default no-op for callers that haven't wired
-    // the route yet.
-    onSoulClick: () -> Unit = {},
-    // [T-frontier-boost] Prompt boost artifact viewer/editor, right below
-    // Soul: both shape what the model reads, but boost touches the harness,
-    // never the personality. Default no-op like its siblings.
-    onPromptBoostClick: () -> Unit = {},
-    onPermissionsClick: () -> Unit = {},
-    onUsageClick: () -> Unit = {},
-    onAppearanceClick: () -> Unit = {},
-    /** [T-lucia-voice-8.5] Settings › Voice (local on-device TTS). */
-    onVoiceClick: () -> Unit = {},
-    onLogsClick: () -> Unit = {},
-    // T219-2: Mount External Folders entry. Default no-op for any caller
-    // that hasn't wired the route yet.
-    onMountedFoldersClick: () -> Unit = {},
-    // T235: Shared Folders entry (Shared / Skills / Memory). Default no-op
-    // for back-compat with callers wired before T235.
-    onSharedFoldersClick: () -> Unit = {},
-    // T50: Background & Notifications screen (battery optimisation +
-    // OEM autostart guidance). Default no-op so older callers/tests
-    // don't need to be retrofitted.
-    onBackgroundClick: () -> Unit = {},
-    // Hook accepted for forward-compat with AppNavigation's About route. The
-    // About row below still has a TODO onClick in HEAD; future settings-bucket
-    // work will wire this through.
-    onAboutClick: () -> Unit = {},
+    onNavigate: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val tree = remember { settingsTree() }
+    var query by remember { mutableStateOf("") }
     var showFeedbackSheet by remember { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
+
+    val onLeafClick: (SettingsLeaf) -> Unit = { leaf ->
+        handleSettingsLeafClick(
+            leaf = leaf,
+            context = context,
+            onNavigate = onNavigate,
+            onFeedback = { showFeedbackSheet = true },
+        )
+    }
+
+    SettingsScaffold(
+        title = stringResource(R.string.settings_title),
+        onBack = onBack,
+    ) {
+        // -- Search across every settings item (root, top) --
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            placeholder = { Text(stringResource(R.string.settings_search_hint)) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_back),
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.settings_search_clear),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            // -- LLM Providers --
-            SettingsSection(
-                title = stringResource(R.string.settings_section_llm_providers),
-                footer = stringResource(R.string.settings_section_llm_providers_footer),
-            ) {
-                SettingsItem(
-                    icon = Icons.Outlined.Lock,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_manage_providers),
-                    subtitle = stringResource(R.string.settings_manage_providers_subtitle),
-                    onClick = onProvidersClick,
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
+
+        if (query.isBlank()) {
+            // -- Group tree (level 1) --
+            SettingsSection {
+                tree.forEachIndexed { index, group ->
+                    SettingsRow(
+                        title = stringResource(group.titleRes),
+                        subtitle = stringResource(group.subtitleRes),
+                        icon = group.icon,
+                        iconColor = group.iconColor,
+                        onClick = { onNavigate(Routes.settingsGroup(group.id)) },
+                        showDivider = index < tree.lastIndex,
+                    )
+                }
+            }
+        } else {
+            // -- Flat search results with "Group › item" breadcrumbs --
+            val hits = searchSettings(tree, query) { res -> context.getString(res) }
+            if (hits.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
                 )
-                SettingsItem(
-                    icon = Icons.Outlined.Settings,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_model_groups),
-                    subtitle = stringResource(R.string.settings_model_groups_subtitle),
-                    onClick = onModelGroupsClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.BarChart,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_token_usage),
-                    subtitle = stringResource(R.string.settings_token_usage_subtitle),
-                    onClick = onUsageClick,
-                    showDivider = false,
+            } else {
+                SettingsLeafSection(
+                    leaves = hits.map { it.leaf },
+                    header = stringResource(R.string.settings_search_results),
+                    subtitleOverride = { leaf ->
+                        val hit = hits.first { it.leaf.id == leaf.id }
+                        val groupTitle = context.getString(hit.group.titleRes)
+                        val subtitle = leaf.subtitleRes?.let { context.getString(it) }
+                        if (subtitle.isNullOrBlank()) groupTitle else "$groupTitle › $subtitle"
+                    },
+                    onLeafClick = onLeafClick,
                 )
             }
-
-            // -- Appearance --
-            SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Palette,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_section_appearance),
-                    subtitle = stringResource(R.string.settings_appearance_subtitle),
-                    onClick = onAppearanceClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Voice -- [T-lucia-voice-8.5] Local on-device voice: mode,
-            // rate/pitch, RU voice picker, engine (system / Piper later).
-            SettingsSection(title = stringResource(R.string.voice_settings_title)) {
-                SettingsItem(
-                    icon = Icons.Outlined.RecordVoiceOver,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.voice_settings_title),
-                    subtitle = stringResource(R.string.voice_settings_subtitle),
-                    onClick = onVoiceClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Agent Runtime --
-            // [T-android-settings-runtime-order] Row order matches iOS
-            // (ContentView.swift, Section "Agent Runtime"): Agent Tools, Sub
-            // Agents, Skills, Soul, Memory, MCP, Environment Variables.
-            //
-            // The order is not alphabetical or historical — it runs from what
-            // the agent may DO (tools, and who it may hand work to) to what it
-            // is made OF (skills, identity, memory) and finally to what it
-            // connects to (MCP, env). Android had grown its own order simply by
-            // appending each row as it landed, which put the two capability
-            // switches in the middle of the identity rows.
-            SettingsSection(title = stringResource(R.string.settings_section_agent_runtime)) {
-                // [T-tools-granular-switches] Which optional tools the agent may use.
-                SettingsItem(
-                    icon = Icons.Outlined.Handyman,
-                    iconColor = Color(0xFF5E5CE6),
-                    title = stringResource(R.string.settings_agent_tools),
-                    subtitle = stringResource(R.string.settings_agent_tools_subtitle),
-                    onClick = onAgentToolsClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Groups,
-                    iconColor = com.openminis.app.ui.chat.HelperAccentStatic,
-                    title = stringResource(R.string.settings_agents),
-                    subtitle = stringResource(R.string.settings_agents_subtitle),
-                    onClick = onAgentsClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Extension,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_skills),
-                    subtitle = stringResource(R.string.settings_skills_subtitle),
-                    onClick = onSkillsClick,
-                )
-                // [T-soul-md] Between Skills and Memory, as on iOS.
-                SettingsItem(
-                    icon = Icons.Outlined.AutoAwesome,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_soul),
-                    subtitle = stringResource(R.string.settings_soul_subtitle),
-                    onClick = onSoulClick,
-                )
-                // [T-frontier-boost] Harness prompt cleanup for frontier models.
-                SettingsItem(
-                    icon = Icons.Outlined.Bolt,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_prompt_boost),
-                    subtitle = stringResource(R.string.settings_prompt_boost_subtitle),
-                    onClick = onPromptBoostClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Psychology,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.settings_memory),
-                    subtitle = stringResource(R.string.settings_memory_subtitle),
-                    onClick = onMemoryClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Description,
-                    iconColor = Color(0xFFAF52DE),
-                    title = stringResource(R.string.settings_diary),
-                    subtitle = stringResource(R.string.settings_diary_subtitle),
-                    onClick = onDiaryClick,
-                )
-                // [T-mcp-integration-android] MCP Integrations — below Memory.
-                // [T-android-mcp-icon-distinct] Dashboard (2x2 block grid) instead of
-                // Extension so MCP no longer shares the Skills row's puzzle-piece icon —
-                // the grid reads as "multiple composed blocks/servers". teal unchanged.
-                SettingsItem(
-                    icon = Icons.Outlined.Dashboard,
-                    iconColor = Color(0xFF30B0C7),
-                    title = stringResource(R.string.settings_mcp),
-                    subtitle = stringResource(R.string.settings_mcp_subtitle),
-                    onClick = onMcpClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Terminal,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_env_vars),
-                    subtitle = stringResource(R.string.settings_env_vars_subtitle),
-                    onClick = onEnvVarsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Storage --
-            SettingsSection(title = stringResource(R.string.settings_section_storage)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Inventory2,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_section_storage),
-                    subtitle = stringResource(R.string.settings_storage_subtitle),
-                    onClick = onRootfsClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Folder,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_shared_folders),
-                    subtitle = stringResource(R.string.settings_shared_folders_subtitle),
-                    onClick = onSharedFoldersClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.FolderShared,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.settings_mount_external_folders),
-                    subtitle = stringResource(R.string.settings_mount_external_folders_subtitle),
-                    onClick = onMountedFoldersClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Backup,
-                    iconColor = Color(0xFF34C759),
-                    title = stringResource(R.string.settings_backup_restore),
-                    subtitle = stringResource(R.string.settings_backup_restore_subtitle),
-                    onClick = onBackupClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Network -- [FEAT-261021-04, iOS c77be4fb6] its own section below
-            // Storage: Network Routing, Tailscale, Proxies and the Shell
-            // Container DNS (until now only on the Rootfs page).
-            SettingsSection(title = stringResource(R.string.network_title)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Lan,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.network_routing_title),
-                    subtitle = null,
-                    onClick = onNetworkClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.VpnLock,
-                    iconColor = Color(0xFF5856D6),
-                    title = stringResource(R.string.network_tailscale),
-                    subtitle = null,
-                    onClick = onTailscaleClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Router,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.network_proxies),
-                    subtitle = null,
-                    onClick = onProxiesClick,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Dns,
-                    iconColor = Color(0xFF8E8E93),
-                    title = stringResource(R.string.network_container_dns),
-                    subtitle = null,
-                    onClick = onContainerDnsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Permissions --
-            SettingsSection(title = stringResource(R.string.settings_section_permissions)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Shield,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_section_permissions),
-                    subtitle = stringResource(R.string.settings_permissions_subtitle),
-                    onClick = onPermissionsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Background & Notifications (T50) --
-            SettingsSection(
-                title = stringResource(R.string.bg_section_header),
-                footer = stringResource(R.string.bg_section_footer),
-            ) {
-                SettingsItem(
-                    icon = Icons.Outlined.BatteryFull,
-                    iconColor = Color(0xFFFF9500),
-                    title = stringResource(R.string.bg_section_header),
-                    subtitle = stringResource(R.string.bg_section_subtitle),
-                    onClick = onBackgroundClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- Logs --
-            SettingsSection(title = stringResource(R.string.settings_section_logs)) {
-                SettingsItem(
-                    icon = Icons.Outlined.Description,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_section_logs),
-                    subtitle = stringResource(R.string.settings_logs_subtitle),
-                    onClick = onLogsClick,
-                    showDivider = false,
-                )
-            }
-
-            // -- About --
-            SettingsSection(title = stringResource(R.string.settings_section_about)) {
-                // [T-update-channels] The update badge's Settings layer.
-                val updateBadge by com.openminis.app.data.UpdateStateStore.hasUpdateBadge.collectAsState()
-                SettingsItem(
-                    icon = Icons.Outlined.Info,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_about_minis),
-                    subtitle = stringResource(R.string.settings_about_subtitle),
-                    onClick = onAboutClick,
-                    badge = updateBadge,
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.FrontHand,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_privacy_policy),
-                    subtitle = null,
-                    // iOS canonical URL — ContentView.swift / AddProviderView.swift
-                    onClick = { openExternalUrl(context, "https://github.com/luciaspecula/lucia/blob/main/PRIVACY.md") },
-                )
-                SettingsItem(
-                    icon = Icons.Outlined.Feedback,
-                    iconColor = Color(0xFF007AFF),
-                    title = stringResource(R.string.settings_feedback),
-                    subtitle = null,
-                    onClick = { showFeedbackSheet = true },
-                    showDivider = false,
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
         }
+
+        Spacer(Modifier.height(24.dp))
     }
 
     if (showFeedbackSheet) {
-        ModalBottomSheet(onDismissRequest = { showFeedbackSheet = false }) {
-            Column(modifier = Modifier.padding(bottom = 24.dp)) {
-                FeedbackSheetItem(
-                    icon = Icons.Outlined.BugReport,
-                    title = stringResource(R.string.settings_submit_github_issues),
-                    onClick = {
-                        showFeedbackSheet = false
-                        openExternalUrl(context, buildBugReportUrl())
-                    },
-                )
-                FeedbackSheetItem(
-                    icon = Icons.Outlined.Email,
-                    title = stringResource(R.string.settings_feedback_email),
-                    onClick = {
-                        showFeedbackSheet = false
-                        openExternalUrl(context, buildFeedbackMailto())
-                    },
-                )
-            }
+        SettingsFeedbackSheet(onDismiss = { showFeedbackSheet = false })
+    }
+}
+
+/**
+ * Feedback bottom sheet (bug report / email). Shared by the root search
+ * results and the group screens — both can reach the Feedback leaf.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsFeedbackSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+            FeedbackSheetItem(
+                icon = Icons.Outlined.BugReport,
+                title = stringResource(R.string.settings_submit_github_issues),
+                onClick = {
+                    onDismiss()
+                    openExternalUrl(context, buildBugReportUrl())
+                },
+            )
+            FeedbackSheetItem(
+                icon = Icons.Outlined.Email,
+                title = stringResource(R.string.settings_feedback_email),
+                onClick = {
+                    onDismiss()
+                    openExternalUrl(context, buildFeedbackMailto())
+                },
+            )
         }
     }
 }
@@ -585,141 +314,3 @@ private fun buildFeedbackMailto(): String {
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
     return "mailto:carlsonchik@gmail.com?subject=$subject&body=$encodedBody"
 }
-
-/**
- * A grouped settings section with header and optional footer, matching iOS grouped List sections.
- */
-@Composable
-private fun SettingsSection(
-    title: String,
-    footer: String? = null,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 20.dp),
-    ) {
-        // Section header
-        Text(
-            text = title.uppercaseForDisplay(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
-
-        // Section card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            content()
-        }
-
-        // Section footer
-        if (footer != null) {
-            Text(
-                text = footer,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                lineHeight = 16.sp,
-            )
-        }
-    }
-}
-
-/**
- * A single settings row item with colored icon, title, optional subtitle, and chevron.
- * Styled to match iOS settings rows with SF Symbol-like colored circle icons.
- */
-@Composable
-private fun SettingsItem(
-    icon: ImageVector,
-    iconColor: Color,
-    title: String,
-    subtitle: String?,
-    onClick: () -> Unit,
-    showDivider: Boolean = true,
-    // [T-update-channels] A small dot before the chevron.
-    badge: Boolean = false,
-) {
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Colored circle icon (matching iOS settings style)
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .background(
-                        color = iconColor,
-                        shape = CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-
-            Spacer(Modifier.width(14.dp))
-
-            // Title + subtitle
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            if (badge) {
-                UpdateBadgeDot()
-                Spacer(Modifier.width(8.dp))
-            }
-
-            // Chevron
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-
-        // Divider between items (inset to match icon alignment)
-        if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 58.dp, end = 14.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            )
-        }
-    }
-}
-

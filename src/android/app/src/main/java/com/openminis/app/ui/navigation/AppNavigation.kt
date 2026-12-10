@@ -99,6 +99,9 @@ object Routes {
     const val DIARY_ENTRY = "diary/{entryId}"
     const val CHAT = "chat/{sessionId}"
     const val SETTINGS = "settings"
+    /** [T-settings-tree] Second level of the settings tree: one semantic group. */
+    const val SETTINGS_GROUP = "settings_group/{groupId}"
+    fun settingsGroup(groupId: String) = "settings_group/$groupId"
     const val PROVIDER_LIST = "providers"
     const val ADD_PROVIDER = "add_provider"
     const val PROVIDER_DETAIL = "provider/{instanceId}"
@@ -571,6 +574,7 @@ fun AppNavigation(
         // enter/exit animations — on dark mode the base Light window
         // background flashes white between screens. Tying the host to
         // the active Material colorScheme also keeps the first frame
+        // correct on cold start.o keeps the first frame
         // correct on cold start.
         modifier = Modifier
             .fillMaxSize()
@@ -658,35 +662,25 @@ fun AppNavigation(
         }
 
         composable(Routes.SETTINGS) {
+            // [T-settings-tree] Root = search + semantic groups; every leaf
+            // navigates by route string (see SettingsTree.kt for the mapping).
             SettingsScreen(
                 onBack = { navController.safePopBackStack() },
-                onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
-                onModelGroupsClick = { navController.safeNavigate(Routes.MODEL_GROUPS) },
-                onRootfsClick = { navController.safeNavigate(Routes.STORAGE) },
-                onBackupClick = { navController.safeNavigate(Routes.BACKUP) },
-                onEnvVarsClick = { navController.safeNavigate(Routes.ENV_VARS) },
-                onNetworkClick = { navController.safeNavigate(Routes.NETWORK) },
-                onTailscaleClick = { navController.safeNavigate(Routes.NETWORK_TAILSCALE) },
-                onProxiesClick = { navController.safeNavigate(Routes.NETWORK_PROXIES) },
-                onContainerDnsClick = { navController.safeNavigate(Routes.CONTAINER_DNS) },
-                onSkillsClick = { navController.safeNavigate(Routes.SKILLS) },
-                onTerminalClick = { navController.safeNavigate(Routes.terminal()) },
-                onMemoryClick = { navController.safeNavigate(Routes.MEMORY) },
-                onDiaryClick = { navController.safeNavigate(Routes.DIARY) },
-                onAgentsClick = { navController.safeNavigate(Routes.AGENTS) },
-                onAgentToolsClick = { navController.safeNavigate(Routes.AGENT_TOOLS) },
-                onMcpClick = { navController.safeNavigate(Routes.MCP) },
-                onSoulClick = { navController.safeNavigate(Routes.SOUL) },
-                onPromptBoostClick = { navController.safeNavigate(Routes.PROMPT_BOOST) },
-                onVoiceClick = { navController.safeNavigate(Routes.VOICE) },
-                onPermissionsClick = { navController.safeNavigate(Routes.PERMISSIONS) },
-                onUsageClick = { navController.safeNavigate(Routes.USAGE_STATS) },
-                onAppearanceClick = { navController.safeNavigate(Routes.APPEARANCE) },
-                onBackgroundClick = { navController.safeNavigate(Routes.BACKGROUND) },
-                onLogsClick = { navController.safeNavigate(Routes.LOGS) },
-                onAboutClick = { navController.safeNavigate(Routes.ABOUT) },
-                onMountedFoldersClick = { navController.safeNavigate(Routes.MOUNTED_FOLDERS) },
-                onSharedFoldersClick = { navController.safeNavigate(Routes.SHARED_FOLDERS) },
+                onNavigate = { route -> navController.safeNavigate(route) },
+            )
+        }
+
+        // [T-settings-tree] Level 2: a semantic group's item list. Leaves push
+        // the existing detail routes (level 3) — no screens are duplicated.
+        composable(
+            route = Routes.SETTINGS_GROUP,
+            arguments = listOf(navArgument("groupId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val groupId = backStackEntry.arguments?.getString("groupId").orEmpty()
+            SettingsGroupScreen(
+                groupId = groupId,
+                onBack = { navController.safePopBackStack() },
+                onNavigate = { route -> navController.safeNavigate(route) },
             )
         }
 
