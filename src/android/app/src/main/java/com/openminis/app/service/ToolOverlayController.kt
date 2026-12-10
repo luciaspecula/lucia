@@ -237,6 +237,20 @@ class ToolOverlayController(private val context: Context) {
         private val LOGO_DISC_COLOR = com.openminis.app.ui.theme.DarkChatPalette.sheetHeaderBg.toArgb()
         private val SUCCESS_COLOR = Color.parseColor("#4CAF50")
         private val FAILURE_COLOR = Color.parseColor("#E53935")
+
+        // [T-sched-overlay-waiting-compact] Scheduled-waiting capsule collapses
+        // to icon + orbit only: a circle the size of the capsule's own height
+        // (10dp pad + 26dp logo + 10dp pad = 46dp), so it no longer covers the
+        // chat title behind it. No countdown / status text while compact; a
+        // tap expands the previous full capsule (status, countdown, X action),
+        // another tap — or this timeout — folds it back. Other phases
+        // (running / completed / idle / tool) keep the fixed half-screen pill.
+        private const val WAITING_COMPACT_SIZE_DP = CAPSULE_HEIGHT_DP
+        private const val WAITING_AUTO_COLLAPSE_MS = 8_000L
+        // Scheduled accent (#F59E0B) for the waiting orbit, so the compact
+        // circle reads as "scheduled wait", not as a running tool (blue ring).
+        private val WAITING_RING_COLOR = Color.argb(230, 245, 158, 11)
+        private val WAITING_RING_TRACK_COLOR = Color.argb(RING_TRACK_ALPHA, 245, 158, 11)
     }
 
     private val windowManager =
@@ -301,6 +315,33 @@ class ToolOverlayController(private val context: Context) {
     private var cachedEmojiBitmap: Pair<Pair<String, Int>, Bitmap>? = null
     private var closeView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    // [T-sched-overlay-waiting-compact] Scheduled-waiting compact state.
+    // waitingCollapsed: compact (icon + orbit) vs expanded (full capsule).
+    // wasWaiting: previous render's phase, to fold on every fresh entry into
+    // waiting and to route taps. lastRender: the exact args of the last
+    // updateContent, so a tap can re-render the same snapshot expanded.
+    private var waitingCollapsed = true
+    private var wasWaiting = false
+    private var waitingAutoCollapse: Runnable? = null
+    private var ringAmber = false
+    private var logoStackView: FrameLayout? = null
+    private var lastRender: RenderArgs? = null
+
+    /** [T-sched-overlay-waiting-compact] Snapshot of one updateContent call. */
+    private data class RenderArgs(
+        val toolName: String?,
+        val statusText: String,
+        val isRunning: Boolean,
+        val outcome: ToolOutcome,
+        val replyExcerpt: String?,
+        val toolTitle: String?,
+        val isToolRunning: Boolean,
+        val isThinking: Boolean,
+        val sessionTitle: String?,
+        val taskIndex: Int,
+        val taskTotal: Int,
+        val waiting: Waiting?,
+    )
     // [T-android-overlay-reply-status-34599] Session ID associated with
     // the current overlay capsule. The whole-capsule tap builds a
     // `minis://session/<id>` deep-link to land back in the right chat;
@@ -544,6 +585,7 @@ class ToolOverlayController(private val context: Context) {
             // every side; let it draw there instead of being clipped.
             clipChildren = false
         }
+        logoStackView = logoStack
         // ...and let that overhang draw into the capsule's own padding (the
         // container clips children to its padding box by default).
         container.clipChildren = false
@@ -903,6 +945,17 @@ class ToolOverlayController(private val context: Context) {
         // no outcome word, no reply excerpt, row 2 says "Next run · 2/3" and
         // the clock counts down to the run.
         val isWaiting = waiting != null && !isRunning
+        // [T-sched-overlay-waiting-compact] Fold on every fresh entry into the
+        // waiting phase; keep the user's expand/collapse choice across pushes
+        // within the same wait. Leaving waiting cancels the fold-back timer.
+        if (isWaiting && !wasWaiting) waitingCollapsed = true
+        if (!isWaiting) cancelWaitingAutoCollapse()
+        wasWaiting = isWaiting
+        val waitingCompact = isWaiting && waitingCollapsed
+        lastRender = RenderArgs(
+            toolName, statusText, isRunning, outcome, replyExcerpt, toolTitle,
+            isToolRunning, isThinking, sessionTitle, taskIndex, taskTotal, waiting,
+        )
         // [T-android-overlay-tool-title] The model supplies a per-call
         // tool_title (e.g. "Open Baidu home page", "Take screenshot of current
         // page"); it is what row 2 shows, falling back to a humanized tool name.
@@ -960,7 +1013,9 @@ class ToolOverlayController(private val context: Context) {
                 .ifBlank { SoulMetadata.DEFAULT.name }
             val labelText: String? =
                 sessionTitle?.takeIf { it.isNotBlank() } ?: completionWord ?: identityName
-            if (labelText != null) {
+            // [T-sched-overlay-waiting-compact] Compact waiting = icon + orbit
+            // only: no title text outside the circle.
+            if (labelText != null && !waitingCompact) {
                 lv.text = labelText
                 lv.visibility = View.VISIBLE
             } else {
@@ -983,7 +1038,7 @@ class ToolOverlayController(private val context: Context) {
         // The string itself is localized, so a locale can drop the word without
         // any of this logic changing.
         taskIndexView?.let { tv ->
-            if (taskTotal >= 2 && taskIndex >= 1) {
+            if (!waitingCompact && taskTotal >= 2 && taskIndex >= 1) {
                 tv.text = context.getString(R.string.overlay_task_index, taskIndex, taskTotal)
                 tv.visibility = View.VISIBLE
             } else {
@@ -1033,6 +1088,9 @@ class ToolOverlayController(private val context: Context) {
         applyLogoFor(if (isToolRunning) rowToolName else null)
 
         val rowTitle: String? = when {
+            // [T-sched-overlay-waiting-compact] No status/countdown text while
+            // compact; the full "Next run · N/M" row returns on expand.
+            waitingCompact -> null
             isWaiting -> waiting!!.statusText
             showReplyVariant -> replyText
             // [T-android-live-update-content] Distinguish reasoning from
@@ -1173,7 +1231,16 @@ class ToolOverlayController(private val context: Context) {
 
         val ring = ringView
         if (ring != null) {
-            if (isRunning) {
+            // [T-sched-overlay-waiting-compact] The orbit also runs around the
+            // compact waiting circle (amber, scheduled accent) — it is the
+            // only "alive" signal left once the text is gone. Running phases
+            // keep the blue ring exactly as before.
+            if (ringAmber != waitingCompact) {
+                if (waitingCompact) ring.setColors(WAITING_RING_COLOR, WAITING_RING_TRACK_COLOR)
+                else ring.setColors(RING_COLOR, RING_TRACK_COLOR)
+                ringAmber = waitingCompact
+            }
+            if (isRunning || waitingCompact) {
                 if (ring.visibility != View.VISIBLE) ring.visibility = View.VISIBLE
                 if (ringAnimator?.isStarted != true) startRingAnimation(ring)
             } else {
@@ -1183,7 +1250,86 @@ class ToolOverlayController(private val context: Context) {
             }
         }
 
+        // [T-sched-overlay-waiting-compact] Shrink the window to the circle
+        // (or restore the fixed pill) before the right-column pass measures.
+        applyWaitingCompactLayout(waitingCompact)
+
         equaliseRightColumn()
+    }
+
+    /**
+     * [T-sched-overlay-waiting-compact] Window-level size of the compact
+     * waiting circle vs the regular fixed pill. Compact: a
+     * WAITING_COMPACT_SIZE_DP square (10dp pad + 26dp logo + 10dp pad), right
+     * padding symmetric with the left, logo trailing margin removed, defensive
+     * minimumWidth lifted — so the pill becomes a true circle around the icon
+     * and stops covering the chat title. Expanded / every other phase: the
+     * exact previous geometry (fixedCapsuleWidthPx, 14dp right pad, 6dp logo
+     * margin, 120dp floor). x/y are untouched: the circle sits where the pill's
+     * leading edge was, and expanding grows rightward from the same anchor.
+     */
+    private fun applyWaitingCompactLayout(compact: Boolean) {
+        val v = view ?: return
+        val lp = layoutParams ?: return
+        val startPad = dpToPx(CAPSULE_PADDING_START_DP)
+        val rightPad = if (compact) startPad else dpToPx(14)
+        if (v.paddingLeft != startPad || v.paddingRight != rightPad) {
+            v.setPadding(startPad, dpToPx(6), rightPad, dpToPx(6))
+        }
+        v.minimumWidth = if (compact) 0 else dpToPx(120)
+        (logoStackView?.layoutParams as? LinearLayout.LayoutParams)?.let { stackLp ->
+            val margin = if (compact) 0 else dpToPx(6)
+            if (stackLp.rightMargin != margin) {
+                stackLp.rightMargin = margin
+                logoStackView?.layoutParams = stackLp
+            }
+        }
+        val targetWidth = if (compact) dpToPx(WAITING_COMPACT_SIZE_DP) else fixedCapsuleWidthPx()
+        if (lp.width != targetWidth) {
+            lp.width = targetWidth
+            try {
+                windowManager.updateViewLayout(v, lp)
+            } catch (e: Throwable) {
+                Log.w(TAG, "waiting compact relayout failed: ${e.message}")
+            }
+        }
+    }
+
+    /** [T-sched-overlay-waiting-compact] Re-render the last snapshot as-is. */
+    private fun rerenderLast() {
+        val a = lastRender ?: return
+        updateContent(
+            a.toolName, a.statusText, a.isRunning, a.outcome, a.replyExcerpt, a.toolTitle,
+            a.isToolRunning, a.isThinking, a.sessionTitle, a.taskIndex, a.taskTotal, a.waiting,
+        )
+    }
+
+    /**
+     * [T-sched-overlay-waiting-compact] Tap on the waiting capsule toggles
+     * circle ↔ full details instead of opening the chat. Expanding arms the
+     * auto-collapse timer so the capsule folds back by itself; collapsing (or
+     * any phase change / hide) cancels it.
+     */
+    private fun toggleWaitingCollapsed() {
+        waitingCollapsed = !waitingCollapsed
+        cancelWaitingAutoCollapse()
+        if (!waitingCollapsed) {
+            val r = Runnable {
+                waitingAutoCollapse = null
+                if (wasWaiting && !waitingCollapsed) {
+                    waitingCollapsed = true
+                    rerenderLast()
+                }
+            }
+            waitingAutoCollapse = r
+            mainHandler.postDelayed(r, WAITING_AUTO_COLLAPSE_MS)
+        }
+        rerenderLast()
+    }
+
+    private fun cancelWaitingAutoCollapse() {
+        waitingAutoCollapse?.let { mainHandler.removeCallbacks(it) }
+        waitingAutoCollapse = null
     }
 
     /**
@@ -1593,7 +1739,9 @@ class ToolOverlayController(private val context: Context) {
             if (isNightNow() != logoAppliedNight) applyLogoFor(lastLogoToolName)
             val params = layoutParams ?: return@post
             val dm = context.resources.displayMetrics
-            val width = fixedCapsuleWidthPx()
+            // [T-sched-overlay-waiting-compact] Keep the compact circle compact
+            // across rotation / night-mode relayout; other phases unchanged.
+            val width = if (wasWaiting && waitingCollapsed) dpToPx(WAITING_COMPACT_SIZE_DP) else fixedCapsuleWidthPx()
             val height = dpToPx(CAPSULE_HEIGHT_DP)
             val at = OverlayPosition.displayed(
                 positionStore,
@@ -1718,6 +1866,17 @@ class ToolOverlayController(private val context: Context) {
             strokeWidth = strokeWidthPx
         }
         private val rect = RectF()
+
+        /**
+         * [T-sched-overlay-waiting-compact] Re-tint the orbit (blue while a
+         * tool runs, amber while a scheduled wait is compact) without
+         * rebuilding the view.
+         */
+        fun setColors(ring: Int, track: Int) {
+            arcPaint.color = ring
+            trackPaint.color = track
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
             val cx = width / 2f
