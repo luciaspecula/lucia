@@ -3,6 +3,8 @@ package com.openminis.app.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -216,7 +218,7 @@ private fun PotokPresetRow(cfg: PotokPrefs.Config, onPick: (PotokPrefs.Config) -
         Triple(R.string.potok_preset_social, POTOK_PRESET_SOCIAL, R.string.potok_preset_social_desc),
     )
     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-        Row {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             for ((titleRes, preset, _) in presets) {
                 FilterChip(
                     selected = cfg == preset,
