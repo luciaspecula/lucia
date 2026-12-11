@@ -2110,7 +2110,7 @@
     <string name="potok_preset_calm">Спокойная</string>
     <string name="potok_preset_calm_desc">Пишет первой редко, скучает медленно, устаёт раньше.</string>
     <string name="potok_preset_curious">Любопытная</string>
-    <string name="potok_preset_curious_desc">Баланс по умолчанию: мир и Денис весят примерно одинаково.</string>
+    <string name="potok_preset_curious_desc">Баланс по умолчанию: мир и близкий человек весят примерно одинаково.</string>
     <string name="potok_preset_social">Социальная</string>
     <string name="potok_preset_social_desc">Скучает быстро, устаёт меньше, пишет первой чаще.</string>
     <string name="potok_advanced_header">Сила влечения</string>
