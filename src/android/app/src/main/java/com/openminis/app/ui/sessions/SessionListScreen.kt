@@ -1007,7 +1007,7 @@ fun SessionListScreen(
     }
     val scheduledNextRun = scheduledHints.firstOrNull()
     val scheduledBySession = remember(scheduledHints) {
-        scheduledRunHints
+        scheduledHints
             .filter { it.sessionId != null }
             .groupBy { it.sessionId }
             .mapValues { (_, list) -> list.minBy { it.triggerMs } }
