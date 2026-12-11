@@ -322,7 +322,7 @@ private fun sliderLabel(value: Double, hours: Boolean, allowInstant: Boolean): S
 private val POTOK_PRESET_CALM = PotokPrefs.Config(
     baseCuriosity = 0.24,
     baseAnxiety = 0.08,
-    baseSocial = 0.32,
+    baseSocial = 0.50,
     baseUnfinished = 0.06,
     baseFatigue = 0.24,
     tauCuriosity = 5.0,

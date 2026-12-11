@@ -58,6 +58,15 @@ class PotokHeart(private val context: Context) {
         Channel.SOCIAL to true,
         Channel.UNFINISHED to true,
     )
+
+    /** [T-lucia-potok-rearm] Highest value since the channel last fired. */
+    private val peak = mutableMapOf<Channel, Double>()
+
+    /** [T-lucia-potok-rearm] How far under the trip line a channel counts as released. */
+    private val RE_ARM_GAP = 0.08
+
+    /** [T-lucia-potok-rearm] Or a drop of this much from the peak that fired. */
+    private val PEAK_DROP = 0.15
     private val history = ArrayDeque<Channel>()
     private var lastTickMs = 0L
 
@@ -145,7 +154,20 @@ class PotokHeart(private val context: Context) {
         var bestScore = 0.0
         for ((channel, rule) in rules) {
             val value = drives[channel] ?: 0.0
-            if (value < rule.release) armed[channel] = true
+            // [T-lucia-potok-rearm] Re-arm two ways, both gated by being under
+            // the trip line (otherwise a channel that just fired would re-arm
+            // on the very next tick and speak again):
+            //  - below the effective release line — trip minus a small gap,
+            //    never stricter than the absolute release;
+            //  - or 0.15 below the peak that fired.
+            // The old absolute-only line was below the channel's own
+            // equilibrium (curiosity: release 0.44, equilibrium 0.53), so a
+            // fired channel could never re-arm until the process restarted —
+            // exactly one curious message per app launch.
+            if (value > (peak[channel] ?: 0.0)) peak[channel] = value
+            val releaseEff = maxOf(rule.release, rule.trip - RE_ARM_GAP)
+            val dropped = value <= (peak[channel] ?: 1.0) - PEAK_DROP
+            if (value < rule.trip && (value < releaseEff || dropped)) armed[channel] = true
             if (value < rule.trip || armed[channel] != true) continue
             var score = (value - rule.trip) * rule.weight
             // Variety: the same channel twice in a row yields to the others.
@@ -157,6 +179,7 @@ class PotokHeart(private val context: Context) {
         }
         if (best != null) {
             armed[best] = false
+            peak[best] = drives[best] ?: 0.0
             history.addLast(best)
             while (history.size > 10) history.removeFirst()
             save()
@@ -284,7 +307,7 @@ object PotokPrefs {
     data class Config(
         val baseCuriosity: Double = 0.36,
         val baseAnxiety: Double = 0.12,
-        val baseSocial: Double = 0.42,
+        val baseSocial: Double = 0.60,
         val baseUnfinished: Double = 0.10,
         val baseFatigue: Double = 0.12,
         val tauCuriosity: Double = 3.0,
@@ -313,7 +336,7 @@ object PotokPrefs {
         val loaded = Config(
             baseCuriosity = p.getFloat(KEY_BASE_CURIOSITY, 0.36f).toDouble(),
             baseAnxiety = p.getFloat(KEY_BASE_ANXIETY, 0.12f).toDouble(),
-            baseSocial = p.getFloat(KEY_BASE_SOCIAL, 0.42f).toDouble(),
+            baseSocial = p.getFloat(KEY_BASE_SOCIAL, 0.60f).toDouble(),
             baseUnfinished = p.getFloat(KEY_BASE_UNFINISHED, 0.10f).toDouble(),
             baseFatigue = p.getFloat(KEY_BASE_FATIGUE, 0.12f).toDouble(),
             tauCuriosity = p.getFloat(KEY_TAU_CURIOSITY, 3.0f).toDouble(),
