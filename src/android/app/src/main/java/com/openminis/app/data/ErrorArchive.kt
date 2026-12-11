@@ -285,6 +285,10 @@ object ErrorArchive {
         return "other"
     }
 
+    /** [PEM-first] Mask PEM blocks before the `key:`-style rule, otherwise the
+     *  BEGIN header is eaten first and the private-key body leaks into the archive. */
+    private val pemRule = Regex("""-----BEGIN [A-Z ]*-----[\s\S]*?-----END [A-Z ]*-----""")
+
     private val maskRules: List<Regex> = listOf(
         // Authorization: Bearer xyz / Basic xyz / "Authorization": "xyz"
         Regex("""(?i)(authorization\s*["']?\s*[:=]\s*["']?)(?:bearer|basic|token)?\s*[A-Za-z0-9\-._~+/=]{6,}"""),
@@ -300,14 +304,15 @@ object ErrorArchive {
         // Long hex runs (SHA-256 bodies, raw keys)
         Regex("""\b[0-9a-fA-F]{32,}\b"""),
         // PEM blocks
-        Regex("""-----BEGIN [A-Z ]*-----[\s\S]*?-----END [A-Z ]*-----"""),
+        pemRule,
     )
 
     /** Masks credentials in any text before it is stored. */
     fun mask(text: String): String {
         if (text.isEmpty()) return text
-        var out = text
+        var out = runCatching { pemRule.replace(text, "***") }.getOrDefault(text)
         for ((i, r) in maskRules.withIndex()) {
+            if (r === pemRule) continue
             out = runCatching {
                 if (i == 0 || i == 1) r.replace(out) { m -> m.groupValues[1] + "***" }
                 else r.replace(out, "***")
