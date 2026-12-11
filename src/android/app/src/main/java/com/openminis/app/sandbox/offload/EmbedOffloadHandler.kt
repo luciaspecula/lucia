@@ -38,22 +38,23 @@ class EmbedOffloadHandler(private val context: Context) : NativeOffloadHandler {
                 "index" -> {
                     val rest = args.positional.drop(1)
                     if (rest.size < 3) return NativeOffloadResult(2, "android-embed: index needs source, ref, text\n$HELP")
-                    val engine = embeddings.engine(args.get("model")) ?: return noModel(args)
-                    engine.use {
-                        val vec = it.embed(listOf(rest.drop(2).joinToString(" "))).first()
-                        store.put(rest[0], rest[1], rest.drop(2).joinToString(" "), vec)
+                    embeddings.withEngine(args.get("model")) { engine ->
+                        if (engine == null) return@withEngine noModel(args)
+                        val text = rest.drop(2).joinToString(" ")
+                        val vec = engine.embed(listOf(text)).first()
+                        store.put(rest[0], rest[1], text, vec)
                         ok(JSONObject().put("ok", true).put("source", rest[0]).put("ref", rest[1])
-                            .put("dim", vec.size).put("model", it.name), args)
+                            .put("dim", vec.size).put("model", engine.name), args)
                     }
                 }
                 "search" -> {
                     val query = args.positional.drop(1).joinToString(" ").trim()
                     if (query.isEmpty()) return NativeOffloadResult(2, "android-embed: search needs a query\n$HELP")
-                    val engine = embeddings.engine(args.get("model")) ?: return noModel(args)
-                    engine.use {
-                        val vec = it.embed(listOf(query)).first()
+                    embeddings.withEngine(args.get("model")) { engine ->
+                        if (engine == null) return@withEngine noModel(args)
+                        val vec = engine.embed(listOf(query)).first()
                         val hits = store.search(vec, args.get("source"), (args.get("limit")?.toIntOrNull() ?: 8).coerceIn(1, 100))
-                        ok(JSONObject().put("query", query).put("model", it.name)
+                        ok(JSONObject().put("query", query).put("model", engine.name)
                             .put("count", hits.length()).put("results", hits), args)
                     }
                 }

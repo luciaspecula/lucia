@@ -63,9 +63,11 @@ class MemoryOffloadHandler(private val context: Context) : NativeOffloadHandler 
                     val q = args.positional.drop(1).joinToString(" ").trim()
                     if (q.isEmpty()) return NativeOffloadResult(2, "lucia-memory: recall needs a query")
                     if (!s.enabled) return ok(JSONObject().put("enabled", false).put("block", ""), args)
-                    val engine = embeddings.engine(s.model)
-                    val hits = index.search(q, engine, s, args.get("session") ?: request.sessionId)
-                    engine?.close()
+                    // Движок из process-level кэша: освобождается в finally даже при
+                    // исключении внутри search (раньше engine?.close() стоял после — сессия утекала).
+                    val hits = embeddings.withEngine(s.model) { engine ->
+                        index.search(q, engine, s, args.get("session") ?: request.sessionId)
+                    }
                     val block = index.render(hits, s.maxChars)
                     ok(JSONObject().put("hits", hits.size).put("chars", block.length)
                         .put("block", if (args.hasFlag("raw")) block else JSONObject.quote(block)), args)

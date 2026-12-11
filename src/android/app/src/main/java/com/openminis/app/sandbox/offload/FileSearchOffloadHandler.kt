@@ -42,20 +42,23 @@ class FileSearchOffloadHandler(private val context: Context) : NativeOffloadHand
                     args
                 )
                 "index" -> {
-                    val engine = embeddings.engine(args.get("model"))
-                    val n = runBlocking {
-                        FileIndexer(context, index).pass(engine, session, args.get("batch")?.toIntOrNull() ?: 40)
+                    // Движок из process-level кэша, освобождение в finally (withEngine).
+                    val n = embeddings.withEngine(args.get("model")) { engine ->
+                        runBlocking {
+                            FileIndexer(context, index).pass(engine, session, args.get("batch")?.toIntOrNull() ?: 40)
+                        }
                     }
-                    engine?.close()
                     ok(JSONObject().put("indexed_now", n).put("total", index.indexedCount()), args)
                 }
                 "find" -> {
                     val q = args.positional.drop(1).joinToString(" ").trim()
                     if (q.isEmpty()) return NativeOffloadResult(2, "android-filesearch: find needs a query\n$HELP")
-                    val engine = embeddings.engine(args.get("model"))
                     val scope = if (args.hasFlag("all")) null else session
-                    val res = index.search(q, scope, engine, args.get("limit")?.toIntOrNull() ?: 20)
-                    engine?.close()
+                    // Освобождение движка в finally: раньше исключение в search
+                    // (напр. SQLiteBlobTooBig) уходило в catch, а сессия ONNX оставалась открытой.
+                    val res = embeddings.withEngine(args.get("model")) { engine ->
+                        index.search(q, scope, engine, args.get("limit")?.toIntOrNull() ?: 20)
+                    }
                     val arr = JSONArray()
                     res.hits.forEach {
                         arr.put(
