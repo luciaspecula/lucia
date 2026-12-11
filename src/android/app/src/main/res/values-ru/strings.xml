@@ -2192,4 +2192,25 @@
     <string name="errors_detail_stack">Трассировка стека</string>
     <string name="errors_detail_no_stack">Трассировка стека не записана.</string>
     <string name="errors_copied">Скопировано</string>
+    <!-- [T-sessionlist-scheduled-hint] Nearest scheduled run on the chat list -->
+    <string name="sessionlist_scheduled_next_run">Ближайший запуск: %1$s · через %2$s</string>
+    <string name="sessionlist_scheduled_row_badge">Запуск через %s</string>
+    <plurals name="sessionlist_scheduled_unit_days">
+        <item quantity="one">%d д</item>
+        <item quantity="few">%d д</item>
+        <item quantity="many">%d д</item>
+        <item quantity="other">%d д</item>
+    </plurals>
+    <plurals name="sessionlist_scheduled_unit_hours">
+        <item quantity="one">%d ч</item>
+        <item quantity="few">%d ч</item>
+        <item quantity="many">%d ч</item>
+        <item quantity="other">%d ч</item>
+    </plurals>
+    <plurals name="sessionlist_scheduled_unit_minutes">
+        <item quantity="one">%d мин</item>
+        <item quantity="few">%d мин</item>
+        <item quantity="many">%d мин</item>
+        <item quantity="other">%d мин</item>
+    </plurals>
 </resources>

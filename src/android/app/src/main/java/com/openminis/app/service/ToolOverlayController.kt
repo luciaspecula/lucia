@@ -246,6 +246,11 @@ class ToolOverlayController(private val context: Context) {
         // another tap — or this timeout — folds it back. Other phases
         // (running / completed / idle / tool) keep the fixed half-screen pill.
         private const val WAITING_COMPACT_SIZE_DP = CAPSULE_HEIGHT_DP
+        // [T-sched-overlay-waiting-full] Denis, 11.12.2026: no compact circle.
+        // The scheduled-waiting capsule always stays the full-size pill (text +
+        // countdown), exactly as before the compact mode existed. The compact
+        // code below is kept but can never turn on while this is false.
+        private const val WAITING_COMPACT_ENABLED = false
         private const val WAITING_AUTO_COLLAPSE_MS = 8_000L
         // Scheduled accent (#F59E0B) for the waiting orbit, so the compact
         // circle reads as "scheduled wait", not as a running tool (blue ring).
@@ -949,9 +954,11 @@ class ToolOverlayController(private val context: Context) {
         // waiting phase; keep the user's expand/collapse choice across pushes
         // within the same wait. Leaving waiting cancels the fold-back timer.
         if (isWaiting && !wasWaiting) waitingCollapsed = true
+        // [T-sched-overlay-waiting-full] Compact mode is switched off.
+        if (isWaiting && !wasWaiting) waitingCollapsed = !WAITING_COMPACT_ENABLED
         if (!isWaiting) cancelWaitingAutoCollapse()
         wasWaiting = isWaiting
-        val waitingCompact = isWaiting && waitingCollapsed
+        val waitingCompact = isWaiting && WAITING_COMPACT_ENABLED && waitingCollapsed
         lastRender = RenderArgs(
             toolName, statusText, isRunning, outcome, replyExcerpt, toolTitle,
             isToolRunning, isThinking, sessionTitle, taskIndex, taskTotal, waiting,
@@ -1311,6 +1318,7 @@ class ToolOverlayController(private val context: Context) {
      * any phase change / hide) cancels it.
      */
     private fun toggleWaitingCollapsed() {
+        if (!WAITING_COMPACT_ENABLED) return // [T-sched-overlay-waiting-full]
         waitingCollapsed = !waitingCollapsed
         cancelWaitingAutoCollapse()
         if (!waitingCollapsed) {
@@ -1741,7 +1749,7 @@ class ToolOverlayController(private val context: Context) {
             val dm = context.resources.displayMetrics
             // [T-sched-overlay-waiting-compact] Keep the compact circle compact
             // across rotation / night-mode relayout; other phases unchanged.
-            val width = if (wasWaiting && waitingCollapsed) dpToPx(WAITING_COMPACT_SIZE_DP) else fixedCapsuleWidthPx()
+            val width = if (wasWaiting && WAITING_COMPACT_ENABLED && waitingCollapsed) dpToPx(WAITING_COMPACT_SIZE_DP) else fixedCapsuleWidthPx()
             val height = dpToPx(CAPSULE_HEIGHT_DP)
             val at = OverlayPosition.displayed(
                 positionStore,

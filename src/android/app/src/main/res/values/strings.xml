@@ -2942,4 +2942,19 @@
     <string name="errors_detail_stack">Stack trace</string>
     <string name="errors_detail_no_stack">No stack trace recorded.</string>
     <string name="errors_copied">Copied</string>
+    <!-- [T-sessionlist-scheduled-hint] Nearest scheduled run on the chat list -->
+    <string name="sessionlist_scheduled_next_run">Next run: %1$s · in %2$s</string>
+    <string name="sessionlist_scheduled_row_badge">Scheduled run in %s</string>
+    <plurals name="sessionlist_scheduled_unit_days">
+        <item quantity="one">%d d</item>
+        <item quantity="other">%d d</item>
+    </plurals>
+    <plurals name="sessionlist_scheduled_unit_hours">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="sessionlist_scheduled_unit_minutes">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
 </resources>

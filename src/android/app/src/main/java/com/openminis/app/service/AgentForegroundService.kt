@@ -643,6 +643,10 @@ class AgentForegroundService : Service() {
                         com.openminis.app.agent.potok.PotokInitiative.check(this@AgentForegroundService, heart)
                     }
                 }
+                // [T-lucia-drives-live] The ongoing notification carries the
+                // drive numbers; rebuild it once a minute so they do not freeze
+                // at the values from the last state change.
+                runCatching { refreshOngoingNotification() }
                 delay(60_000L)
             }
         }

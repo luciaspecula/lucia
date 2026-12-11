@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -149,6 +150,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.openminis.app.service.SessionActivityTracker
 import androidx.compose.runtime.setValue
+import kotlin.math.max
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -165,6 +167,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -187,6 +190,9 @@ import com.openminis.app.data.repository.ProviderRepository
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
@@ -964,10 +970,12 @@ fun SessionListScreen(
     // [T-android-scheduled-badge-enabled-only] Count only enabled tasks so the
     // badge reflects what's actually active — disabled tasks don't contribute,
     // and with none enabled the count is 0 (badge hidden by the >0 gate below).
-    val scheduledTaskCount by remember {
+    val scheduledTasksRaw by remember {
         com.openminis.app.scheduled.ScheduledTaskStore(context).observe()
-            .map { list -> list.count { it.enabled } }
-    }.collectAsState(initial = 0)
+    }.collectAsState(initial = emptyList())
+    val scheduledTaskCount by remember {
+        derivedStateOf { scheduledTasksRaw.count { it.enabled } }
+    }
     // [T-android-sched-badge-toggle] The user can hide the count from the
     // Scheduled Tasks screen's menu; the icon and its tap stay.
     val showScheduledBadge by remember {
@@ -975,6 +983,35 @@ fun SessionListScreen(
     }.collectAsState(initial = true)
     val scheduledBadgeCount = com.openminis.app.scheduled.ScheduledTaskStore
         .homeBadgeCount(scheduledTaskCount, showScheduledBadge)
+
+    // [T-sessionlist-scheduled-hint] Nearest scheduled run for the list: one
+    // line under the toolbar (the nearest across ALL enabled tasks) plus an
+    // amber clock on the row of every chat that has a run pending. Tasks
+    // without a clock (on-completion) are skipped by nextTriggerMs() = null.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var scheduledNowTick by remember { mutableStateOf(System.currentTimeMillis()) }
+    // Minute tick, and only while this screen is RESUMED: no background wake-ups.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                scheduledNowTick = System.currentTimeMillis()
+                delay(60_000L)
+            }
+        }
+    }
+    val scheduledSessionTitles = remember(sessions) {
+        sessions.associate { it.id to it.title }
+    }
+    val scheduledHints = remember(scheduledTaskCount, scheduledTasksRaw, scheduledSessionTitles, scheduledNowTick) {
+        scheduledHintsOf(scheduledTasksRaw, scheduledSessionTitles, scheduledNowTick)
+    }
+    val scheduledNextRun = scheduledHints.firstOrNull()
+    val scheduledBySession = remember(scheduledHints) {
+        scheduledRunHints
+            .filter { it.sessionId != null }
+            .groupBy { it.sessionId }
+            .mapValues { (_, list) -> list.minBy { it.triggerMs } }
+    }
 
     Scaffold(
         topBar = {
@@ -1314,11 +1351,47 @@ fun SessionListScreen(
                                         else -> null
                                     },
                                     isFolderMember = inFolder,
+                                    // [T-sessionlist-scheduled-hint] Clock on the
+                                    // row of a chat with a run pending; hidden in
+                                    // selection mode.
+                                    scheduledBadge = if (isSelecting) null else {
+                                        scheduledBySession[session.id]?.let { hint ->
+                                            {
+                                                val remaining = scheduledRemaining(
+                                                    context, max(0L, hint.triggerMs - scheduledNowTick),
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Filled.Schedule,
+                                                    contentDescription = stringResource(
+                                                        R.string.sessionlist_scheduled_row_badge, remaining,
+                                                    ),
+                                                    tint = SCHEDULED_HINT_COLOR,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    },
                                 )
                                 }
                             }
                         }
 
+                        // [T-sessionlist-scheduled-hint] Nearest scheduled run
+                        // across all enabled tasks. A normal list item (scrolls
+                        // with the content, no overlay); hidden in selection
+                        // mode and while searching.
+                        if (scheduledNextRun != null && !isSelecting &&
+                            !(isSearchActive && searchQuery.isNotBlank())
+                        ) {
+                            item(key = "scheduled_next_run") {
+                                ScheduledNextRunRow(
+                                    hint = scheduledNextRun,
+                                    now = scheduledNowTick,
+                                    onOpen = { sid -> onSessionClickGuarded(sid) },
+                                    modifier = Modifier.padding(horizontal = LIST_GUTTER, vertical = 4.dp),
+                                )
+                            }
+                        }
                         leadingDateGroups.forEach { (period, periodSessions) ->
                             item(key = "header_${period.name}") {
                                 SectionHeader(title = stringResource(R.string.sessionlist_section_pinned))
@@ -2152,6 +2225,101 @@ private fun SelectionToolbar(
     }
 }
 
+// ─── Scheduled run hint (nearest scheduled task on the chat list) ──────────
+
+/** [T-sessionlist-scheduled-hint] Scheduled accent, same amber as ScheduledAccent. */
+private val SCHEDULED_HINT_COLOR = Color(0xFFF59E0B)
+
+/** One enabled task with a known fire time, resolved to the chat it lands in. */
+internal data class ScheduledRunHint(
+    val sessionId: String?,
+    /** Chat title, or the task label for tasks that open a new chat. */
+    val name: String,
+    val triggerMs: Long,
+)
+
+/**
+ * [T-sessionlist-scheduled-hint] Every enabled task that has a fire time, soonest
+ * first. The chat is read from the task's target: append / rerun / child-of land
+ * in that chat, NewSession has no chat yet (sessionId = null, named by label).
+ */
+internal fun scheduledHintsOf(
+    tasks: List<com.openminis.app.scheduled.ScheduledTask>,
+    titles: Map<String, String?>,
+    now: Long,
+): List<ScheduledRunHint> = tasks
+    .filter { it.enabled }
+    .mapNotNull { task ->
+        val at = task.nextTriggerMs(now) ?: return@mapNotNull null
+        val sid = when (val mode = task.targetMode) {
+            is com.openminis.app.scheduled.ScheduledTargetMode.AppendToSession -> mode.sessionId
+            is com.openminis.app.scheduled.ScheduledTargetMode.RerunMessage -> mode.sessionId
+            is com.openminis.app.scheduled.ScheduledTargetMode.ChildOfCurrent -> mode.sessionId
+            else -> null
+        }
+        val name = sid
+            ?.let { titles[it]?.takeIf { t -> t.isNotBlank() } }
+            ?: task.label.ifBlank { null }
+            ?: ""
+        ScheduledRunHint(sessionId = sid, name = name, triggerMs = at)
+    }
+    .sortedBy { it.triggerMs }
+
+/** "2 d 23 h" / "5 h 10 min" / "5 min" — the two most significant units, localized plurals. */
+internal fun scheduledRemaining(context: Context, remainingMs: Long): String {
+    val res = context.resources
+    val totalMin = max(1L, (remainingMs + 59_999L) / 60_000L)
+    val days = (totalMin / (60 * 24)).toInt()
+    val hours = ((totalMin / 60) % 24).toInt()
+    val minutes = (totalMin % 60).toInt()
+    val dayText = { n: Int -> res.getQuantityString(R.plurals.sessionlist_scheduled_unit_days, n, n) }
+    val hourText = { n: Int -> res.getQuantityString(R.plurals.sessionlist_scheduled_unit_hours, n, n) }
+    val minText = { n: Int -> res.getQuantityString(R.plurals.sessionlist_scheduled_unit_minutes, n, n) }
+    return when {
+        days > 0 -> dayText(days) + " " + hourText(hours)
+        hours > 0 -> hourText(hours) + " " + minText(minutes)
+        else -> minText(minutes)
+    }
+}
+
+/** [T-sessionlist-scheduled-hint] "Next run: <chat> · in 2 d 23 h". Tap opens that chat. */
+@Composable
+private fun ScheduledNextRunRow(
+    hint: ScheduledRunHint,
+    now: Long,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val remaining = remember(hint.triggerMs, now) {
+        scheduledRemaining(ctx, max(0L, hint.triggerMs - now))
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(SCHEDULED_HINT_COLOR.copy(alpha = 0.12f))
+            .then(if (hint.sessionId != null) Modifier.clickable { onOpen(hint.sessionId) } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Schedule,
+            contentDescription = null,
+            tint = SCHEDULED_HINT_COLOR,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = stringResource(R.string.sessionlist_scheduled_next_run, hint.name, remaining),
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 // ─── Section Header (matching iOS .subheadline.weight(.semibold)) ───────────
 
 @Composable
@@ -2219,6 +2387,8 @@ private fun SessionItemContent(
      */
     isFiled: Boolean,
     isRegenerating: Boolean = false,
+    /** [T-sessionlist-scheduled-hint] Amber clock for a chat with a pending scheduled run. */
+    scheduledBadge: (@Composable () -> Unit)? = null,
     searchQuery: String = "",
     searchSnippet: String? = null,
     /**
@@ -2281,6 +2451,7 @@ private fun SessionItemContent(
                 searchSnippet = searchSnippet,
                 rowBackground = rowBackground,
                 isFolderMember = isFolderMember,
+                scheduledBadge = scheduledBadge,
                 onLongClick = { offsetPx ->
                     pressOffset = with(density) {
                         DpOffset(offsetPx.x.toDp(), offsetPx.y.toDp())
@@ -3087,6 +3258,7 @@ private fun SessionRow(
      * once the two-pane list started tinting the selected row.
      */
     isFolderMember: Boolean = false,
+    scheduledBadge: (@Composable () -> Unit)? = null,
 ) {
     val style = remember(session.category) { categoryStyle(session.category) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -3304,6 +3476,9 @@ private fun SessionRow(
                 )
             }
         }
+
+        // [T-sessionlist-scheduled-hint] Amber clock before the timestamp.
+        if (scheduledBadge != null) scheduledBadge()
 
         // Relative timestamp
         Text(
@@ -3756,6 +3931,8 @@ internal fun SessionEditSheet(
     // button a no-op when a caller doesn't wire them up.
     liveSession: ChatSessionEntity = session,
     isRegenerating: Boolean = false,
+    /** [T-sessionlist-scheduled-hint] Amber clock for a chat with a pending scheduled run. */
+    scheduledBadge: (@Composable () -> Unit)? = null,
     onRegenerate: () -> Unit = {},
 ) {
     var title by remember { mutableStateOf(session.title ?: "") }
