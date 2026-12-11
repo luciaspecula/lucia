@@ -388,6 +388,8 @@
     <string name="modeldetail_prompt_mode_normal">Normal</string>
     <string name="modeldetail_prompt_mode_boost">Boost</string>
     <string name="modeldetail_prompt_mode_footer">Boost serves this model a cleaned-up harness prompt: shouting and duplicate prose removed, goals and safety rules kept. Personality (SOUL) is unaffected.</string>
+    <string name="modeldetail_custom_headers">Custom headers</string>
+    <string name="modeldetail_custom_headers_footer">One per line, "Header: value" — sent with every request from this model. Empty means nothing is added. Lines starting with # are ignored.</string>
     <string name="soul_settings_title">Soul</string>
     <string name="soul_section_preview">Preview</string>
     <string name="soul_section_identity">Identity</string>

@@ -88,6 +88,9 @@ fun ModelEntryDetailScreen(
         )
     }
     var promptModeTouched by remember { mutableStateOf(false) }
+    // [T-android-custom-headers-ui] "Key: Value" per line; seeded from the
+    // stored overrides so a save without edits round-trips them unchanged.
+    var headersText by remember { mutableStateOf(headersToText(overrides.customHeaders)) }
     var isHidden by remember { mutableStateOf(entry.isHidden) }
     var showQuickTest by remember { mutableStateOf(false) }
 
@@ -182,6 +185,7 @@ fun ModelEntryDetailScreen(
                         outputModalitiesTouched = outputModalitiesTouched,
                         promptModeBoost = promptBoost,
                         promptModeTouched = promptModeTouched,
+                        headersText = headersText,
                     )
                     val updated = if (entry.isCustom) {
                         entry.copy(baseModel = baseModel.copy(id = modelId), overrides = newOverrides, isHidden = isHidden)
@@ -301,6 +305,25 @@ fun ModelEntryDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+
+        // ── Custom headers [T-android-custom-headers-ui] ────────────────
+        SettingsSection(
+            header = stringResource(R.string.modeldetail_custom_headers),
+            footer = stringResource(R.string.modeldetail_custom_headers_footer),
+        ) {
+            SettingsCardBlock {
+                SectionTextField(
+                    value = headersText,
+                    onValueChange = { headersText = it },
+                    placeholder = "X-Title: Lucia",
+                    singleLine = false,
+                    maxLines = 6,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                    ),
                 )
             }
         }
@@ -462,6 +485,9 @@ internal fun buildModelOverrides(
     // untouched → carry the existing override, same rule as the switches.
     promptModeBoost: Boolean = false,
     promptModeTouched: Boolean = false,
+    // [T-android-custom-headers-ui] Raw "Key: Value" lines from the editor.
+    // null = untouched → keep whatever arrived via backup/iCloud sync.
+    headersText: String? = null,
 ): ModelOverrides = ModelOverrides(
     displayName = if (displayNameTouched) {
         displayNameText.trim().takeIf { it.isNotEmpty() }
@@ -494,3 +520,29 @@ internal fun buildModelOverrides(
         existing.promptMode
     },
 )
+
+
+/** Renders stored per-model headers back into "Key: Value" lines. */
+internal fun headersToText(map: Map<String, String>?): String =
+    map?.entries?.joinToString("\n") { "${it.key}: ${it.value}" } ?: ""
+
+/**
+ * Parses "Key: Value" lines into a header map. Blank lines and "#" comments are
+ * skipped; the first colon splits, so values may contain colons (URLs, tokens).
+ * Returns null when nothing usable is left — null means "send no custom headers"
+ * and keeps [ModelOverrides.isEmpty] honest.
+ */
+internal fun parseHeaderLines(text: String): Map<String, String>? {
+    val out = LinkedHashMap<String, String>()
+    for (raw in text.lineSequence()) {
+        val line = raw.trim()
+        if (line.isEmpty() || line.startsWith("#")) continue
+        val idx = line.indexOf(':')
+        if (idx <= 0) continue
+        val key = line.substring(0, idx).trim()
+        val value = line.substring(idx + 1).trim()
+        if (key.isEmpty() || value.isEmpty()) continue
+        out[key] = value
+    }
+    return out.ifEmpty { null }
+}

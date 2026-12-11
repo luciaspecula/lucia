@@ -337,6 +337,8 @@
     <string name="modeldetail_prompt_mode_normal">Обычный</string>
     <string name="modeldetail_prompt_mode_boost">Буст</string>
     <string name="modeldetail_prompt_mode_footer">Буст подаёт этой модели очищенный харнес-промпт: крики и дубли prose убраны, цели и правила безопасности сохранены. Личность (SOUL) не затрагивается.</string>
+    <string name="modeldetail_custom_headers">Свои заголовки</string>
+    <string name="modeldetail_custom_headers_footer">По одному в строке, «Заголовок: значение» — уходят с каждым запросом этой модели. Пусто — ничего не добавляется. Строки с # игнорируются.</string>
     <string name="soul_settings_title">Soul</string>
     <string name="soul_section_preview">Предпросмотр</string>
     <string name="soul_section_identity">Идентичность</string>
