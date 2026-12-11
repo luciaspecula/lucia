@@ -25,6 +25,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.R
 import com.openminis.app.data.ErrorArchive
+import com.openminis.app.ui.components.MinisTextButton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,6 +69,7 @@ fun ErrorArchiveScreen(onBack: () -> Unit) {
     var source by remember { mutableStateOf<String?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(period, source, refresh) {
         loading = true
@@ -187,10 +191,12 @@ fun ErrorArchiveScreen(onBack: () -> Unit) {
             confirmButton = {
                 MinisTextButton(onClick = {
                     showClearConfirm = false
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { ErrorArchive.clear() }
+                    scope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { ErrorArchive.clear() }
+                        }
+                        refresh++
                     }
-                    refresh++
                 }) {
                     Text(stringResource(R.string.errors_clear_confirm), color = MaterialTheme.colorScheme.error)
                 }
