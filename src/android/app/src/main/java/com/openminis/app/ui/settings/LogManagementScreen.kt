@@ -128,6 +128,16 @@ fun LogManagementScreen(
     }
     fun refresh() { refreshTrigger.value++ }
 
+    // Error archive is rendered in place of this screen (no nav-graph route),
+    // so leaving it lands back on the logs tab the user came from.
+    var showErrorArchive by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(false)
+    }
+    if (showErrorArchive) {
+        ErrorArchiveScreen(onBack = { showErrorArchive = false })
+        return
+    }
+
     SettingsScaffold(
         title = stringResource(R.string.log_title),
         onBack = onBack,
@@ -175,6 +185,7 @@ fun LogManagementScreen(
                     AppLogger.setVerbose(context, it)
                 },
                 onLogFileClick = onLogFileClick,
+                onErrorArchiveClick = { showErrorArchive = true },
                 onDeleteAll = { showDeleteAllConfirm = true },
             )
         }
@@ -218,6 +229,7 @@ private fun LogsBody(
     loggingVerbose: Boolean,
     onSetVerbose: (Boolean) -> Unit,
     onLogFileClick: (fileName: String) -> Unit,
+    onErrorArchiveClick: () -> Unit,
     onDeleteAll: () -> Unit,
 ) {
     val anyFiles = dailyLogs.isNotEmpty() || crashLogs.isNotEmpty()
@@ -273,6 +285,19 @@ private fun LogsBody(
                 CircularProgressIndicator()
             }
             return@Column
+        }
+
+        // ── Error archive ───────────────────────────────────────────────
+        SettingsSection(
+            header = stringResource(R.string.errors_entry_section),
+            footer = stringResource(R.string.errors_entry_footer),
+        ) {
+            SettingsRow(
+                title = stringResource(R.string.errors_entry_title),
+                subtitle = stringResource(R.string.errors_entry_subtitle),
+                onClick = onErrorArchiveClick,
+                showDivider = false,
+            )
         }
 
         // ── Log Files (daily) ───────────────────────────────────────────

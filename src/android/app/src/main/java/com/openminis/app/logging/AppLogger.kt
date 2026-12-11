@@ -399,11 +399,18 @@ object AppLogger {
         // Also output to logcat
         val logcatTag = "Minis.$category"
         when (level) {
-            "ERROR" -> Log.e(logcatTag, message)
+            "ERROR" -> {
+                Log.e(logcatTag, message)
+                // Error archive hook: filed before the `enabled` gate below,
+                // because the archive has its own storage and must not depend
+                // on the file-logging switch.
+                com.openminis.app.data.ErrorArchive.recordLogged(category, message)
+            }
             "WARN" -> Log.w(logcatTag, message)
             "DEBUG" -> Log.d(logcatTag, message)
             else -> Log.i(logcatTag, message)
         }
+
 
         // Write to file (only if enabled)
         if (!enabled) return

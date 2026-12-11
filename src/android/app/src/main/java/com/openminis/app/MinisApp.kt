@@ -353,6 +353,9 @@ class MinisApp : Application(), ImageLoaderFactory {
         // log/crash list still find filesDir/logs on a safe-mode launch —
         // the exact launch where the user is trying to read the crash files.
         AppLogger.primeContext(this)
+        // Error archive: needs only filesDir, so it is initialised before any
+        // early return as well — the crash handler installed below writes to it.
+        com.openminis.app.data.ErrorArchive.init(this)
 
         // [T-codex-fast-mode] Capture the app context + warm the Fast Mode
         // flag cache so the provider layer (no Context) can read it at
@@ -422,6 +425,9 @@ class MinisApp : Application(), ImageLoaderFactory {
         try {
             val priorHandler = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                // Error archive: file the exception BEFORE any handler logic,
+                // so a failure below cannot lose the record.
+                com.openminis.app.data.ErrorArchive.recordCrash(thread, throwable)
                 try {
                     val isFgsTimeout = throwable.javaClass.name.endsWith(
                         "RemoteServiceException\$ForegroundServiceDidNotStopInTimeException",

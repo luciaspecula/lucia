@@ -10,7 +10,7 @@ import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Folder
@@ -112,6 +112,14 @@ fun settingsTree(): List<SettingsGroup> = listOf(
                 icon = Icons.Outlined.RecordVoiceOver,
                 iconColor = Color(0xFF34C759),
                 route = Routes.VOICE,
+            ),
+            SettingsLeaf(
+                id = "vneshnee",
+                titleRes = R.string.vneshnee_title,
+                subtitleRes = R.string.vneshnee_enabled_subtitle,
+                icon = Icons.Outlined.Newspaper,
+                iconColor = Color(0xFF32ADE6),
+                route = Routes.VNESHNEE,
             ),
         ),
     ),
