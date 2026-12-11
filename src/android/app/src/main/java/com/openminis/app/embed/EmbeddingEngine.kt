@@ -195,10 +195,11 @@ internal object EmbeddingEngineCache {
                 privateEngine.close()
             } else {
                 synchronized(lock) {
-                    val s = slot ?: return
-                    if (s.key != key) return
-                    s.active--
-                    if (s.active <= 0) scheduleIdleCloseLocked(s)
+                    val s = slot
+                    if (s != null && s.key == key) {
+                        s.active--
+                        if (s.active <= 0) scheduleIdleCloseLocked(s)
+                    }
                 }
             }
         }

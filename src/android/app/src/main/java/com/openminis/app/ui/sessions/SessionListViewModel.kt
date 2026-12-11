@@ -3,6 +3,7 @@ package com.openminis.app.ui.sessions
 import com.openminis.app.R
 import kotlinx.coroutines.flow.first
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -216,31 +217,31 @@ class SessionListViewModel(
     val folders = MutableStateFlow<List<FolderEntity>>(emptyList())
 
     /**
-     * [T-android-groups-collapsed-on-launch] The one group that is open, or
-     * null when every group is collapsed.
+     * Ids of the groups that are open. Each group has its OWN state (several
+     * may be open at once) and it is remembered per group across
+     * recompositions, chats and process restarts — see [GroupCollapseStore].
      *
-     * Deliberately NOT persisted. The user wants every group folded on each
-     * cold start and at most one open at a time, opened by their own tap. The
-     * previous model kept a persisted set of collapsed groups (the inverse:
-     * which groups are shut) plus a persisted "last expanded" id, and fell
-     * back to "first group not in the set" — so a cold start always opened a
-     * group the user had not just asked for, and a set that had never been
-     * written (fresh install, restore, a group created since) opened one too.
-     * A single nullable id makes both rules structural: null on launch means
-     * all folded, and one id cannot name two open groups.
-     *
-     * Kept in memory for the life of the process, so the open group survives
-     * going into a chat and back.
+     * Derived, never the source of truth: the stored sets decide, and a group
+     * with no stored state yet takes the «Группы по умолчанию» mode (unknown
+     * group under `last` → collapsed). Rebuilt when the groups or the stored
+     * state change; a tap goes through [toggleFolderCollapsed], which writes
+     * the store first.
      */
-    val expandedFolderId = MutableStateFlow<String?>(null)
+    val expandedFolderIds = MutableStateFlow<Set<String>>(emptySet())
+
+    private val groupPrefs = GroupCollapseStore.prefs(context)
+
+    private val groupPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key.startsWith("session.groups.")) applyGroupStates()
+    }
 
     /**
      * [T-folder-pages] Pages of members shown per open folder (iOS
      * `folderPages`); absent = the first 20. In memory, like
-     * [expandedFolderId].
+     * the page counts themselves.
      *
      * A folder that closes drops its entry, so it reopens on page 1. Every
-     * writer of [expandedFolderId] (tap, the mini-bar, delete, dissolve, a new
+     * writer of [expandedFolderIds] (tap, the mini-bar, delete, dissolve, a new
      * group opening) goes through the one collector below, so none can leave
      * a stale page count behind. Search never touches this map.
      */
@@ -248,32 +249,60 @@ class SessionListViewModel(
 
     /** "Show N more": one page past what is on screen ([FolderGroupBlock.pagesShown]). */
     fun showMoreInFolder(folderId: String, pagesShown: Int) {
-        folderPages.update { FolderPages.afterShowMore(it, expandedFolderId.value, folderId, pagesShown) }
+        folderPages.update { FolderPages.afterShowMore(it, folderId.takeIf { it in expandedFolderIds.value }, folderId, pagesShown) }
     }
 
     /** Keep the pages a reveal opened, so its rows stay once the selection moves. */
     fun keepFolderPages(folderId: String, pages: Int) {
-        folderPages.update { FolderPages.afterReveal(it, expandedFolderId.value, folderId, pages) }
+        folderPages.update { FolderPages.afterReveal(it, folderId.takeIf { it in expandedFolderIds.value }, folderId, pages) }
     }
 
     init {
         viewModelScope.launch {
-            expandedFolderId.collect { open ->
-                folderPages.update { FolderPages.afterOpenChanged(it, open) }
+            expandedFolderIds.collect { open ->
+                folderPages.update { FolderPages.afterOpenSetChanged(it, open) }
             }
         }
+        viewModelScope.launch {
+            folders.collect { applyGroupStates() }
+        }
+        applyGroupStates()
+        groupPrefs.registerOnSharedPreferenceChangeListener(groupPrefsListener)
         // Drop the keys the persisted model wrote; nothing reads them now.
         context.getSharedPreferences("session_list_ui", Context.MODE_PRIVATE)
             .edit().remove("collapsedFolderIds").remove("lastExpandedFolderId").apply()
     }
 
+    /** Fold state of every existing group from the store + the default mode. */
+    private fun applyGroupStates() {
+        val expanded = GroupCollapseStore.expandedIds(context)
+        val known = expanded + GroupCollapseStore.collapsedIds(context)
+        val unknownIsOpen = GroupCollapseStore.defaultMode(context) == GroupDefaultMode.EXPANDED
+        expandedFolderIds.value = folders.value.asSequence()
+            .map { it.id }
+            .filter { it in expanded || (it !in known && unknownIsOpen) }
+            .toSet()
+    }
+
     /**
-     * Expand exactly [folderId]; any other open group closes (accordion, as
-     * iOS `ContentView.toggleFolder`). Used where the app itself must show a
-     * group's rows — a group just created from a selection.
+     * Expand [folderId] and remember it (other open groups stay open). Used
+     * where the app itself must show a group's rows — a group just created
+     * from a selection.
      */
-    private fun expandOnly(folderId: String) {
-        expandedFolderId.value = folderId
+    private fun expandFolder(folderId: String) {
+        GroupCollapseStore.setExpanded(context, folderId, true)
+        applyGroupStates()
+    }
+
+    /** The group row is gone: drop its remembered state. */
+    private fun forgetFolderState(folderId: String) {
+        GroupCollapseStore.forget(context, folderId)
+        expandedFolderIds.value = expandedFolderIds.value - folderId
+    }
+
+    override fun onCleared() {
+        groupPrefs.unregisterOnSharedPreferenceChangeListener(groupPrefsListener)
+        super.onCleared()
     }
 
     /** Non-null while the group picker is open. */
@@ -781,7 +810,7 @@ class SessionListViewModel(
                     // A brand-new group starts expanded so the sessions the
                     // user just filed are visible immediately — and, being an
                     // accordion, that closes whatever was open before.
-                    expandOnly(folder.id)
+                    expandFolder(folder.id)
                 }
                 GroupChoice.RemoveFromGroup ->
                     chatRepository.setFolderForSessions(null, request.sessionIds)
@@ -795,11 +824,18 @@ class SessionListViewModel(
     }
 
     /**
-     * Accordion toggle: tapping a closed group opens it and closes whichever
-     * was open; tapping the open group closes it, leaving all folded.
+     * Tap on a group header: a closed group opens, an open one closes; the
+     * other groups keep their state. The result is saved for this group
+     * whatever the default mode is.
      */
     fun toggleFolderCollapsed(folderId: String) {
-        expandedFolderId.value = if (expandedFolderId.value == folderId) null else folderId
+        val open = folderId !in expandedFolderIds.value
+        GroupCollapseStore.setExpanded(context, folderId, open)
+        expandedFolderIds.value = if (open) {
+            expandedFolderIds.value + folderId
+        } else {
+            expandedFolderIds.value - folderId
+        }
     }
 
     /**
@@ -820,7 +856,7 @@ class SessionListViewModel(
             chatRepository.dissolveFolder(folderId)
             // The folder no longer exists: if it was the open one, everything
             // is folded now. Never open another group in its place.
-            expandedFolderId.compareAndSet(folderId, null)
+            forgetFolderState(folderId)
             AppLogger.info(
                 TAG,
                 "[Group] deleted folder ${folderId.take(8)} with ${memberIds.size} session(s)",
@@ -845,7 +881,7 @@ class SessionListViewModel(
         viewModelScope.launch {
             val freed = chatRepository.dissolveFolder(folderId)
             // Stale-id cleanup only — see deleteFolderWithSessions.
-            expandedFolderId.compareAndSet(folderId, null)
+            forgetFolderState(folderId)
             AppLogger.info(TAG, "[Group] dissolved ${folderId.take(8)}, freed ${freed.size} session(s)")
         }
     }

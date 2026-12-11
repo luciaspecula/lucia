@@ -47,6 +47,10 @@ internal object FolderPages {
     fun afterOpenChanged(pages: Map<String, Int>, open: String?): Map<String, Int> =
         pages.filterKeys { it == open }
 
+    /** Same for a set of open folders: every folder outside [open] reopens on page 1. */
+    fun afterOpenSetChanged(pages: Map<String, Int>, open: Set<String>): Map<String, Int> =
+        pages.filterKeys { it in open }
+
     /** "Show more" on [folderId]: one page past [pagesShown]. Ignored unless it is the open folder. */
     fun afterShowMore(pages: Map<String, Int>, open: String?, folderId: String, pagesShown: Int): Map<String, Int> =
         if (folderId != open) pages else pages + (folderId to maxOf(1, pagesShown) + 1)

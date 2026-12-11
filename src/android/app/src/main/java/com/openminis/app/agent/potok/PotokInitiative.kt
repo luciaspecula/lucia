@@ -36,18 +36,95 @@ object PotokInitiative {
     /** Denis's main chat — the ONLY dialog an initiative may land in. */
     const val MAIN_CHAT = "bc1357ae-2cdd-4093-875e-fe2b6223482a"
 
-    /** Checks are cheap but not free: at most one arbitrate per 15 minutes. */
+    /** Legacy value: 15 minutes, the shortest interval the selector offers. */
     const val CHECK_INTERVAL_MS = 15L * 60_000L
+    val INTERVAL_CHOICES_MIN = listOf(15, 30, 60)
 
     private const val DELIVERY_LABEL = "Поток: послание Денису"
+    /** The user-facing ritual row in the scheduled-tasks list (Settings › Поток). */
+    const val RITUAL_LABEL = "Инициатива Люси (Поток)"
     private const val PREFS = "lucia_potok"
     private const val KEY_LAST_CHECK = "initiativeLastCheckMs"
+    private const val KEY_ENABLED = "initiative_enabled"
+    private const val KEY_INTERVAL_MIN = "initiative_interval_min"
+    private const val KEY_TASK_ID = "initiative_task_id"
 
-    /** True when CHECK_INTERVAL_MS has passed since the last persisted check. */
+    /** The "Ритуал инициативы" switch. On unless the owner turned it off. */
+    fun isEnabled(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_ENABLED, true)
+
+    /** Minutes between checks (15 / 30 / 60). */
+    fun intervalMin(context: Context): Int {
+        val v = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_INTERVAL_MIN, 15)
+        return if (v in INTERVAL_CHOICES_MIN) v else 15
+    }
+
+    /**
+     * [E-PotokSettings] Apply the ritual switch and interval. Persists both
+     * (they gate the in-process check) and mirrors them onto ONE scheduled
+     * task "Инициатива Люси (Поток)": found by label, else by remembered id,
+     * else created — never duplicated. Off = the task is disabled, not
+     * deleted, so its run history survives.
+     */
+    fun configureRitual(context: Context, enabled: Boolean, intervalMin: Int) {
+        val app = context.applicationContext
+        val minutes = if (intervalMin in INTERVAL_CHOICES_MIN) intervalMin else 15
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, enabled)
+            .putInt(KEY_INTERVAL_MIN, minutes)
+            .apply()
+        runCatching { syncRitualTask(app, enabled, minutes) }
+            .onFailure { PotokTechLog.line("ошибка ритуала", "", it.javaClass.simpleName + ": " + (it.message ?: "")) }
+    }
+
+    /** By label first (the user may have re-created the row), else by remembered id. */
+    private fun findRitualTask(manager: ScheduledTaskManager, prefs: android.content.SharedPreferences): ScheduledTask? {
+        val all = manager.list()
+        all.firstOrNull { it.label == RITUAL_LABEL }?.let { return it }
+        val remembered = prefs.getString(KEY_TASK_ID, null) ?: return null
+        return all.firstOrNull { it.id == remembered }
+    }
+
+    /**
+     * [E-Potok-fix] The in-process ticker owns the initiative check, so the
+     * ritual must NOT create a scheduled task: an alarm-fired task opens a
+     * model turn in a new chat — exactly the noise the owner removed on 11.12.
+     * Prefs above switch the in-app check; here we only purge leftovers.
+     */
+    private fun syncRitualTask(app: Context, enabled: Boolean, minutes: Int) {
+        val manager = ScheduledTaskManager(app)
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val leftover = findRitualTask(manager, prefs)
+        if (leftover != null) {
+            runCatching { manager.setEnabled(leftover.id, false) }
+            runCatching { manager.delete(leftover.id) }
+            prefs.edit().remove(KEY_TASK_ID).apply()
+            PotokTechLog.line("ритуал без задачи", "", "удалена ${leftover.id}")
+        }
+        PotokTechLog.line(
+            if (enabled) "ритуал включён" else "ритуал выключен", "",
+            "каждые $minutes мин (в приложении, без scheduled-чат)",
+        )
+    }
+
+    /** Minutes between checks now in force (the settings selector). */
+    fun checkIntervalMs(context: Context): Long = intervalMin(context) * 60_000L
+
+    /**
+     * Placeholder run text of the ritual task. Its alarm is the wake-up that
+     * keeps the process and the Potok ticker alive between sessions; the real
+     * check is done in-process by [check]. The model turn only acknowledges.
+     */
+    private const val RITUAL_PROMPT = "Это служебное срабатывание ритуала «Инициатива Люси (Поток)». " +
+        "Ничего не делай: не вызывай инструменты, не пиши в файлы. Выведи ровно одно слово: ок."
+
+    /** True when the configured interval has passed since the last persisted check. */
     fun due(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         val prefs = context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return nowMs - prefs.getLong(KEY_LAST_CHECK, 0L) >= CHECK_INTERVAL_MS
+        return nowMs - prefs.getLong(KEY_LAST_CHECK, 0L) >= checkIntervalMs(context)
     }
 
     /**
@@ -58,6 +135,11 @@ object PotokInitiative {
     fun check(context: Context, heart: PotokHeart) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!isEnabled(app)) {
+            // The ritual is off: no arbitrate, no delivery, no last-check stamp.
+            PotokTechLog.line("выключено", driveLine(heart))
+            return
+        }
         val now = System.currentTimeMillis()
         prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
         val drives = driveLine(heart)

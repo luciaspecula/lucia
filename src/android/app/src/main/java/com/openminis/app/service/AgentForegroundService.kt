@@ -310,6 +310,8 @@ class AgentForegroundService : Service() {
         startOverlayObserver()
         startAskingObserver()
         startSessionPowerObserver()
+        // E-Dreams: проверка и на старте приложения — сервис мог спать через 04:30.
+        launchDreamIfDue()
         Log.d(TAG, "Service created")
     }
 
@@ -610,6 +612,8 @@ class AgentForegroundService : Service() {
                         if (com.openminis.app.agent.potok.PotokInitiative.due(this@AgentForegroundService)) {
                             com.openminis.app.agent.potok.PotokInitiative.check(this@AgentForegroundService, heart)
                         }
+                        // E-Dreams: ночной сон — та же точка «догнать время».
+                        launchDreamIfDue()
                     }
                 } else {
                     acquireWakeLock()
@@ -640,6 +644,20 @@ class AgentForegroundService : Service() {
                     }
                 }
                 delay(60_000L)
+            }
+        }
+    }
+
+    /**
+     * E-Dreams: разово запустить ночной сон, если он «наступил».
+     * due() дешёвый (prefs + один SELECT); сам прогон идёт в potokScope, чтобы
+     * тик не ждал сеть. Все ошибки гасятся внутри DreamPass.
+     */
+    private fun launchDreamIfDue() {
+        runCatching {
+            if (!com.openminis.app.agent.potok.DreamPass.due(this)) return
+            potokScope.launch {
+                runCatching { com.openminis.app.agent.potok.DreamPass.run(this@AgentForegroundService) }
             }
         }
     }

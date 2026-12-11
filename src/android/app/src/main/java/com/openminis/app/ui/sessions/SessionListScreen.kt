@@ -458,6 +458,12 @@ internal fun partitionByFolder(
     searchFolderPages: Map<String, Int> = emptyMap(),
     /** [T-search-folder-collapse] Result folders the user folded for this search (unsaved). */
     searchCollapsedFolderIds: Set<String> = emptySet(),
+    /**
+     * Ids of the open groups — each group has its own remembered state
+     * (SessionListViewModel.expandedFolderIds). When non-empty it replaces
+     * [expandedFolderId].
+     */
+    expandedFolderIds: Set<String> = emptySet(),
 ): Pair<List<FolderGroupBlock>, List<ChatSessionEntity>> {
     if (folders.isEmpty()) return emptyList<FolderGroupBlock>() to sessions
 
@@ -492,14 +498,14 @@ internal fun partitionByFolder(
     // inverse "collapsed" set whose empty state unfolded everything, then a
     // restored preference with an activity-order fallback) all ended with the
     // app choosing a group to open at launch; the user wants none open.
-    val openId = expandedFolderId?.takeIf { it in ordered }
+    val openIds = if (expandedFolderIds.isNotEmpty()) expandedFolderIds else setOfNotNull(expandedFolderId)
 
     val blocks = ordered.mapNotNull { fid ->
         val folder = byId[fid] ?: return@mapNotNull null
         val m = members[fid].orEmpty()
         // [T-search-folder-collapse] In a result set a folder is open unless the
         // user folded it for this search; the saved open folder is not read.
-        val collapsed = if (searchResultsActive) fid in searchCollapsedFolderIds else fid != openId
+        val collapsed = if (searchResultsActive) fid in searchCollapsedFolderIds else fid !in openIds
         // Pinned members first, stable partition — the pin is a display
         // affordance inside the group, not a reason to leave it.
         val displayOrdered = m.filter { it.pinnedAt != null } + m.filter { it.pinnedAt == null }
@@ -759,9 +765,9 @@ fun SessionListScreen(
     // leftovers go through date bucketing. Assembly order below is
     // Pinned → group block → date buckets, matching iOS.
     val folders by viewModel.folders.collectAsState()
-    // [T-android-groups-collapsed-on-launch] In memory only: null (all
-    // collapsed) on every cold start.
-    val expandedFolderId by viewModel.expandedFolderId.collectAsState()
+    // Per-group fold state, restored from lucia_ui (GroupCollapseStore); a
+    // group never touched takes the «Группы по умолчанию» mode.
+    val expandedFolderIds by viewModel.expandedFolderIds.collectAsState()
     val folderMemberCounts by viewModel.folderMemberCounts.collectAsState()
     val groupPickerRequest by viewModel.groupPickerRequest.collectAsState()
     // [T-search-folder-expand] A result set on screen (iOS searchResultsActive:
@@ -815,13 +821,13 @@ fun SessionListScreen(
     val folderPages by viewModel.folderPages.collectAsState()
     val revealIds = remember(selectedSessionId) { setOfNotNull(selectedSessionId) }
     val folderPartition = remember(
-        sessions, folders, expandedFolderId, showFolderBlock, freshBadgedIds, activeSessionIds, unreadIds,
+        sessions, folders, expandedFolderIds, showFolderBlock, freshBadgedIds, activeSessionIds, unreadIds,
         folderPages, isSelecting, revealIds, searchResultsActive, searchMatchedFolderIds, searchFolderPages,
         searchCollapsedFolderIds,
     ) {
         if (showFolderBlock) {
             partitionByFolder(
-                sessions, folders, expandedFolderId, freshBadgedIds, activeSessionIds,
+                sessions, folders, freshBadgedIds, activeSessionIds,
                 unreadIds = unreadIds,
                 folderPages = folderPages,
                 showAllMembers = isSelecting,
@@ -830,6 +836,7 @@ fun SessionListScreen(
                 searchMatchedFolderIds = if (searchResultsActive) searchMatchedFolderIds else emptySet(),
                 searchFolderPages = if (searchResultsActive) searchFolderPages else emptyMap(),
                 searchCollapsedFolderIds = if (searchResultsActive) searchCollapsedFolderIds else emptySet(),
+                expandedFolderIds = expandedFolderIds,
             )
         } else emptyList<FolderGroupBlock>() to sessions
     }

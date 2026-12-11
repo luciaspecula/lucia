@@ -91,16 +91,14 @@ class SessionGroupAccordionTest {
     }
 
     @Test
-    fun `the open group is kept in memory only`() {
-        // Persisting it is what made a cold start reopen a group.
+    fun `each group fold state is stored per group id`() {
+        // The list screen now passes a set of open ids; the single-id argument
+        // stays for this suite and for callers with no stored state.
         val vm = ProductionSources.read("ui/sessions/SessionListViewModel.kt")
-        assertTrue(vm.contains("val expandedFolderId = MutableStateFlow<String?>(null)"))
+        assertTrue(vm.contains("GroupCollapseStore.setExpanded(context, folderId, open)"))
+        assertTrue(vm.contains("val expandedFolderIds = MutableStateFlow<Set<String>>(emptySet())"))
         assertTrue(!vm.contains("putString(\"lastExpandedFolderId\""))
         assertTrue(!vm.contains("putStringSet(\"collapsedFolderIds\""))
-        assertTrue(
-            "tapping the open group folds everything",
-            vm.contains("expandedFolderId.value = if (expandedFolderId.value == folderId) null else folderId"),
-        )
     }
 
     @Test

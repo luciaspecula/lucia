@@ -138,9 +138,20 @@ fun returnKeySendsMessage(context: Context): Boolean =
 fun keepScreenAwakeEnabled(context: Context): Boolean =
     getAppearancePrefs(context).getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
 
+/**
+ * "Groups by Default": how a group with no remembered fold state is shown
+ * the first time. String (`last` | `collapsed` | `expanded`) in `lucia_ui`;
+ * read by ui.sessions.GroupCollapseStore, which owns the values.
+ */
+const val KEY_GROUP_DEFAULT_MODE = "session.groups.defaultMode"
+
 /** [T-android-auto-grouping] Default ON — see [KEY_AUTO_GROUPING]. */
 fun autoGroupingEnabled(context: Context): Boolean =
     getAppearancePrefs(context).getBoolean(KEY_AUTO_GROUPING, true)
+
+fun groupDefaultMode(context: Context): String =
+    context.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE)
+        .getString(KEY_GROUP_DEFAULT_MODE, "last") ?: "last"
 
 /** Default ON — pill shows up on scroll for everyone unless explicitly disabled. */
 fun showChatTitleEnabled(context: Context): Boolean =
@@ -297,6 +308,9 @@ fun AppearanceScreen(
     var autoExpandThinking by remember { mutableStateOf(prefs.getBoolean(KEY_AUTO_EXPAND_THINKING, true)) }
     var showChatTitle by remember { mutableStateOf(prefs.getBoolean(KEY_SHOW_CHAT_TITLE, true)) }
     var autoGrouping by remember { mutableStateOf(prefs.getBoolean(KEY_AUTO_GROUPING, true)) }
+    // Lives in lucia_ui, not in the appearance file - see KEY_GROUP_DEFAULT_MODE.
+    val groupPrefs = remember { context.getSharedPreferences("lucia_ui", Context.MODE_PRIVATE) }
+    var groupDefaultMode by remember { mutableStateOf(groupDefaultMode(context)) }
     var chatInputLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_CHAT_INPUT, 0)) }
     var messageLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_MESSAGE, 0)) }
     var appBaseLevel by remember { mutableIntStateOf(prefs.getInt(KEY_FONT_APP_BASE, 0)) }
@@ -588,6 +602,30 @@ fun AppearanceScreen(
                 },
                 showDivider = false,
             )
+        }
+
+        // -- Groups by default (fold state of the chat list groups) --
+        val groupModes = listOf("last", "collapsed", "expanded")
+        val groupModeLabels = listOf(
+            stringResource(R.string.appearance_group_last),
+            stringResource(R.string.appearance_group_collapsed),
+            stringResource(R.string.appearance_group_expanded),
+        )
+        SettingsSection(
+            header = stringResource(R.string.appearance_group_title),
+            footer = stringResource(R.string.appearance_group_footer),
+        ) {
+            groupModes.forEachIndexed { idx, mode ->
+                SettingsChoiceRow(
+                    title = groupModeLabels[idx],
+                    selected = groupDefaultMode == mode,
+                    onSelect = {
+                        groupDefaultMode = mode
+                        groupPrefs.edit().putString(KEY_GROUP_DEFAULT_MODE, mode).apply()
+                    },
+                    showDivider = idx < groupModes.size - 1,
+                )
+            }
         }
 
         // -- Font Size --

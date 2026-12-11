@@ -199,6 +199,8 @@ object Routes {
     /** [T-frontier-boost] Boost artifact viewer/editor. */
     const val PROMPT_BOOST = "prompt_boost"
     const val VOICE = "voice"
+    /** [E-Vneshnee] Settings › «Внешнее» — форточка новостей. */
+    const val VNESHNEE = "vneshnee"
     const val MEMORY_FILE_EDIT = "memory_file/{fileName}/{isGlobal}"
     const val PERMISSIONS = "permissions"
     /**
@@ -1501,6 +1503,20 @@ fun AppNavigation(
         // [T-soul-md] SOUL.md editor.
         composable(Routes.SOUL) {
             com.openminis.app.ui.settings.SoulSettingsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        // [E-PotokSettings] Settings › Personality › Поток.
+        composable(Routes.POTOK_SETTINGS) {
+            com.openminis.app.ui.settings.PotokSettingsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        // [E-Vneshnee] Settings › Внешнее: лимит сигналов в день и темы.
+        composable(Routes.VNESHNEE) {
+            com.openminis.app.ui.settings.VneshneeSettingsScreen(
                 onBack = { navController.safePopBackStack() },
             )
         }

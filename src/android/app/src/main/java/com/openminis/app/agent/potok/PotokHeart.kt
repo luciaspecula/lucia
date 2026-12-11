@@ -41,7 +41,7 @@ class PotokHeart(private val context: Context) {
     private val fatigueVeto = 0.82
 
     private val prefs = context.applicationContext
-        .getSharedPreferences("lucia_potok", Context.MODE_PRIVATE)
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     var drives: MutableMap<Channel, Double> = mutableMapOf(
         Channel.CURIOSITY to 0.40,
@@ -63,6 +63,7 @@ class PotokHeart(private val context: Context) {
 
     init {
         load()
+        PotokPrefs.get(context) // warm the settings cache for the first tick
     }
 
     /**
@@ -79,27 +80,37 @@ class PotokHeart(private val context: Context) {
         if (dtHours <= 0) return
 
         val circ = circadian(nowMs)
+        // [E-PotokSettings] Base levels and time constants come from the
+        // "Поток" settings screen (prefs "lucia_potok", cached in PotokPrefs).
+        // Every default equals the former hardcode, so an untouched setting
+        // reproduces the old behaviour exactly.
+        val cfg = PotokPrefs.get(context)
         val target = mapOf(
-            Channel.CURIOSITY to (0.36 + 0.34 * energy).coerceIn(0.0, 1.0),
-            Channel.ANXIETY to 0.12,
-            Channel.SOCIAL to 0.42,
-            Channel.UNFINISHED to 0.10,
+            Channel.CURIOSITY to (cfg.baseCuriosity + 0.34 * energy).coerceIn(0.0, 1.0),
+            Channel.ANXIETY to cfg.baseAnxiety,
+            Channel.SOCIAL to cfg.baseSocial,
+            Channel.UNFINISHED to cfg.baseUnfinished,
         )
         // Slow here, fast in the Python core: hours, so a phone that slept all
         // night does not wake up at the top of every drive at once.
         val tauHours = mapOf(
-            Channel.CURIOSITY to 3.0,
-            Channel.ANXIETY to 1.5,
-            Channel.SOCIAL to 6.0,
-            Channel.UNFINISHED to 4.0,
+            Channel.CURIOSITY to cfg.tauCuriosity,
+            Channel.ANXIETY to cfg.tauAnxiety,
+            Channel.SOCIAL to cfg.tauSocial,
+            Channel.UNFINISHED to cfg.tauUnfinished,
         )
         for ((channel, tgt) in target) {
             val current = drives[channel] ?: 0.0
             val alpha = 1 - exp(-dtHours / (tauHours[channel] ?: 3.0))
             drives[channel] = (current + (tgt - current) * alpha).coerceIn(0.0, 1.0)
         }
-        fatigue = (0.12 + 0.42 * circ + 0.08 * (1 - energy) + if (groggy) 0.14 else 0.0)
+        val fatigueTarget = (cfg.baseFatigue + 0.42 * circ + 0.08 * (1 - energy) + if (groggy) 0.14 else 0.0)
             .coerceIn(0.0, 1.0)
+        // tau 0 (the default) = instant, as before the setting existed.
+        fatigue = if (cfg.tauFatigue > 0.0) {
+            val alpha = 1 - exp(-dtHours / cfg.tauFatigue)
+            (fatigue + (fatigueTarget - fatigue) * alpha).coerceIn(0.0, 1.0)
+        } else fatigueTarget
 
         saveThrottled()
     }
@@ -226,6 +237,9 @@ class PotokHeart(private val context: Context) {
     }
 
     companion object {
+        /** Prefs file shared by the model state, the settings and the initiative ritual. */
+        const val PREFS = "lucia_potok"
+
         @Volatile
         private var instance: PotokHeart? = null
 
@@ -233,5 +247,99 @@ class PotokHeart(private val context: Context) {
             instance ?: synchronized(this) {
                 instance ?: PotokHeart(context.applicationContext).also { instance = it }
             }
+    }
+}
+
+/**
+ * [E-PotokSettings] The ten tunable numbers of the model, stored in the
+ * "lucia_potok" prefs. Defaults are the values that were hardcoded in
+ * [PotokHeart.tick] before this object existed.
+ *
+ * The service calls tick() every minute, so the values are cached in a
+ * process-wide [Config]: SharedPreferences is read once, and the cache is
+ * dropped by the prefs listener when any `cfg_` key changes (the screen
+ * writes through [Config.save], which invalidates too). Model-state writes
+ * ("state", "initiative_*") do not touch the cache.
+ */
+object PotokPrefs {
+    private const val PREFIX = "cfg_"
+    const val KEY_BASE_CURIOSITY = "cfg_base_curiosity"
+    const val KEY_BASE_ANXIETY = "cfg_base_anxiety"
+    const val KEY_BASE_SOCIAL = "cfg_base_social"
+    const val KEY_BASE_UNFINISHED = "cfg_base_unfinished"
+    const val KEY_BASE_FATIGUE = "cfg_base_fatigue"
+    const val KEY_TAU_CURIOSITY = "cfg_tau_curiosity"
+    const val KEY_TAU_ANXIETY = "cfg_tau_anxiety"
+    const val KEY_TAU_SOCIAL = "cfg_tau_social"
+    const val KEY_TAU_UNFINISHED = "cfg_tau_unfinished"
+    const val KEY_TAU_FATIGUE = "cfg_tau_fatigue"
+
+    /** Base levels: 0..1; curiosity and fatigue leave room for their added terms. */
+    const val MAX_BASE_CURIOSITY = 0.66   // + 0.34 * energy
+    const val MAX_BASE_FATIGUE = 0.36     // + 0.42 circadian + 0.08 low energy + 0.14 groggy
+    /** Time constants in hours. 0.5..12; fatigue also allows 0 = instant. */
+    const val MIN_TAU = 0.5
+    const val MAX_TAU = 12.0
+
+    data class Config(
+        val baseCuriosity: Double = 0.36,
+        val baseAnxiety: Double = 0.12,
+        val baseSocial: Double = 0.42,
+        val baseUnfinished: Double = 0.10,
+        val baseFatigue: Double = 0.12,
+        val tauCuriosity: Double = 3.0,
+        val tauAnxiety: Double = 1.5,
+        val tauSocial: Double = 6.0,
+        val tauUnfinished: Double = 4.0,
+        /** 0 = fatigue follows its target at once (the original behaviour). */
+        val tauFatigue: Double = 0.0,
+    ) {
+        fun isDefault(): Boolean = this == Config()
+    }
+
+    @Volatile
+    private var cache: Config? = null
+
+    fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PotokHeart.PREFS, Context.MODE_PRIVATE)
+
+    /** Cached config; reads prefs at most once per change. Never returns null. */
+    fun get(context: Context): Config {
+        cache?.let { return it }
+        val p = prefs(context)
+        p.registerOnSharedPreferenceChangeListener { _, key ->
+            if (key != null && key.startsWith(PREFIX)) cache = null
+        }
+        val loaded = Config(
+            baseCuriosity = p.getFloat(KEY_BASE_CURIOSITY, 0.36f).toDouble(),
+            baseAnxiety = p.getFloat(KEY_BASE_ANXIETY, 0.12f).toDouble(),
+            baseSocial = p.getFloat(KEY_BASE_SOCIAL, 0.42f).toDouble(),
+            baseUnfinished = p.getFloat(KEY_BASE_UNFINISHED, 0.10f).toDouble(),
+            baseFatigue = p.getFloat(KEY_BASE_FATIGUE, 0.12f).toDouble(),
+            tauCuriosity = p.getFloat(KEY_TAU_CURIOSITY, 3.0f).toDouble(),
+            tauAnxiety = p.getFloat(KEY_TAU_ANXIETY, 1.5f).toDouble(),
+            tauSocial = p.getFloat(KEY_TAU_SOCIAL, 6.0f).toDouble(),
+            tauUnfinished = p.getFloat(KEY_TAU_UNFINISHED, 4.0f).toDouble(),
+            tauFatigue = p.getFloat(KEY_TAU_FATIGUE, 0f).toDouble(),
+        )
+        cache = loaded
+        return loaded
+    }
+
+    /** Persist all ten values; applied by the next tick (the cache is dropped). */
+    fun save(context: Context, cfg: Config) {
+        prefs(context).edit()
+            .putFloat(KEY_BASE_CURIOSITY, cfg.baseCuriosity.toFloat())
+            .putFloat(KEY_BASE_ANXIETY, cfg.baseAnxiety.toFloat())
+            .putFloat(KEY_BASE_SOCIAL, cfg.baseSocial.toFloat())
+            .putFloat(KEY_BASE_UNFINISHED, cfg.baseUnfinished.toFloat())
+            .putFloat(KEY_BASE_FATIGUE, cfg.baseFatigue.toFloat())
+            .putFloat(KEY_TAU_CURIOSITY, cfg.tauCuriosity.toFloat())
+            .putFloat(KEY_TAU_ANXIETY, cfg.tauAnxiety.toFloat())
+            .putFloat(KEY_TAU_SOCIAL, cfg.tauSocial.toFloat())
+            .putFloat(KEY_TAU_UNFINISHED, cfg.tauUnfinished.toFloat())
+            .putFloat(KEY_TAU_FATIGUE, cfg.tauFatigue.toFloat())
+            .apply()
+        cache = null
     }
 }

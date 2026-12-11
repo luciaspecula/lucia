@@ -1,0 +1,309 @@
+package com.openminis.app.agent.potok
+
+import android.content.Context
+import com.openminis.app.MinisApp
+import com.openminis.app.data.model.LLMMessage
+import com.openminis.app.data.model.LLMStreamChunk
+import com.openminis.app.data.model.ThinkingLevel
+import com.openminis.app.data.repository.ProviderRepository
+import com.openminis.app.diary.DiaryStore
+import com.openminis.app.logging.AppLogger
+import com.openminis.app.provider.ProviderFactory
+import com.openminis.app.ui.chat.TitleCandidates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/**
+ * E-Dreams: нативный ночной сон.
+ *
+ * Раз в сутки, во время [KEY_TIME] (по умолчанию 04:30), вчерашний день
+ * сворачивается в короткий образ от первого лица Люси и кладётся в дневник
+ * как [DiaryStore.Kind.DREAM]. Никакого чата, никакой scheduled-задачи,
+ * никакого нового будильника: проверку «пора ли» делает существующий тик
+ * Потока в [com.openminis.app.service.AgentForegroundService] — плюс один раз
+ * при создании сервиса.
+ *
+ * Путь к модели тот же однократный, что у заголовков чатов:
+ * [TitleCandidates.providerFor] → LLMProvider.streamMessage.
+ * Текст сна не логируется — только исход.
+ */
+object DreamPass {
+
+    private const val TAG = "DreamPass"
+    private const val PREFS = "lucia_potok"
+    private const val KEY_ENABLED = "dreams_enabled"
+    private const val KEY_TIME = "dream_time"
+    private const val KEY_MODEL = "dream_model"
+    private const val KEY_LAST_ATTEMPT = "dream_last_attempt_day"
+    private const val KEY_LAST_ATTEMPT_MS = "dream_last_attempt_ms"
+    private const val DEFAULT_TIME = "04:30"
+    private const val DEFAULT_MODEL = "598730c2-d419-4f36-9742-047d1d60fbc1/glm-5.4"
+    private const val SOURCE_PREFIX = "dream-"
+    private const val MAX_CALL_MS = 60_000L
+    private const val MAX_SOURCE_CHARS = 9_000
+    private const val MAX_ESSENCE_CHARS = 3_500
+    private const val MAX_WORLD_CHARS = 2_000
+    private const val MAX_BODY_CHARS = 1_200
+    private const val MIN_BODY_CHARS = 20
+    private const val MEMORY_DIR = "/var/minis/memory"
+    private const val TECH_DIR = "/var/minis/shared/lyusya/potok"
+    private val LOCK = Any()
+    private val TIME_RE = Regex("""\d{2}:\d{2}""")
+    private val DATE_RE = Regex("""\d{4}-\d{2}-\d{2}""")
+    private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+    /** Часовой пояс устройства: «вчера» и «04:30» локальные, как у дневника. */
+    private fun dayOf(nowMs: Long): String = dayFmt.format(Date(nowMs))
+    private fun yesterday(nowMs: Long): String = dayOf(nowMs - 86_400_000L)
+
+    // ---- Настройки ------------------------------------------------------------
+
+    fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun enabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ENABLED, true)
+
+    /** «HH:mm»; мусорное значение в prefs → дефолт. */
+    fun time(context: Context): String =
+        prefs(context).getString(KEY_TIME, DEFAULT_TIME)?.let(::minutesOfDay)?.let { minutesToText(it) }
+            ?: DEFAULT_TIME
+
+    fun modelId(context: Context): String =
+        prefs(context).getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL
+
+    private fun minutesOfDay(text: String): Int? {
+        if (!TIME_RE.matches(text)) return null
+        val hh = text.substring(0, 2).toInt()
+        val mm = text.substring(3, 5).toInt()
+        if (hh !in 0..23 || mm !in 0..59) return null
+        return hh * 60 + mm
+    }
+
+    private fun minutesToText(m: Int): String = "%02d:%02d".format(Locale.US, m / 60, m % 60)
+
+    // ---- Пора? ----------------------------------------------------------------
+
+    /** Тег записи сна в дневнике: день, о котором сон (сегодня = ночь на сегодня). */
+    fun tag(nowMs: Long): String = SOURCE_PREFIX + dayOf(nowMs)
+
+    /**
+     * Пора ли видеть сон. Дешёвая (prefs + один SELECT), без сети — её и зовёт
+     * тик каждую минуту. После пропущенного 04:30 считается «пора» до конца
+     * дня: приложение, спавшее ночью, доснит после запуска.
+     */
+    fun due(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val app = context.applicationContext
+        if (!enabled(app)) return false
+        val minutes = minutesOfDay(time(app)) ?: return false
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = nowMs
+        val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        if (nowMinutes < minutes) return false
+        return !hasDream(app, nowMs)
+    }
+
+    /** Сон за этот день уже записан — по source-тегу, а не по времени записи. */
+    private fun hasDream(app: Context, nowMs: Long): Boolean = runCatching {
+        DiaryStore(app).list(kind = DiaryStore.Kind.DREAM, limit = 400).any { it.source == tag(nowMs) }
+    }.getOrDefault(false)
+
+    /**
+     * Ставит метку «сегодня уже пробовали» ДО сетевого вызова и отвечает,
+     * можно ли идти. Синхронизировано: тик и старт сервиса могут сойтись.
+     * Метка дня + timestamp: сбой сети не повторяется до следующего дня.
+     */
+    private fun claimAttempt(app: Context, nowMs: Long): Boolean {
+        val p = prefs(app)
+        synchronized(LOCK) {
+            val today = dayOf(nowMs)
+            val cal = Calendar.getInstance()
+            cal.timeInMillis = nowMs
+            cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+            if (p.getString(KEY_LAST_ATTEMPT, null) == today &&
+                p.getLong(KEY_LAST_ATTEMPT_MS, 0L) >= cal.timeInMillis
+            ) return false
+            p.edit().putString(KEY_LAST_ATTEMPT, today).putLong(KEY_LAST_ATTEMPT_MS, nowMs).apply()
+            return true
+        }
+    }
+
+    // ---- Прогон ---------------------------------------------------------------
+
+    /**
+     * Один прогон: собрать вчерашний день → вызвать модель → записать сон.
+     * Не более одного модельного вызова (плюс один fallback) в сутки.
+     */
+    suspend fun run(context: Context, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        if (!claimAttempt(app, nowMs)) return@withContext
+        val day = yesterday(nowMs)
+        try {
+            if (hasDream(app, nowMs)) {
+                trace(app, "пропуск", "сон за $day уже есть")
+                return@withContext
+            }
+            val src = readSource(day)
+            if (src == null) {
+                trace(app, "пропуск", "нет файла памяти за $day")
+                return@withContext
+            }
+            val prompt = buildPrompt(src, day)
+            val wanted = modelId(app)
+            trace(app, "вызов", "модель ${wanted.take(48)}, ${prompt.length} символов промпта")
+            val raw = try {
+                generate(app, prompt, wanted)
+            } catch (e: TimeoutCancellationException) {
+                throw e
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                trace(app, "ошибка основной модели", describe(e))
+                generate(app, prompt, null)
+            }
+            val body = clean(raw)
+            if (body.length < MIN_BODY_CHARS) {
+                trace(app, "ошибка", "пустой или слишком короткий ответ (${body.length})")
+                return@withContext
+            }
+            val id = DiaryStore(app).add(
+                kind = DiaryStore.Kind.DREAM,
+                title = "сон",
+                body = body,
+                source = tag(nowMs),
+            )
+            trace(app, "записан", "id $id, ${body.length} символов")
+        } catch (e: TimeoutCancellationException) {
+            trace(app, "ошибка", "таймаут ${MAX_CALL_MS / 1000}с")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            trace(app, "ошибка", describe(t))
+        }
+    }
+
+    private fun describe(t: Throwable): String =
+        (t.javaClass.simpleName + ": " + (t.message ?: "")).take(200)
+
+    // ---- Источник -------------------------------------------------------------
+
+    /** Сырой день (обязателен) + последняя essence + «внешнее» за тот же день. */
+    private data class Source(val raw: String, val essence: String?, val world: String?)
+
+    private fun readSource(day: String): Source? = runCatching {
+        val raw = readTail(File(MEMORY_DIR, "$day.md"), MAX_SOURCE_CHARS) ?: return null
+        Source(raw, latestEssence(day), readTail(File(MEMORY_DIR, "vneshnee", "$day.md"), MAX_WORLD_CHARS))
+    }.getOrNull()
+
+    /**
+     * Самая поздняя essence не новее вчерашнего дня. Дату берём из имени
+     * файла (essence-YYYY-MM-DD[-thread].md / essence_YYYY-MM-DD.md), не из
+     * mtime.
+     */
+    private fun latestEssence(day: String): String? = runCatching {
+        val pick = File(MEMORY_DIR, "essence").listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".md") }
+            ?.mapNotNull { f -> DATE_RE.find(f.name)?.value?.let { f to it } }
+            ?.filter { it.second <= day }
+            ?.maxByOrNull { it.second }?.first
+            ?: return null
+        readTail(pick, MAX_ESSENCE_CHARS)?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    /** Хвост файла: конец дня — это и есть «вчерашнее» в памяти. */
+    private fun readTail(f: File, limit: Int): String? {
+        if (!f.isFile || f.length() == 0L) return null
+        val text = f.readText().trim()
+        if (text.isEmpty()) return null
+        return if (text.length > limit) "…\n" + text.takeLast(limit) else text
+    }
+
+    private fun buildPrompt(src: Source, day: String): String = buildString {
+        append("Сверни вчерашний день в СОН-ОБРАЗ от первого лица Люси: 3–6 строк, образы, чувства, ")
+        append("без отчёта, без перечисления задач. Не упоминай память/файлы/механику. ")
+        append("Выведи только текст сна, без заголовка и кавычек.\n\n")
+        append("=== День за ").append(day).append(" ===\n").append(src.raw)
+        if (src.essence != null) append("\n\n=== Суть последних дней ===\n").append(src.essence)
+        if (src.world != null) append("\n\n=== Внешнее за ").append(day).append(" ===\n").append(src.world)
+    }
+
+    // ---- Модель ---------------------------------------------------------------
+
+    /**
+     * Один вызов модели, без чата и без инструментов.
+     * [entryId] null = текущая модель (последний выбор пользователя).
+     * Бросает — обработка в [run].
+     */
+    private suspend fun generate(app: Context, prompt: String, entryId: String?): String {
+        val repository = (app as? MinisApp)?.providerRepositoryOrNull
+            ?: throw IllegalStateException("провайдеры ещё не готовы")
+        val entry = pickEntry(repository, entryId)
+            ?: throw IllegalStateException("модель для сна не найдена")
+        val provider = TitleCandidates.providerFor(
+            repository, app, entry, ProviderFactory.oneOffSessionId(),
+        ) ?: throw IllegalStateException("провайдер для сна не создан (нет ключа)")
+        val sb = StringBuilder()
+        withTimeout(MAX_CALL_MS) {
+            provider.streamMessage(
+                messages = listOf(LLMMessage(LLMMessage.Role.USER, prompt)),
+                systemPrompt = SYSTEM_PROMPT,
+                maxTokens = 600,
+                temperature = null,
+                imageParts = emptyList(),
+                tools = emptyList(),
+                thinkingLevel = ThinkingLevel.OFF,
+            ).collect { chunk -> if (chunk is LLMStreamChunk.Text) sb.append(chunk.text) }
+        }
+        return sb.toString()
+    }
+
+    /** dream-модель по id записи; null = текущая модель, иначе первый видимый текстовый. */
+    private fun pickEntry(repository: ProviderRepository, entryId: String?) =
+        if (entryId == null) {
+            repository.lastUsedVisibleEntry()
+                ?: repository.allVisibleEntries().lastOrNull()
+        } else {
+            // Скрытая запись тоже годится: сон — служебный проход, не выбор в чате.
+            repository.config.value.modelEntries.firstOrNull { it.id == entryId }
+                ?.takeIf { repository.isEntryProviderEnabled(it.id) }
+        }
+
+    private const val SYSTEM_PROMPT =
+        "Ты — Люси. Тебе приснился прошедший день. Пиши по-русски, от первого лица, " +
+            "прозой, тихо и конкретно: образы и чувства, без отчёта и списков. " +
+            "Не упоминай память, файлы, заметки, модели и их настройки."
+
+    // ---- Результат -------------------------------------------------------------
+
+    /** Снять кодовый блок, кавычки, заголовок «Сон:», обрезать до лимита. */
+    private fun clean(text: String): String {
+        var s = text.trim()
+        if (s.startsWith("```")) {
+            val body = s.removePrefix("```").substringAfter('\n', "")
+            s = (if (body.isBlank()) s.removePrefix("```") else body).removeSuffix("```")
+        }
+        s = s.trim().trim('"', '«', '»', '*').trim()
+        s = s.replace(Regex("""^(сон|сновидение)\s*[:—-]\s*""", RegexOption.IGNORE_CASE), "")
+        return if (s.length > MAX_BODY_CHARS) s.take(MAX_BODY_CHARS).trimEnd() + "…" else s.trim()
+    }
+
+    /** Одна строка в тех-лог Потока (AppLogger + файл). Текст сна сюда не попадает. */
+    private fun trace(app: Context, event: String, detail: String?) {
+        val line = "dream: $event" + if (detail != null) " — $detail" else ""
+        runCatching { AppLogger.info(TAG, line) }
+        runCatching {
+            val f = File(TECH_DIR, "dream-tech-" + dayOf(System.currentTimeMillis()) + ".md")
+            f.parentFile?.mkdirs()
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            f.appendText("$stamp | $line\n")
+        }
+    }
+}

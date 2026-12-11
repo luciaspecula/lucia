@@ -1,5 +1,6 @@
 package com.openminis.app.ui.settings
 
+import android.content.Context
 import com.openminis.app.R
 
 import androidx.compose.animation.AnimatedVisibility
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.openminis.app.data.OpenCodeUsage
+import com.openminis.app.data.OpenCodeUsageClient
+import com.openminis.app.data.OpenCodeWindow
 import com.openminis.app.data.db.ChatDao
 import com.openminis.app.data.model.ProviderConfig
 import com.openminis.app.data.model.ProviderType
@@ -239,6 +247,20 @@ fun UsageStatsScreen(
         loading = false
     }
 
+    // [T-opencode-go-quota] OpenCode Go quota panel: loaded on open and on a
+    // manual refresh. Missing key / network failure -> "quota unavailable".
+    val context = LocalContext.current
+    var quotaRefresh by rememberSaveable { mutableIntStateOf(0) }
+    var quota by remember { mutableStateOf<OpenCodeUsage?>(null) }
+    var quotaLoading by remember { mutableStateOf(false) }
+    var quotaAttempted by remember { mutableStateOf(false) }
+    LaunchedEffect(quotaRefresh) {
+        quotaLoading = true
+        quota = OpenCodeUsageClient.fetch(context)
+        quotaLoading = false
+        quotaAttempted = true
+    }
+
     SettingsScaffold(title = stringResource(R.string.usage_title), onBack = onBack) {
         RangeTabs(range) { range = it }
         // Switching ranges keeps the previous content on screen under a thin
@@ -246,6 +268,12 @@ fun UsageStatsScreen(
         Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp)) {
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
+        OpenCodeQuotaSection(
+            quota = quota,
+            loading = quotaLoading,
+            attempted = quotaAttempted,
+            onRefresh = { quotaRefresh++ },
+        )
         val r = report
         when {
             failed && r == null -> ErrorState { reloadKey++ }
@@ -731,5 +759,135 @@ private fun Footer() {
         for (note in listOf(R.string.usage_note_retained, R.string.usage_note_background)) {
             Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+// ─── OpenCode Go quota ────────────────────────────────────────────────────────
+
+/** Preferences file for UI-only flags; the key is namespaced under `opencode.`. */
+private const val QUOTA_PREFS = "lucia_ui"
+private const val QUOTA_IN_CHAT_KEY = "opencode.quota.inChat"
+
+/**
+ * Three quota windows plus the "show quota in chat" switch (the switch only
+ * persists the flag; the chat consumer arrives later). Warnings are soft:
+ * percent >= 90 or status != "ok" only recolours the row and shows an icon.
+ */
+@Composable
+private fun OpenCodeQuotaSection(
+    quota: OpenCodeUsage?,
+    loading: Boolean,
+    attempted: Boolean,
+    onRefresh: () -> Unit,
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences(QUOTA_PREFS, Context.MODE_PRIVATE) }
+    var inChat by remember { mutableStateOf(prefs.getBoolean(QUOTA_IN_CHAT_KEY, true)) }
+
+    SettingsSection(header = stringResource(R.string.opencode_quota_title)) {
+        when {
+            // Not attempted yet, or a refresh in flight with nothing to show.
+            quota == null && !attempted || quota == null && loading ->
+                Text(
+                    stringResource(R.string.opencode_quota_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            quota == null -> Text(
+                stringResource(R.string.opencode_quota_unavailable),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+            else -> {
+                val windows = listOf(
+                    R.string.opencode_quota_window_rolling to quota.rolling,
+                    R.string.opencode_quota_window_weekly to quota.weekly,
+                    R.string.opencode_quota_window_monthly to quota.monthly,
+                )
+                for ((label, w) in windows) {
+                    QuotaRow(label = stringResource(label), window = w)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onRefresh, enabled = !loading) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.opencode_quota_refresh))
+            }
+        }
+        SettingsSwitchRow(
+            title = stringResource(R.string.opencode_quota_in_chat),
+            subtitle = stringResource(R.string.opencode_quota_in_chat_desc),
+            checked = inChat,
+            onCheckedChange = { v ->
+                inChat = v
+                prefs.edit().putBoolean(QUOTA_IN_CHAT_KEY, v).apply()
+            },
+            showDivider = false,
+        )
+    }
+}
+
+@Composable
+private fun QuotaRow(label: String, window: OpenCodeWindow) {
+    val warning = window.isWarning
+    val barColor = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (warning) {
+                Icon(
+                    Icons.Outlined.Warning,
+                    contentDescription = stringResource(R.string.opencode_quota_warning),
+                    tint = barColor,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${window.percent}%",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = barColor,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { (window.percent / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+            color = barColor,
+        )
+        val reset = quotaResetText(window.resetsAtMs)
+        if (reset != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(reset, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * "Resets in Xh/Xd" from epoch millis. Durations are rounded up so the label
+ * never reads "0 h"; under an hour it shows minutes, 48 h and up shows days.
+ * A reset time in the past or missing yields null (no line).
+ */
+@Composable
+private fun quotaResetText(resetsAtMs: Long?, nowMs: Long = System.currentTimeMillis()): String? {
+    val ms = resetsAtMs ?: return null
+    val left = nowMs - ms
+    if (left >= 0) return null
+    val mins = ((-left) + 59_999) / 60_000
+    return when {
+        mins >= 48 * 60 -> {
+            val d = (mins + 1_439) / 1_440
+            stringResource(R.string.opencode_quota_reset_days_fmt, d.toInt())
+        }
+        mins >= 60 -> {
+            val h = (mins + 59) / 60
+            stringResource(R.string.opencode_quota_reset_hours_fmt, h.toInt())
+        }
+        else -> stringResource(R.string.opencode_quota_reset_minutes_fmt, mins.toInt())
     }
 }

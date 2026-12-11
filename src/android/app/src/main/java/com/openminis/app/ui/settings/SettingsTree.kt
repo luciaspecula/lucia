@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RecordVoiceOver
@@ -95,6 +96,14 @@ fun settingsTree(): List<SettingsGroup> = listOf(
                 icon = Icons.Outlined.AutoAwesome,
                 iconColor = Color(0xFFFF9500),
                 route = Routes.SOUL,
+            ),
+            SettingsLeaf(
+                id = "potok",
+                titleRes = R.string.potok_title,
+                subtitleRes = R.string.potok_subtitle,
+                icon = Icons.Outlined.MonitorHeart,
+                iconColor = Color(0xFFFF375F),
+                route = Routes.POTOK_SETTINGS,
             ),
             SettingsLeaf(
                 id = "voice",
