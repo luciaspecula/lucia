@@ -9561,6 +9561,14 @@ class ChatViewModel(
     }
 
     fun sendMessage(text: String) {
+        // [T-lucia-drives-live] A real conversation resets the social clock and
+        // tickles curiosity, so the drive numbers actually move instead of
+        // sitting at their decay targets. Fire-and-forget: never block a send.
+        runCatching {
+            val heart = com.openminis.app.agent.potok.PotokHeart.get(context.applicationContext)
+            heart.noteContact()
+            heart.noteCuriosity(0.03)
+        }
         // [T-android-stop-sibling-subagent] New work in this session lifts the
         // stop: delegations from here on may drive the turn again.
         com.openminis.app.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
@@ -13107,6 +13115,13 @@ class ChatViewModel(
                     }
                 }
                 persistAssistantTurn(turnParts, lastUsage, turnReasoningContent, blockMeta, uiAssistantId = assistantId, streamMs = turnStreamMs)
+                // [T-lucia-drives-live] A finished turn closes a thread and adds
+                // a little curiosity — keeps the drive numbers breathing.
+                runCatching {
+                    val heart = com.openminis.app.agent.potok.PotokHeart.get(context.applicationContext)
+                    heart.noteFinished()
+                    heart.noteCuriosity(0.05)
+                }
                 // [T-error-persist-android] Empty-response hint: the model ended a
                 // turn (finish=stop/end_turn) with no visible text anywhere in the
                 // reply and no tool blocks — the user just sees a blank bubble.
