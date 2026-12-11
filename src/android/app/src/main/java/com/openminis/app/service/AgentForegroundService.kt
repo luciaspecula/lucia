@@ -556,7 +556,16 @@ class AgentForegroundService : Service() {
                 if (active.isEmpty()) {
                     releaseWakeLock()
                     potokJob?.cancel()
-                    runCatching { com.openminis.app.agent.potok.PotokHeart.get(this@AgentForegroundService).tick() }
+                    runCatching {
+                        val heart = com.openminis.app.agent.potok.PotokHeart.get(this@AgentForegroundService)
+                        heart.tick()
+                        // [T-lucia-potok-techlog] Catch-up edge: drives just
+                        // settled elapsed idle time — one last initiative
+                        // check before the ticker sleeps (gated by due()).
+                        if (com.openminis.app.agent.potok.PotokInitiative.due(this@AgentForegroundService)) {
+                            com.openminis.app.agent.potok.PotokInitiative.check(this@AgentForegroundService, heart)
+                        }
+                    }
                 } else {
                     acquireWakeLock()
                     startPotokTicker()
@@ -572,6 +581,16 @@ class AgentForegroundService : Service() {
             while (isActive) {
                 if (SessionActivityTracker.activeSessions.value.isEmpty()) break
                 runCatching { heart.tick() }
+                // [T-lucia-potok-techlog] Initiative check lives here now, not
+                // in a 30-min scheduled chat (54eb71a9, deleted): the trace of
+                // every check goes to the daily tech log, and only a fired
+                // channel queues ONE one-shot warm message to Denis's chat.
+                // due() is persisted, so ticker restarts don't check-storm.
+                if (com.openminis.app.agent.potok.PotokInitiative.due(this@AgentForegroundService)) {
+                    runCatching {
+                        com.openminis.app.agent.potok.PotokInitiative.check(this@AgentForegroundService, heart)
+                    }
+                }
                 delay(60_000L)
             }
         }

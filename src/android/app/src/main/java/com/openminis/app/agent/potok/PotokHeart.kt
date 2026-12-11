@@ -153,12 +153,18 @@ class PotokHeart(private val context: Context) {
         return best
     }
 
-    fun snapshot(): JSONObject = JSONObject().apply {
-        put("curiosity", round(drives[Channel.CURIOSITY] ?: 0.0))
-        put("anxiety", round(drives[Channel.ANXIETY] ?: 0.0))
-        put("social", round(drives[Channel.SOCIAL] ?: 0.0))
-        put("unfinished", round(drives[Channel.UNFINISHED] ?: 0.0))
-        put("fatigue", round(fatigue))
+    fun snapshot(): JSONObject {
+        // Catch-up on read: the ticker is gated to active sessions, so while idle
+        // the stored drives would freeze. Apply time-based decay up to now so the
+        // UI / notification always show live values without extra wake-ups.
+        tick(System.currentTimeMillis())
+        return JSONObject().apply {
+            put("curiosity", round(drives[Channel.CURIOSITY] ?: 0.0))
+            put("anxiety", round(drives[Channel.ANXIETY] ?: 0.0))
+            put("social", round(drives[Channel.SOCIAL] ?: 0.0))
+            put("unfinished", round(drives[Channel.UNFINISHED] ?: 0.0))
+            put("fatigue", round(fatigue))
+        }
     }
 
     private fun round(v: Double) = Math.round(v * 100) / 100.0
