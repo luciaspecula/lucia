@@ -639,8 +639,11 @@ class FileBrowserViewModel(
 
         /** [T-file-search-ui] Pause between keystroke and search. */
         private const val SEARCH_DEBOUNCE_MS = 300L
-        /** [T-file-search-ui] Min gap between incremental index passes. */
-        private const val INDEX_REFRESH_MS = 15_000L
+        /** [T-file-search-ui] Min gap between incremental index passes.
+         *  Wave D1: passes are stat-prefiltered (unchanged files are never
+         *  read), so a short 1.5s coalescing window keeps search fresh without
+         *  re-scanning file contents on every keystroke burst. */
+        private const val INDEX_REFRESH_MS = 1_500L
 
         fun formatDate(timestamp: Long): String {
             return if (timestamp > 0) dateFormatter.format(Date(timestamp)) else "—"

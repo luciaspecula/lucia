@@ -3,6 +3,7 @@ package com.openminis.app.memory
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.database.sqlite.SQLiteStatement
 import com.openminis.app.embed.EmbeddingEngine
 import com.openminis.app.files.FileSearchIndex
 import java.nio.ByteBuffer
@@ -30,8 +31,21 @@ class ConversationIndex(ctx: Context) : SQLiteOpenHelper(ctx, "lucia-conv-memory
         db.execSQL("DROP TABLE IF EXISTS frags"); onCreate(db)
     }
 
+    /** Candidate row without text: scoring needs only vector + timestamp. */
+    private data class Cand(val session: String, val msg: String, val no: Int, val ts: Long, val role: String, val score: Double)
+
+    private var insFrag: SQLiteStatement? = null
+
+    override fun close() {
+        synchronized(this) {
+            runCatching { insFrag?.close() }
+            insFrag = null
+        }
+        super.close()
+    }
+
     /** Returns false when this message was already indexed. */
-    fun index(sessionId: String, messageId: String, ts: Long, role: String, text: String, engine: EmbeddingEngine?): Boolean {
+    fun index(sessionId: String, messageId: String, ts: Long, role: String, text: String, engine: EmbeddingEngine?): Boolean = synchronized(this) {
         if (text.isBlank() || engine == null) return false
         val db = writableDatabase
         db.rawQuery("SELECT 1 FROM frags WHERE msg=? LIMIT 1", arrayOf(messageId)).use {
@@ -40,13 +54,17 @@ class ConversationIndex(ctx: Context) : SQLiteOpenHelper(ctx, "lucia-conv-memory
         val parts = chunk(text)
         if (parts.isEmpty()) return false
         val vecs = runCatching { engine.embed(parts) }.getOrNull() ?: return false
+        val st = insFrag ?: db.compileStatement(
+            "INSERT OR REPLACE INTO frags(session,msg,no,ts,role,text,vec) VALUES(?,?,?,?,?,?,?)"
+        ).also { insFrag = it }
         db.beginTransaction()
         try {
             parts.forEachIndexed { i, p ->
-                db.execSQL(
-                    "INSERT OR REPLACE INTO frags(session,msg,no,ts,role,text,vec) VALUES(?,?,?,?,?,?,?)",
-                    arrayOf<Any?>(sessionId, messageId, i, ts, role, p, toBlob(vecs[i]))
-                )
+                st.apply {
+                    bindString(1, sessionId); bindString(2, messageId); bindLong(3, i.toLong())
+                    bindLong(4, ts); bindString(5, role); bindString(6, p); bindBlob(7, toBlob(vecs[i]))
+                    executeInsert(); clearBindings()
+                }
             }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -58,24 +76,34 @@ class ConversationIndex(ctx: Context) : SQLiteOpenHelper(ctx, "lucia-conv-memory
         val qv = runCatching { engine.embed(listOf(query)).first() }.getOrNull() ?: return emptyList()
         val now = System.currentTimeMillis()
         val cutoff = if (s.maxAgeDays > 0) now - s.maxAgeDays * 86_400_000L else 0L
-        val sql = StringBuilder("SELECT session,msg,ts,role,text,vec FROM frags WHERE ts>=?")
+        val qNorm = FileSearchIndex.norm(qv)
+        // Phase 1: score vectors only — text blobs stay on disk (up to 6000 rows).
+        val sql = StringBuilder("SELECT session,msg,no,ts,role,vec FROM frags WHERE ts>=?")
         val args = mutableListOf(cutoff.toString())
         if (s.currentChatOnly && sessionId != null) { sql.append(" AND session=?"); args += sessionId }
         sql.append(" ORDER BY ts DESC LIMIT 6000")
-        val out = mutableListOf<Pair<Frag, Double>>()
-        readableDatabase.rawQuery(sql.toString(), args.toTypedArray()).use { c ->
+        val out = mutableListOf<Cand>()
+        val db = readableDatabase
+        db.rawQuery(sql.toString(), args.toTypedArray()).use { c ->
             while (c.moveToNext()) {
                 val blob = c.getBlob(5) ?: continue
-                val sim = FileSearchIndex.cosine(qv, fromBlob(blob))
+                val sim = FileSearchIndex.cosineNormed(qv, qNorm, fromBlob(blob))
                 if (sim < s.minSimilarity) continue
-                val ts = c.getLong(2)
+                val ts = c.getLong(3)
                 val ageDays = ((now - ts) / 86_400_000.0).coerceAtLeast(0.0)
                 val recency = 1.0 / (1.0 + ageDays / 7.0)
                 val score = (1 - s.recencyWeight) * sim + s.recencyWeight * recency
-                out += Frag(c.getString(0), c.getString(1), ts, c.getString(3), c.getString(4)) to score
+                out += Cand(c.getString(0), c.getString(1), c.getInt(2), ts, c.getString(4), score)
             }
         }
-        return out.sortedByDescending { it.second }.take(s.topK)
+        // Phase 2: fetch text by PK only for the topK survivors (~6 lookups).
+        return out.sortedByDescending { it.score }.take(s.topK).map { cand ->
+            val text = db.rawQuery(
+                "SELECT text FROM frags WHERE msg=? AND no=?",
+                arrayOf(cand.msg, cand.no.toString())
+            ).use { if (it.moveToFirst()) it.getString(0) else "" }
+            Frag(cand.session, cand.msg, cand.ts, cand.role, text) to cand.score
+        }
     }
 
     /** Renders the recall block, trimmed to the character budget. */
