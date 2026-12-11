@@ -6,8 +6,10 @@ import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -551,7 +553,8 @@ class XAIOAuthManager(context: Context, instanceId: String) : OAuthManager(conte
                 // Give the loopback callback up to 1.5s to land —
                 // covers the race where xAI's redirect arrives a beat
                 // after the Custom Tab dismisses.
-                GlobalScope.launch {
+                resumeCheckJob?.cancel()
+                resumeCheckJob = loginScope.launch {
                     delay(1500)
                     val server = loginCallbackServer ?: return@launch
                     Log.w(TAG, "App resumed without OAuth callback — treating as user dismissal, stopping server")
@@ -570,9 +573,15 @@ class XAIOAuthManager(context: Context, instanceId: String) : OAuthManager(conte
         }
     }
 
+    /** [D3-A P2-5] See [resumeCheckJob]; unparented, cancelled explicitly. */
+    private val loginScope = CoroutineScope(SupervisorJob())
+    private var resumeCheckJob: Job? = null
+
     private fun disarmDismissalDetector() {
         val observer = dismissalObserver ?: return
         dismissalObserver = null
+        resumeCheckJob?.cancel()
+        resumeCheckJob = null
         try {
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 ProcessLifecycleOwner.get().lifecycle.removeObserver(observer)

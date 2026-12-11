@@ -4,8 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -238,14 +240,25 @@ abstract class OAuthManager(
         ).joinToString("&")
     }
 
+    /**
+     * [D3-A P2-5] Scope for the callback's token exchange. The exchange must
+     * outlive the caller (the browser round trip takes minutes), which is why
+     * GlobalScope was used; a SupervisorJob with no parent behaves the same
+     * for failures, except the exchange Job is tracked in [loginJob] and
+     * cancelled when a new login starts.
+     */
+    private val loginScope = CoroutineScope(SupervisorJob())
+    private var loginJob: Job? = null
+
     suspend fun startLogin(onComplete: (Boolean) -> Unit) {
+        loginJob?.cancel()
         callbackServer?.stop()
         callbackServer = OAuthCallbackServer(
             callbackPort,
             // [T-oauth-callback-double-resume] Denied / failed: report now.
             onError = { err ->
                 Log.w(TAG, "OAuth callback error: ${err.error}")
-                kotlinx.coroutines.GlobalScope.launch(Dispatchers.Main) { onComplete(false) }
+                loginScope.launch(Dispatchers.Main) { onComplete(false) }
             },
         ) { code, state ->
             if (state != null && state != currentState) {
@@ -253,7 +266,7 @@ abstract class OAuthManager(
                 onComplete(false)
                 return@OAuthCallbackServer
             }
-            kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) {
+            loginJob = loginScope.launch(Dispatchers.IO) {
                 // [T-android-oauth-foreground-exchange] See OAuthForegroundGate.
                 OAuthForegroundGate.awaitForeground(TAG)
                 val success = exchangeCode(code)

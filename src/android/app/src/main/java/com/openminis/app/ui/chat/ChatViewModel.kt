@@ -1751,6 +1751,7 @@ class ChatViewModel(
     private fun ensureContextFixedTokens() {
         if (contextFixedTokens > 0) return
         contextFixedTokens = ContextSizeMeter.estimateFixedTokens(buildSystemPrompt(), agentTools)
+        sendSystemPrompt = null // [D3-A P1-1] may be stale relative to toggles flipped since the last send
     }
 
     /**
@@ -2493,9 +2494,11 @@ class ChatViewModel(
     // The index, the settings and the screen existed; nothing called them
     // from the message flow. One lazy index + one cached engine — cost is
     // zero until a turn ends (index) or a loop starts with memory on (recall).
-    private val luciaConvIndex by lazy { com.openminis.app.memory.ConversationIndex(context) }
     private val luciaEmbeddings by lazy { com.openminis.app.embed.Embeddings(context) }
     @Volatile private var luciaEngineCache: com.openminis.app.embed.EmbeddingEngine? = null
+    private val luciaConvIndexDelegate = lazy { com.openminis.app.memory.ConversationIndex(context) }
+    private val luciaConvIndex by luciaConvIndexDelegate
+    private fun _luciaConvIndexInitialized(): Boolean = luciaConvIndexDelegate.isInitialized()
     private fun luciaEngine(): com.openminis.app.embed.EmbeddingEngine? {
         luciaEngineCache?.let { return it }
         val s = com.openminis.app.memory.MemorySettings.load(context)
@@ -8765,7 +8768,7 @@ class ChatViewModel(
         }
 
         decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-        val baseSystemPrompt = buildSystemPrompt()
+        val baseSystemPrompt = systemPromptForSend()
         val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
             val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
             if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
@@ -9936,7 +9939,7 @@ class ChatViewModel(
             // Build system prompt
             // Anthropic OAuth requires the Claude Code prefix in the system prompt
             decideUserAskExposureForRun(interactive = !headless, userAskAnswer = userAskAnswer)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
+            val baseSystemPrompt = systemPromptForSend()
             val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
                 val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
                 if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
@@ -10337,7 +10340,7 @@ class ChatViewModel(
             }
 
             decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
+            val baseSystemPrompt = systemPromptForSend()
             val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
                 val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
                 if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
@@ -10597,26 +10600,37 @@ class ChatViewModel(
      * offload itself ranks candidates by [ContextSizeMeter.estimateTokens]
      * per part.
      */
-    private fun estimateContextTokens(): Int {
-        var totalChars = 0
-        var imageTokens = 0
-        for (msg in agentHistory) {
-            for (part in msg.contentParts) {
-                when (part) {
-                    is AgentContentPart.Text -> totalChars += part.text.length
-                    is AgentContentPart.ToolUse -> totalChars += part.input.toString().length
-                    is AgentContentPart.ToolResult -> {
-                        totalChars += part.content.length
-                        part.imageData?.let { imageTokens += BPETokenizer.countImageTokens(it) }
-                    }
-                    is AgentContentPart.ImageData -> {
-                        imageTokens += BPETokenizer.countImageTokens(part.data)
-                    }
+    /**
+     * UTF-8 byte length of a string without materialising the encoded copy.
+     * Same figure `toByteArray(UTF_8).size` returned, so the offload
+     * threshold is unchanged.
+     */
+    private fun utf8Length(text: String): Int {
+        var bytes = 0
+        var i = 0
+        val n = text.length
+        while (i < n) {
+            val c = text[i]
+            when {
+                c.code < 0x80 -> bytes += 1
+                c.code < 0x800 -> bytes += 2
+                c < '\uD800' || c > '\uDFFF' -> bytes += 3
+                else -> {
+                    // Lone surrogate: the encoder emits one '?' (1 byte);
+                    // a valid pair is 4 bytes total.
+                    if (c <= '\uDBFF' && i + 1 < n && text[i + 1] in '\uDC00'..'\uDFFF') {
+                        bytes += 4
+                        i++
+                    } else bytes += 1
                 }
             }
+            i++
         }
-        return (totalChars / 3.5).toInt() + imageTokens
+        return bytes
     }
+
+    private fun estimateContextTokens(): Int =
+        ContextSizeMeter.estimateTokens(agentHistory, reasoningEchoed())
 
     /**
      * Approximate token count for a single agent content part. Used to rank
@@ -10854,8 +10868,7 @@ class ChatViewModel(
                             continue
                         }
                         val tokens = ContextSizeMeter.estimateTokens(part)
-                        val bytes = part.content.toByteArray(Charsets.UTF_8).size +
-                            (part.imageData?.size ?: 0)
+                        val bytes = utf8Length(part.content) + (part.imageData?.size ?: 0)
                         candidates.add(OffloadCandidate(msgIdx, partIdx, tokens, bytes, part.id, part.name))
                     }
                     is AgentContentPart.ToolUse -> {
@@ -10891,7 +10904,7 @@ class ChatViewModel(
 
                         if (content.length <= 500) continue
                         val tokens = ContextSizeMeter.estimateTokens(part)
-                        val bytes = content.toByteArray(Charsets.UTF_8).size
+                        val bytes = utf8Length(content)
                         candidates.add(OffloadCandidate(msgIdx, partIdx, tokens, bytes, part.id, part.name))
                     }
                     is AgentContentPart.ImageData -> {
@@ -16471,6 +16484,22 @@ class ChatViewModel(
         return "Semantic memory of past conversations (retrieved by meaning; may be partial or stale — verify against files when it matters):\n$block"
     }
 
+    /**
+     * [D3-A P1-1] One head build per send. `buildSystemPrompt` runs on the
+     * main thread and used to be called twice per send (the pre-send context
+     * check and the send coroutine); the second call re-ran the disk reads
+     * (MCP servers.json, GLOBAL, daily logs) even with an unchanged head
+     * signature. The result is memoised for the rest of this main-thread
+     * synchronous stretch and dropped by the next send / first loop request.
+     */
+    private fun systemPromptForSend(): String? {
+        sendSystemPrompt?.let { return it }
+        return buildSystemPrompt()?.also { sendSystemPrompt = it }
+    }
+
+    /** Per-send memo of [buildSystemPrompt]; null = rebuild. */
+    @Volatile private var sendSystemPrompt: String? = null
+
     private fun buildSystemPrompt(): String? {
         // Cache-friendly layout: keep `base` byte-stable by stripping out anything
         // that varies per request, then append a "Runtime context" suffix at the
@@ -18092,7 +18121,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             }
 
             decideUserAskExposureForRun(interactive = _promptQueue.value.any { it.origin == QueuedPromptOrigin.USER })  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
+            val baseSystemPrompt = systemPromptForSend()
             val systemPrompt = if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
                 val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
                 if (baseSystemPrompt?.startsWith(prefix) == true) baseSystemPrompt
@@ -18399,7 +18428,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
 
         viewModelScope.launch {
             decideUserAskExposureForRun(interactive = true)  // [T-port-user-ask]
-            val baseSystemPrompt = buildSystemPrompt()
+            val baseSystemPrompt = systemPromptForSend()
             val systemPrompt =
                 if ((provider as? com.openminis.app.provider.anthropic.AnthropicProvider)?.isOAuth == true) {
                     val prefix = com.openminis.app.auth.ClaudeOAuthManager.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT
@@ -18494,6 +18523,15 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             com.openminis.app.agent.jobs.AgentJobRegistry.unregisterQueuedStarter(key)
             com.openminis.app.agent.jobs.AgentJobRegistry.unregisterInterruptedCounter(key)
         }
+        // [D3-A P0-1] The ONNX session is native memory (tens of MB, outside
+        // the java heap) and the index is an open SQLite handle. Both are
+        // per-ViewModel, so an evicted VM that keeps them alive leaks both
+        // until a GC that may never come for a DB-held object. Only tear down
+        // what was actually created (the lazyvals stay uninitialised when the
+        // chat never indexed or recalled).
+        runCatching { luciaEngineCache?.close() }
+        if (_luciaConvIndexInitialized()) runCatching { luciaConvIndex.close() }
+        luciaEngineCache = null
         super.onCleared()
         // Tear down whichever shell was actually serving this VM. Terminate
         // both ids when the rename happened, since a draft shell may still

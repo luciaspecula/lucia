@@ -324,7 +324,7 @@ object ContextSizeMeter {
                 when (part) {
                     is AgentContentPart.Text -> append("|t").append(part.text.length)
                     // [T-ctx-trim-ladder] Serialized length too: shrinking an argument keeps its key count.
-                    is AgentContentPart.ToolUse -> append("|u").append(part.input.length()).append(':').append(part.input.toString().length)
+                    is AgentContentPart.ToolUse -> append("|u").append(part.input.length()).append(':').append(serializedInputLength(part.input))
                         .append(if (part.isOffloadedArgument) "o" else "")
                     is AgentContentPart.ToolResult -> append("|r").append(part.content.length).append('/').append(part.imageData?.size ?: 0)
                     is AgentContentPart.ImageData -> append("|i").append(part.data.size)
@@ -337,6 +337,22 @@ object ContextSizeMeter {
         synchronized(messageEstimateCache) { messageEstimateCache[shape] = tokens }
         return tokens
     }
+
+    /**
+     * [D3-A P1-3] toString() of a big tool argument is a full JSON
+     * serialisation on every measurement. Keep the serialized length per
+     * JSONObject instance (identity-keyed, weak, so evicted messages do not
+     * pin it). The key stays correct under in-place rewrites: the trim ladder
+     * and the offloader both replace the argument object or flip the
+     * offload flag, which changes the shape key.
+     */
+    private val serializedInputLengths = java.util.WeakHashMap<org.json.JSONObject, Int>()
+
+    private fun serializedInputLength(input: org.json.JSONObject): Int =
+        synchronized(serializedInputLengths) { serializedInputLengths[input] }
+            ?: input.toString().length.also { len ->
+                synchronized(serializedInputLengths) { serializedInputLengths[input] = len }
+            }
 
     private val messageEstimateCache = object : LinkedHashMap<String, Int>(1024, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?) = size > 20_000

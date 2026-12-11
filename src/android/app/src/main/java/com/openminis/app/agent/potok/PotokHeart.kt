@@ -101,7 +101,7 @@ class PotokHeart(private val context: Context) {
         fatigue = (0.12 + 0.42 * circ + 0.08 * (1 - energy) + if (groggy) 0.14 else 0.0)
             .coerceIn(0.0, 1.0)
 
-        save()
+        saveThrottled()
     }
 
     /** What the owner did — resets the social clock, as a real conversation would. */
@@ -176,6 +176,28 @@ class PotokHeart(private val context: Context) {
         return 0.5 + 0.5 * Math.sin(2 * Math.PI * (hour + 2) / 24)
     }
 
+    /**
+     * [D3-A P2-1] The service tick calls this every minute; drives move by
+     * ~0.001 per tick (time constants are hours), so a per-tick SharedPreferences
+     * write was almost always a no-op rewrite. Write when some stored value
+     * visibly moved (> 0.01, the resolution the snapshot rounds to) or once
+     * every 10 ticks, so `lastTickMs` and a slow drift still reach disk and an
+     * idle tick stays cheap. The event paths (noteContact, noteFinished,
+     * arbitrate) keep the unconditional save().
+     */
+    private fun saveThrottled() {
+        ticksSinceSave++
+        val moved = drives.entries.any { (k, v) -> kotlin.math.abs(v - (savedDrives[k] ?: -1.0)) > 0.01 } ||
+            kotlin.math.abs(fatigue - savedFatigue) > 0.01
+        if (!moved && ticksSinceSave < 10) return
+        save()
+    }
+
+    /** Drives and fatigue as last written to prefs; empty / negative = never written. */
+    private var savedDrives: Map<Channel, Double> = emptyMap()
+    private var savedFatigue = -1.0
+    private var ticksSinceSave = 0
+
     private fun save() {
         val obj = JSONObject()
             .put("curiosity", drives[Channel.CURIOSITY])
@@ -185,6 +207,9 @@ class PotokHeart(private val context: Context) {
             .put("fatigue", fatigue)
             .put("lastTick", lastTickMs)
         prefs.edit().putString("state", obj.toString()).apply()
+        savedDrives = drives.toMap()
+        savedFatigue = fatigue
+        ticksSinceSave = 0
     }
 
     private fun load() {
