@@ -827,7 +827,9 @@ fun SessionListScreen(
     ) {
         if (showFolderBlock) {
             partitionByFolder(
-                sessions, folders, freshBadgedIds, activeSessionIds,
+                sessions = sessions, folders = folders,
+                expandedFolderId = null,
+                freshBadgedIds = freshBadgedIds, activeSessionIds = activeSessionIds,
                 unreadIds = unreadIds,
                 folderPages = folderPages,
                 showAllMembers = isSelecting,

@@ -199,6 +199,8 @@ object Routes {
     /** [T-frontier-boost] Boost artifact viewer/editor. */
     const val PROMPT_BOOST = "prompt_boost"
     const val VOICE = "voice"
+    /** [E-Potok] Settings › «Личность» → «Поток»: drive baselines, ritual, dreams. */
+    const val POTOK_SETTINGS = "potok_settings"
     /** [E-Vneshnee] Settings › «Внешнее» — форточка новостей. */
     const val VNESHNEE = "vneshnee"
     const val MEMORY_FILE_EDIT = "memory_file/{fileName}/{isGlobal}"

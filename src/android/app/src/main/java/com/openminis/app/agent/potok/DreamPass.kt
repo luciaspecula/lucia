@@ -200,7 +200,7 @@ object DreamPass {
 
     private fun readSource(day: String): Source? = runCatching {
         val raw = readTail(File(MEMORY_DIR, "$day.md"), MAX_SOURCE_CHARS) ?: return null
-        Source(raw, latestEssence(day), readTail(File(MEMORY_DIR, "vneshnee", "$day.md"), MAX_WORLD_CHARS))
+        Source(raw, latestEssence(day), readTail(File(File(MEMORY_DIR, "vneshnee"), "$day.md"), MAX_WORLD_CHARS))
     }.getOrNull()
 
     /**
