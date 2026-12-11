@@ -76,7 +76,7 @@ object PotokInitiative {
             .putInt(KEY_INTERVAL_MIN, minutes)
             .apply()
         runCatching { syncRitualTask(app, enabled, minutes) }
-            .onFailure { PotokTechLog.line("ошибка ритуала", "", it.javaClass.simpleName + ": " + (it.message ?: "")) }
+            .onFailure { PotokTechLog.line(app, "ошибка ритуала", "", it.javaClass.simpleName + ": " + (it.message ?: "")) }
     }
 
     /** By label first (the user may have re-created the row), else by remembered id. */
@@ -101,9 +101,9 @@ object PotokInitiative {
             runCatching { manager.setEnabled(leftover.id, false) }
             runCatching { manager.delete(leftover.id) }
             prefs.edit().remove(KEY_TASK_ID).apply()
-            PotokTechLog.line("ритуал без задачи", "", "удалена ${leftover.id}")
+            PotokTechLog.line(app, "ритуал без задачи", "", "удалена ${leftover.id}")
         }
-        PotokTechLog.line(
+        PotokTechLog.line(app, 
             if (enabled) "ритуал включён" else "ритуал выключен", "",
             "каждые $minutes мин (в приложении, без scheduled-чат)",
         )
@@ -137,7 +137,7 @@ object PotokInitiative {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!isEnabled(app)) {
             // The ritual is off: no arbitrate, no delivery, no last-check stamp.
-            PotokTechLog.line("выключено", driveLine(heart))
+            PotokTechLog.line(app, "выключено", driveLine(heart))
             return
         }
         val now = System.currentTimeMillis()
@@ -146,13 +146,13 @@ object PotokInitiative {
         try {
             val winner = heart.arbitrate()
             if (winner == null) {
-                PotokTechLog.line("пусто", drives)
+                PotokTechLog.line(app, "пусто", drives)
                 return
             }
-            PotokTechLog.line("сработало:${winner.name}", drives)
+            PotokTechLog.line(app, "сработало:${winner.name}", drives)
             queueDelivery(app, heart, winner)
         } catch (t: Throwable) {
-            PotokTechLog.line("ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
+            PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
         }
     }
 
@@ -163,6 +163,7 @@ object PotokInitiative {
         } + " fatigue=%.2f".format(Locale.US, heart.fatigue)
 
     private fun queueDelivery(context: Context, heart: PotokHeart, channel: PotokHeart.Channel) {
+        val app = context.applicationContext
         val manager = ScheduledTaskManager(context)
         // Dedup: a delivery still waiting to fire means the message is already
         // on its way — do not stack a second one (arbitrate's Schmitt trigger
@@ -172,7 +173,7 @@ object PotokInitiative {
                 it.triggerKind == ScheduledTriggerKind.AFTER && (it.triggeredCount ?: 0) < 1
         }
         if (pending) {
-            PotokTechLog.line("доставка уже ждёт", driveLine(heart), "повторная задача не создана")
+            PotokTechLog.line(app, "доставка уже ждёт", driveLine(heart), "повторная задача не создана")
             return
         }
         val cal = Calendar.getInstance()
@@ -188,7 +189,7 @@ object PotokInitiative {
             anchorMs = System.currentTimeMillis(),
         )
         val created = manager.create(task)
-        PotokTechLog.line(
+        PotokTechLog.line(app, 
             "доставлено в очередь", driveLine(heart),
             "одноразовая задача ${created.id}, через 60с, чат $MAIN_CHAT",
         )

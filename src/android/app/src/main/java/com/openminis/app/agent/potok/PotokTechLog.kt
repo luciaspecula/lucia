@@ -1,5 +1,7 @@
 package com.openminis.app.agent.potok
 
+import android.content.Context
+import com.openminis.app.util.MinisHostPaths
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -43,7 +45,8 @@ object PotokTechLog {
      * [drives] is the formatted "curiosity=… anxiety=…" string; callers pass
      * the raw model values (NOT snapshot(), which would re-tick the heart).
      */
-    fun line(event: String, drives: String, detail: String? = null) {
+    fun line(context: Context, event: String, drives: String, detail: String? = null) {
+        val app = context.applicationContext
         val now = System.currentTimeMillis()
         val day = dayFmt.format(Date(now))
         val stamp = timeFmt.format(Date(now))
@@ -54,7 +57,10 @@ object PotokTechLog {
         }
         writer.execute {
             runCatching {
-                val dir = File(DIR)
+                // [T-lucia-minis-paths] resolve through filesDir/minis-global:
+                // the Linux path does not exist from the app process, and the
+                // silent failure here is exactly why this log looked empty.
+                val dir = MinisHostPaths.resolve(app, DIR)
                 if (!dir.exists()) dir.mkdirs()
                 val f = File(dir, PREFIX + day + SUFFIX)
                 val fresh = !f.exists()

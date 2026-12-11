@@ -1,6 +1,7 @@
 package com.openminis.app.agent.potok
 
 import android.content.Context
+import com.openminis.app.util.MinisHostPaths
 import com.openminis.app.MinisApp
 import com.openminis.app.data.model.LLMMessage
 import com.openminis.app.data.model.LLMStreamChunk
@@ -151,7 +152,7 @@ object DreamPass {
                 trace(app, "пропуск", "сон за $day уже есть")
                 return@withContext
             }
-            val src = readSource(day)
+            val src = readSource(app, day)
             if (src == null) {
                 trace(app, "пропуск", "нет файла памяти за $day")
                 return@withContext
@@ -198,9 +199,12 @@ object DreamPass {
     /** Сырой день (обязателен) + последняя essence + «внешнее» за тот же день. */
     private data class Source(val raw: String, val essence: String?, val world: String?)
 
-    private fun readSource(day: String): Source? = runCatching {
-        val raw = readTail(File(MEMORY_DIR, "$day.md"), MAX_SOURCE_CHARS) ?: return null
-        Source(raw, latestEssence(day), readTail(File(File(MEMORY_DIR, "vneshnee"), "$day.md"), MAX_WORLD_CHARS))
+    private fun readSource(app: Context, day: String): Source? = runCatching {
+        // [T-lucia-minis-paths] /var/minis/memory exists only inside PRoot;
+        // from the app process it is filesDir/minis-global/memory.
+        val memoryDir = MinisHostPaths.resolve(app, MEMORY_DIR)
+        val raw = readTail(File(memoryDir, "$day.md"), MAX_SOURCE_CHARS) ?: return null
+        Source(raw, latestEssence(app, day), readTail(File(File(memoryDir, "vneshnee"), "$day.md"), MAX_WORLD_CHARS))
     }.getOrNull()
 
     /**
@@ -208,8 +212,8 @@ object DreamPass {
      * файла (essence-YYYY-MM-DD[-thread].md / essence_YYYY-MM-DD.md), не из
      * mtime.
      */
-    private fun latestEssence(day: String): String? = runCatching {
-        val pick = File(MEMORY_DIR, "essence").listFiles()
+    private fun latestEssence(app: Context, day: String): String? = runCatching {
+        val pick = File(MinisHostPaths.resolve(app, MEMORY_DIR), "essence").listFiles()
             ?.filter { it.isFile && it.name.endsWith(".md") }
             ?.mapNotNull { f -> DATE_RE.find(f.name)?.value?.let { f to it } }
             ?.filter { it.second <= day }
@@ -300,7 +304,9 @@ object DreamPass {
         val line = "dream: $event" + if (detail != null) " — $detail" else ""
         runCatching { AppLogger.info(TAG, line) }
         runCatching {
-            val f = File(TECH_DIR, "dream-tech-" + dayOf(System.currentTimeMillis()) + ".md")
+            val dir = MinisHostPaths.resolve(app, TECH_DIR)
+            dir.mkdirs()
+            val f = File(dir, "dream-tech-" + dayOf(System.currentTimeMillis()) + ".md")
             f.parentFile?.mkdirs()
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             f.appendText("$stamp | $line\n")

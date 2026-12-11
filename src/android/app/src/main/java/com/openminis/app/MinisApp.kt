@@ -290,6 +290,12 @@ class MinisApp : Application(), ImageLoaderFactory {
                 prefs.getBoolean(com.openminis.app.backup.git.GitBackupWorker.KEY_ENABLED, false),
             )
         }
+        // [T-lucia-potok-idle] Инициатива не должна ждать, пока Денис откроет
+        // чат: сервисный тикер живёт только при активной сессии. Полчаса —
+        // один тик Потока без сессии, проверка гейтится due() и выключателем.
+        runCatching {
+            com.openminis.app.agent.potok.PotokWakeWorker.schedule(this)
+        }
         // [T-android-tls-trust-error] Localized text for a rejected certificate;
         // LLMError has no Context of its own.
         com.openminis.app.data.model.CertificateErrorText.resolver = { kind, host ->
