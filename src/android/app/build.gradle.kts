@@ -22,6 +22,17 @@ val appCustomization = Properties().apply {
 fun customizationValue(key: String): String =
     (appCustomization.getProperty(key) ?: "").replace("\"", "\\\"")
 
+// [T-version-single-source] Номер debug-сборки живёт в <repo>/version.properties,
+// а не в этом файле: иначе versionCode (было 37) и имя APK (debug-39) расходятся.
+// Перед сборкой: tools/bump-version.sh — увеличит номер и подскажет имя файла.
+val luciaBuildNumber: Int = run {
+    val f = rootProject.file("../../version.properties")
+    if (!f.exists()) 0 else runCatching {
+        Properties().apply { f.inputStream().use { load(it) } }
+            .getProperty("build", "0").trim().toInt()
+    }.getOrDefault(0)
+}
+
 android {
     namespace = "com.openminis.app"
     // [T-android-dynamic-island] Bumped 35→36 so the Android 16 (Baklava)
@@ -36,7 +47,9 @@ android {
         applicationId = "com.openminis.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
+        // [T-version-single-source] versionCode = номер сборки из version.properties,
+        // поэтому установщик показывает то же число, что и в имени APK.
+        versionCode = luciaBuildNumber
         versionName = "1.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

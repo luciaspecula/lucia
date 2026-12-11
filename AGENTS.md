@@ -58,3 +58,9 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
 - `PotokPrefs` держит статический кэш конфига — в тестах сбрасывать в `@Before/@After`.
 - Tailscale до Mac нестабилен: ssh/scp с `ConnectTimeout=20 -o ServerAliveInterval=15` и
   ретраями в цикле.
+
+## Версия сборки
+Единственный источник — `version.properties` в корне репо (`build=N`).
+`versionCode = N`, `versionName = "1.15"`, имя файла — `lucia-debug-N.apk`.
+Перед сборкой: `tools/bump-version.sh` (увеличит N и напечатает имя APK).
+Не править `versionCode` в `build.gradle.kts` руками — иначе установщик и имя файла расходятся.
