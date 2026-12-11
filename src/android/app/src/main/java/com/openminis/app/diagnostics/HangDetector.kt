@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import com.openminis.app.service.AgentForegroundService
 import java.io.File
 import java.io.FileWriter
 import java.text.SimpleDateFormat
@@ -219,6 +220,49 @@ object HangDetector {
         if (hangActive) now - lastHeartbeat else now - maxOf(lastHeartbeat, resumedAt)
 
     /**
+     * [T-android-battery-d3b] How long the watchdog sleeps before its next
+     * tick. Pure, for tests.
+     *
+     * It used to be a flat 500 ms, forever: in the background that is two
+     * thread wake-ups per second (plus the 1 Hz heartbeat each of them
+     * judges) to produce nothing, because [notAHangReason] discards every gap
+     * seen while the app is not visible. So with nothing on screen and no
+     * running session to keep an eye on, the tick is stretched to
+     * [IDLE_WATCH_SLEEP_MS]; the return to the foreground nudges the thread
+     * awake at once (see [foregroundSignal]), so a hang that starts with the
+     * app on screen is seen as quickly as before.
+     *
+     * A session that is running in the background ([sessionRunning] — the
+     * foreground service is up) keeps the 500 ms cadence: that is work the
+     * user is waiting for, and its samples are the only evidence of a stall.
+     * Whether a gap counts is NOT decided here but in [notAHangReason],
+     * unchanged: background gaps are still never counted as hangs.
+     */
+    internal fun idleWatchSleepMs(backgrounded: Boolean, sessionRunning: Boolean): Long =
+        if (backgrounded && !sessionRunning) IDLE_WATCH_SLEEP_MS else ACTIVE_WATCH_SLEEP_MS
+
+    /** The watchdog's tick while the app is visible or a session runs. */
+    private const val ACTIVE_WATCH_SLEEP_MS = 500L
+
+    /** [T-android-battery-d3b] The watchdog's tick while idle in the background. */
+    private const val IDLE_WATCH_SLEEP_MS = 10_000L
+
+    /**
+     * [T-android-battery-d3b] A long sleep that came back roughly on time is an
+     * ordinary idle tick, not a frozen process. Anything past the sleep plus
+     * this slack is still reported as a suspension.
+     */
+    private const val IDLE_SLEEP_SLACK_MS = 2_000L
+
+    /**
+     * [T-android-battery-d3b] Wakes the parked watchdog the moment the app
+     * comes back to the foreground. Notified from the process-lifecycle
+     * observer, i.e. on the main thread, after [backgrounded] has been
+     * cleared, so the woken tick reads the new state.
+     */
+    private val foregroundSignal = Object()
+
+    /**
      * Whether an activity of this process is visible right now, asked of the
      * system rather than the (possibly hung) main thread. A foreground
      * service (the OAuth wait) is 125 and does NOT count.
@@ -250,6 +294,9 @@ object HangDetector {
                         if (backgrounded == !fg) return@LifecycleEventObserver // no change
                         backgrounded = !fg
                         println("[T-HANG-DIAG] HangDetector ${if (fg) "foreground - watching" else "background - gaps not counted"}")
+                        // [T-android-battery-d3b] Back on screen: do not let the
+                        // parked watchdog sleep its idle tick out.
+                        if (fg) synchronized(foregroundSignal) { foregroundSignal.notifyAll() }
                     },
                 )
             }.onFailure { println("[T-HANG-DIAG] HangDetector lifecycle observer failed: ${it.message}") }
@@ -353,9 +400,19 @@ object HangDetector {
         // when it last came back from being suspended (see judgedGapMs).
         var lastTickAt = SystemClock.uptimeMillis()
         var resumedAt = 0L
+        // [T-android-battery-d3b] How long the previous tick asked to sleep.
+        var lastSleepMs = ACTIVE_WATCH_SLEEP_MS
         while (true) {
+            // [T-android-battery-d3b] The flag is read BEFORE the sleep: the
+            // lifecycle observer clears it, then wakes this thread, so a tick
+            // that follows the wake always sees the foreground.
+            lastSleepMs = idleWatchSleepMs(backgrounded, AgentForegroundService.isAlive)
             try {
-                Thread.sleep(500)
+                if (lastSleepMs > ACTIVE_WATCH_SLEEP_MS) {
+                    synchronized(foregroundSignal) { foregroundSignal.wait(lastSleepMs) }
+                } else {
+                    Thread.sleep(lastSleepMs)
+                }
             } catch (e: InterruptedException) {
                 return
             }
@@ -366,9 +423,14 @@ object HangDetector {
             val now = SystemClock.uptimeMillis()
             val tickGap = now - lastTickAt
             lastTickAt = now
+            // [T-android-battery-d3b] An idle tick that came back on time is
+            // not a frozen process.
+            val idleTick = lastSleepMs > ACTIVE_WATCH_SLEEP_MS && tickGap <= lastSleepMs + IDLE_SLEEP_SLACK_MS
             if (tickGap > WATCHDOG_SUSPENDED_MS) {
-                resumedAt = now
-                println("[T-HANG-DIAG] HangDetector watchdog was suspended ${tickGap}ms (process frozen) - that time is not a hang")
+                if (!idleTick) {
+                    resumedAt = now
+                    println("[T-HANG-DIAG] HangDetector watchdog was suspended ${tickGap}ms (process frozen) - that time is not a hang")
+                }
             }
             val since = judgedGapMs(now, lastHeartbeatAt.get(), resumedAt, hangActive)
             // [T-HANG-DIAG] every 30 ticks (~15s) emit a liveness ping so we

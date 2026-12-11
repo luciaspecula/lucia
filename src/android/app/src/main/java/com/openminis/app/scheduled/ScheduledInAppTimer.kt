@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,7 +65,31 @@ object ScheduledInAppTimer {
         job = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             // Every change to the task list (create, edit, a fire's bookkeeping)
             // re-plans from scratch.
-            ScheduledTaskStore(app).observe().collectLatest { tasks -> fireAsDue(app, tasks) }
+            combine(ScheduledTaskStore(app).observe(), foregroundReplan) { tasks, _ -> tasks }
+                .collectLatest { tasks -> fireAsDue(app, tasks) }
+        }
+        observeForeground()
+    }
+
+    /**
+     * [T-android-battery-d3b] Bumped when the app comes to the foreground.
+     * Pairs with [fireAsDue] leaving a due run to its alarm in the
+     * background: nothing else re-plans at that moment (the task list has not
+     * changed), so without this a run that came due in the background would
+     * wait for the alarm — minutes late when the exact-alarm permission is
+     * denied — even with the user now looking at the countdown pill.
+     */
+    private val foregroundReplan = MutableStateFlow(0L)
+
+    private fun observeForeground() {
+        runCatching {
+            ProcessLifecycleOwner.get().lifecycle.addObserver(
+                androidx.lifecycle.LifecycleEventObserver { source, _ ->
+                    if (source.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        foregroundReplan.value = System.nanoTime()
+                    }
+                },
+            )
         }
     }
 
@@ -75,10 +101,19 @@ object ScheduledInAppTimer {
             val due = nextDue(tasks, System.currentTimeMillis(), tried) ?: return
             AppLogger.info(TAG, "task=${due.task.id} ${due.runKey} waiting until ${due.at}")
             sleepUntil(due.at)
-            tried += due.tryKey
             if (!canFire()) {
+                // [T-android-battery-d3b] Stop here instead of walking on to
+                // the next run: in the background every later due time was
+                // another wake-up (one per 30 s while waiting) whose only
+                // outcome was this same "left to its alarm". The alarm is
+                // registered for every timed trigger (ScheduledTaskManager.
+                // registerAlarm on create / edit / enable / after each fire /
+                // on boot and app start), so the run is not lost; it is
+                // re-planned when the app comes to the foreground
+                // ([foregroundReplan]), the task list changes, or the alarm's
+                // bookkeeping changes it.
                 AppLogger.info(TAG, "task=${due.task.id} due, Minis in background - left to its alarm")
-                continue
+                return
             }
             // Just before the slot, so the claim takes the run this wait was for.
             val ok = withContext(Dispatchers.IO) {

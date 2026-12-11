@@ -117,6 +117,14 @@ class AgentForegroundService : Service() {
          */
         private const val COMPLETION_LINGER_TIMEOUT_MS = 5 * 60 * 1000L
 
+        /**
+         * [T-android-battery-d3b] Safety net for the wake lock: roughly three
+         * hours. The lock used to be acquired with no limit at all, so any
+         * service that was never stopped held the CPU awake until the battery
+         * died. See AgentForegroundService.acquireWakeLock / extendWakeLock.
+         */
+        private const val WAKE_LOCK_TIMEOUT_MS = 3 * 60 * 60 * 1000L
+
         private const val EXTRA_SESSION_COUNT = "session_count"
         private const val EXTRA_TOOL_STATUS = "tool_status"
         // [T-android-live-update-chip] Chip timer refresh period.
@@ -204,6 +212,43 @@ class AgentForegroundService : Service() {
      * never leak across orientation changes or process restarts.
      */
     private var wakeLock: PowerManager.WakeLock? = null
+
+    /**
+     * [T-android-battery-d3b] Safety net for [wakeLock]: roughly three hours.
+     * See [acquireWakeLock].
+     */
+
+    /**
+     * [T-android-battery-d3b] Extend a held lock whose timeout is running
+     * out while the service is still needed: re-acquire with a fresh
+     * [WAKE_LOCK_TIMEOUT_MS]. Android keeps a timed lock held until the LAST
+     * acquire's deadline, so one call per ticker minute leaves ~3 h of
+     * headroom and the idle release is unaffected.
+     *
+     * When the net has already tripped (the lock expired - nothing released
+     * it for three hours) the lock is re-acquired and a warning is logged:
+     * something kept the service alive far longer than any session should.
+     */
+    private fun extendWakeLock() {
+        val lock = wakeLock ?: return
+        if (lock.isHeld) {
+            runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+                .onFailure { Log.w(TAG, "WakeLock extend failed: ${it.message}") }
+            return
+        }
+        Log.w(
+            TAG,
+            "WakeLock timed out after ${WAKE_LOCK_TIMEOUT_MS}ms while the service is still running " +
+                "(sessions=${SessionActivityTracker.activeSessions.value.size}) - re-acquiring",
+        )
+        wakeLockAcquiredAtMs = SystemClock.elapsedRealtime()
+        runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+            .onFailure { Log.w(TAG, "WakeLock re-acquire failed: ${it.message}") }
+    }
+
+    /** [T-android-battery-d3b] When the lock was last (re-)acquired; 0 = not held. */
+    @Volatile
+    private var wakeLockAcquiredAtMs: Long = 0L
 
     /**
      * T-bg-overlay phase 2: floating tool-status overlay manager + its
@@ -580,6 +625,9 @@ class AgentForegroundService : Service() {
         potokJob = potokScope.launch {
             while (isActive) {
                 if (SessionActivityTracker.activeSessions.value.isEmpty()) break
+                // [T-android-battery-d3b] Keep the timed lock's deadline ahead
+                // of a session that runs for hours.
+                extendWakeLock()
                 runCatching { heart.tick() }
                 // [T-lucia-potok-techlog] Initiative check lives here now, not
                 // in a 30-min scheduled chat (54eb71a9, deleted): the trace of
@@ -1179,11 +1227,20 @@ class AgentForegroundService : Service() {
                 "minis:inference",
             ).apply {
                 setReferenceCounted(false)
-                // No timeout — release happens deterministically in onDestroy
-                // when SessionActivityTracker reports zero active sessions.
-                acquire()
+                // [T-android-battery-d3b] A ~3 h safety net instead of no
+                // limit. The lock is still released long before that, by the
+                // ordinary idle path: SessionActivityTracker reports nothing
+                // left to run -> the service stops -> onDestroy releases. The
+                // timeout only matters when that path never comes (a session
+                // slot leaked, a service nobody stops): the CPU then goes
+                // back to sleep instead of being pinned until the battery
+                // dies. [extendWakeLock] re-acquires it while a session is
+                // still running; when the net trips with sessions running,
+                // that is logged as a warning in [releaseWakeLock] paths.
+                acquire(WAKE_LOCK_TIMEOUT_MS)
             }
-            Log.d(TAG, "WakeLock acquired (PARTIAL_WAKE_LOCK)")
+            wakeLockAcquiredAtMs = SystemClock.elapsedRealtime()
+            Log.d(TAG, "WakeLock acquired (PARTIAL_WAKE_LOCK, timeout=${WAKE_LOCK_TIMEOUT_MS}ms)")
         } catch (e: Exception) {
             Log.w(TAG, "WakeLock acquire failed: ${e.message}")
         }
@@ -1201,6 +1258,7 @@ class AgentForegroundService : Service() {
             Log.w(TAG, "WakeLock release failed: ${e.message}")
         } finally {
             wakeLock = null
+            wakeLockAcquiredAtMs = 0L
         }
     }
 

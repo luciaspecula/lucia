@@ -771,7 +771,9 @@ object SessionActivityTracker {
         if (!shouldRunService()) {
             stopService()
         } else {
-            updateService()
+            // [T-android-battery-d3b] Terminal: the notification must show the
+            // finished / errored state now, not after the coalescing window.
+            updateService(terminal = true)
         }
         // T180-bg-notif: fire the completion listener AFTER service state
         // is settled so the notifier sees a stable activeSessions count.
@@ -1095,7 +1097,7 @@ object SessionActivityTracker {
         }
     }
 
-    private fun updateService() {
+    private fun updateService(terminal: Boolean = false) {
         val context = appContext ?: return
         synchronized(serviceLock) {
             // An update is only ever a notification refresh for a service that
@@ -1106,9 +1108,36 @@ object SessionActivityTracker {
                 return
             }
             serviceWanted = true
-            dispatchStart(context)
+            // [T-android-battery-d3b] Terminal updates (a turn ended, errored
+            // or was interrupted) go out now. The rest — tool status at token
+            // rate, thinking flips — are merged into one start per
+            // UPDATE_COALESCE_MS: each one rebuilt the ongoing notification
+            // and went through onStartCommand / startForeground.
+            pendingServiceUpdate?.let { serviceHandler.removeCallbacks(it) }
+            pendingServiceUpdate = null
+            if (terminal) {
+                dispatchStart(context)
+                return
+            }
+            val runnable = Runnable {
+                synchronized(serviceLock) {
+                    pendingServiceUpdate = null
+                    if (!serviceWanted || !shouldRunService()) return@Runnable
+                    appContext?.let { dispatchStart(it) }
+                }
+            }
+            pendingServiceUpdate = runnable
+            serviceHandler.postDelayed(runnable, UPDATE_COALESCE_MS)
         }
     }
+
+    private val serviceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** [T-android-battery-d3b] Window non-terminal service updates are merged into. */
+    private const val UPDATE_COALESCE_MS = 300L
+
+    /** [T-android-battery-d3b] The coalesced update waiting to be dispatched. Guarded by [serviceLock]. */
+    private var pendingServiceUpdate: Runnable? = null
 
     /**
      * Notification session count = streaming sessions if any, otherwise
