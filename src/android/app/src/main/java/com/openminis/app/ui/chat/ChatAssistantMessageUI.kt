@@ -606,15 +606,24 @@ internal fun BoundsTrackedBlock(
     content: @Composable () -> Unit,
 ) {
     val registry = LocalMessageBoundsRegistry.current
+    // [T-wave-d2-alloc] onGloballyPositioned fires every scroll frame: keep
+    // the Pair key and the write path allocation-free. positionInWindow()
+    // returns an Offset (value class, no heap object); boundsInWindow()
+    // allocated a fresh Rect per frame. boundsInWindow() == Rect(positionInWindow(), size),
+    // so top/bottom are identical to what the registry stored before.
+    val boundsKey = remember(messageId, slotKey) { messageId to slotKey }
     Box(
         modifier = Modifier.onGloballyPositioned { coords ->
-            registry?.put(messageId, slotKey, coords.boundsInWindow(), markdown)
+            if (registry != null) {
+                val top = coords.positionInWindow().y
+                registry.put(boundsKey, top, top + coords.size.height, markdown)
+            }
         },
     ) {
         content()
     }
     androidx.compose.runtime.DisposableEffect(messageId, slotKey) {
-        onDispose { registry?.remove(messageId, slotKey) }
+        onDispose { registry?.remove(boundsKey) }
     }
 }
 

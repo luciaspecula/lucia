@@ -4257,6 +4257,9 @@ fun ChatScreen(
                             chatSearch.onRows(builtRows)
                             // [T-port-fold-tools] Fold runs of consecutive tool
                             // calls into "Ran N tools" rows. Off: the same list.
+                            // [T-wave-d2-alloc] Previous published rows, kept for
+                            // the key-sequence comparison below (index-map reuse).
+                            val prevFlatItems = flatItems
                             flatItems = toolFold.fold(
                                 builtRows,
                                 msgs,
@@ -4284,7 +4287,9 @@ fun ChatScreen(
                                     listState.firstVisibleItemIndex == 0 &&
                                     listState.firstVisibleItemScrollOffset == 0
                                 val pin = growRevealTracker.onRows(
-                                    flatItems.map { StreamGrowRevealTracker.Row(it.key, it.growOwnerMessageId()) },
+                                    // [T-wave-d2-alloc] Flat-item overload: no
+                                    // per-row Row wrapper list per stream tick.
+                                    flatItems,
                                     live,
                                     pinned,
                                 )
@@ -4302,8 +4307,25 @@ fun ChatScreen(
                             // the leading-item offset from, and a viewport
                             // deep inside one long assistant turn may contain
                             // no user bubble at all.
-                            flatRowIndexByKey.value = buildMap {
-                                flatItems.forEachIndexed { idx, row -> put(row.key, idx) }
+                            // [T-wave-d2-alloc] Rebuild only when the key SEQUENCE
+                            // changed. Pure content ticks (text streaming inside an
+                            // existing paragraph row) republish rows with identical
+                            // keys — the old map is still correct, and skipping the
+                            // assignment also avoids invalidating its readers. The
+                            // comparison is O(rows) string equals (mostly reference
+                            // hits) vs an O(rows) HashMap rebuild + n node
+                            // allocations per tick.
+                            val newRows = flatItems
+                            var sameKeys = prevFlatItems.size == newRows.size
+                            if (sameKeys) {
+                                for (i in newRows.indices) {
+                                    if (prevFlatItems[i].key != newRows[i].key) { sameKeys = false; break }
+                                }
+                            }
+                            if (!sameKeys) {
+                                flatRowIndexByKey.value = buildMap {
+                                    newRows.forEachIndexed { idx, row -> put(row.key, idx) }
+                                }
                             }
                             com.openminis.app.diagnostics.StreamJitterProbe.flatten(
                                 ms = (System.nanoTime() - tickStartNs) / 1_000_000,
@@ -5097,22 +5119,36 @@ fun ChatScreen(
                             } // close UserBubble SideEffect + UserMessageBubble block
                             is FlatChatItem.AssistantHeader -> {
                                 // Lucia wave 8.6: метка времени в строке имени — «[21:01] Люся».
-                                val m = messages.firstOrNull { it.id == item.messageId }
+                                // [T-wave-d2-alloc] O(1) cached lookups (was an O(n)
+                                // firstOrNull per header per stream tick); the stamp
+                                // string is remembered so SimpleDateFormat/Date don't
+                                // re-run every tick for an unchanged timestamp.
+                                val m = MessageStamp.messageOf(messages, item.messageId)
                                 val t = m?.createdAt ?: m?.completedAt
-                                val stamp = if (t != null && t > 0L) MessageStamp.format(
-                                    t,
-                                    MessageStamp.isFirstOfDay(
-                                        t, MessageStamp.prevOf(messages, item.messageId)
-                                    ),
-                                ) else null
+                                val stamp = if (t != null && t > 0L) {
+                                    val prev = MessageStamp.prevOf(messages, item.messageId)
+                                    remember(t, prev) {
+                                        MessageStamp.format(t, MessageStamp.isFirstOfDay(t, prev))
+                                    }
+                                } else null
                                 if (MessageOrigin.selfInitiated(messages, item.messageId)) {
                                     SelfInitiatedBadge()
                                 }
                                 AssistantHeader(stamp = stamp)
                             }
-                            is FlatChatItem.AssistantText -> BoundsTrackedBlock(
+                            is FlatChatItem.AssistantText -> {
+                                // [T-wave-d2-alloc] Key strings + TextShardId are
+                                // pure functions of stable ids — build once per
+                                // row instead of per recomposition (the live row
+                                // recomposes on every stream tick).
+                                val slotKey = remember(item.messageId, item.block.id) { "text:${item.block.id}" }
+                                val guardKey = remember(item.messageId, item.block.id) { "text:${item.messageId}:${item.block.id}" }
+                                val shardId = remember(item.messageId, item.block.id) {
+                                    TextShardId(messageId = item.messageId, shardId = "text:${item.block.id}")
+                                }
+                                BoundsTrackedBlock(
                                 messageId = item.messageId,
-                                slotKey = "text:${item.block.id}",
+                                slotKey = slotKey,
                                 markdown = item.messageMarkdown,
                             ) {
                                 // [T-listen-gutter-button] Right-gutter Listen button.
@@ -5128,7 +5164,7 @@ fun ChatScreen(
                                 LargeContentGuard(
                                     content = item.block.content,
                                     isStreaming = item.isStreaming,
-                                    stableKey = "text:${item.messageId}:${item.block.id}",
+                                    stableKey = guardKey,
                                 ) {
                                     SideEffect {
                                         selectionController.rememberMessageMarkdown(item.messageId, item.messageMarkdown)
@@ -5136,17 +5172,30 @@ fun ChatScreen(
                                     StreamingMarkdownText(
                                         content = item.block.content,
                                         isStreaming = item.isStreaming,
-                                        shardId = TextShardId(
-                                            messageId = item.messageId,
-                                            shardId = "text:${item.block.id}",
-                                        ),
+                                        shardId = shardId,
                                     )
                                 }
                                 } // AssistantListenGutter
                             }
-                            is FlatChatItem.AssistantMarkdownBlock -> BoundsTrackedBlock(
+                            }
+                            is FlatChatItem.AssistantMarkdownBlock -> {
+                                // [T-wave-d2-alloc] Same once-per-row key/shard
+                                // memoization as AssistantText above.
+                                val slotKey = remember(item.messageId, item.parentBlockId, item.blockIndex) {
+                                    "mdblock:${item.parentBlockId}:${item.blockIndex}"
+                                }
+                                val guardKey = remember(item.messageId, item.parentBlockId, item.blockIndex) {
+                                    "mdblock:${item.messageId}:${item.parentBlockId}:${item.blockIndex}"
+                                }
+                                val shardId = remember(item.messageId, item.parentBlockId, item.blockIndex) {
+                                    TextShardId(
+                                        messageId = item.messageId,
+                                        shardId = "mdblock:${item.parentBlockId}:${item.blockIndex}",
+                                    )
+                                }
+                                BoundsTrackedBlock(
                                 messageId = item.messageId,
-                                slotKey = "mdblock:${item.parentBlockId}:${item.blockIndex}",
+                                slotKey = slotKey,
                                 markdown = item.messageMarkdown,
                             ) {
                                 // [T-listen-gutter-button] One Listen button per
@@ -5169,7 +5218,7 @@ fun ChatScreen(
                                 LargeContentGuard(
                                     content = item.rawText,
                                     isStreaming = item.isStreaming,
-                                    stableKey = "mdblock:${item.messageId}:${item.parentBlockId}:${item.blockIndex}",
+                                    stableKey = guardKey,
                                 ) {
                                     SideEffect {
                                         selectionController.rememberMessageMarkdown(item.messageId, item.messageMarkdown)
@@ -5177,14 +5226,12 @@ fun ChatScreen(
                                     MarkdownBlock(
                                         rawText = item.rawText,
                                         isStreaming = item.isStreaming,
-                                        shardId = TextShardId(
-                                            messageId = item.messageId,
-                                            shardId = "mdblock:${item.parentBlockId}:${item.blockIndex}",
-                                        ),
+                                        shardId = shardId,
                                     )
                                 }
                                 }
                                 } // AssistantListenGutter
+                            }
                             }
                             is FlatChatItem.AssistantThinking -> {
                                 // T300: hide Deep Thinking block when the user

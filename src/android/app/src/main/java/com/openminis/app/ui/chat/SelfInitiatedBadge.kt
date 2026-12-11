@@ -27,7 +27,10 @@ object MessageOrigin {
 
     /** True when the nearest preceding user turn was a scheduled fire. */
     fun selfInitiated(messages: List<ChatMessage>, assistantId: String): Boolean {
-        val idx = messages.indexOfFirst { it.id == assistantId }
+        // [T-wave-d2-alloc] O(1) via the transcript index MessageStamp already
+        // rebuilds once per list instance — was an O(n) indexOfFirst per
+        // visible header per stream tick.
+        val idx = MessageStamp.indexOf(messages, assistantId)
         if (idx < 0) return false
         for (i in idx - 1 downTo 0) {
             val m = messages[i]

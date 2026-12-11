@@ -21,6 +21,13 @@ import androidx.compose.ui.geometry.Rect
  * matches (cross-message selection or a rect that misses everything) the
  * lookup returns null and the caller falls back to the system Copy bar
  * behavior.
+ *
+ * [T-wave-d2-alloc] `onGloballyPositioned` fires on EVERY scroll frame for
+ * every visible tracked row, so the write path must not allocate: entries
+ * are mutable holders updated in place, and the (messageId, slotKey) Pair
+ * key is built once per row by the caller ([BoundsTrackedBlock] remembers
+ * it) instead of per frame. Only the vertical extent is stored — that is
+ * all [markdownAt] ever reads.
  */
 class MessageBoundsRegistry {
     /**
@@ -28,16 +35,45 @@ class MessageBoundsRegistry {
      * multiple LazyColumn items (text block + tool pills + ...) can register
      * each piece independently. The markdown is the message-wide markdown,
      * shared across all of that message's slots.
+     *
+     * Mutable so a scroll frame updates the existing holder instead of
+     * allocating a replacement; never escapes the registry.
      */
-    private data class Entry(val bounds: Rect, val markdown: String)
+    private class Entry(var top: Float, var bottom: Float, var markdown: String)
+
+    // Single insertion-ordered map (same iteration order the previous
+    // Pair-keyed data-class version had) — lookup semantics unchanged.
     private val entries = mutableMapOf<Pair<String, String>, Entry>()
 
+    /** Stable key for a slot; callers remember it once per row. */
+    fun key(messageId: String, slotKey: String): Pair<String, String> = messageId to slotKey
+
     fun put(messageId: String, slotKey: String, bounds: Rect, markdown: String) {
-        entries[messageId to slotKey] = Entry(bounds, markdown)
+        put(messageId to slotKey, bounds.top, bounds.bottom, markdown)
+    }
+
+    /**
+     * Allocation-free hot path: [key] is remembered by the caller, [top]/
+     * [bottom] come from `positionInWindow()` (an Offset value class) plus
+     * the node height — no Rect, no Pair, no Entry churn per scroll frame.
+     */
+    fun put(key: Pair<String, String>, top: Float, bottom: Float, markdown: String) {
+        val existing = entries[key]
+        if (existing == null) {
+            entries[key] = Entry(top, bottom, markdown)
+        } else {
+            existing.top = top
+            existing.bottom = bottom
+            existing.markdown = markdown
+        }
     }
 
     fun remove(messageId: String, slotKey: String) {
         entries.remove(messageId to slotKey)
+    }
+
+    fun remove(key: Pair<String, String>) {
+        entries.remove(key)
     }
 
     /**
@@ -46,7 +82,10 @@ class MessageBoundsRegistry {
      */
     fun markdownAt(rect: Rect): String? {
         val y = (rect.top + rect.bottom) / 2f
-        return entries.values.firstOrNull { y in it.bounds.top..it.bounds.bottom }?.markdown
+        for (entry in entries.values) {
+            if (y >= entry.top && y <= entry.bottom) return entry.markdown
+        }
+        return null
     }
 
     /**
@@ -57,7 +96,10 @@ class MessageBoundsRegistry {
      * the message-wide joined markdown by construction in buildFlatChatItems).
      */
     fun markdownFor(messageId: String): String? {
-        return entries.entries.firstOrNull { it.key.first == messageId }?.value?.markdown
+        for ((key, entry) in entries) {
+            if (key.first == messageId) return entry.markdown
+        }
+        return null
     }
 }
 

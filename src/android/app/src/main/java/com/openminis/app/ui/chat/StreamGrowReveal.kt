@@ -101,6 +101,44 @@ internal class StreamGrowRevealTracker {
             rows.takeLast(added.size).map { it.key } == added.map { it.key }
     }
 
+    /**
+     * [T-wave-d2-alloc] Flat-item overload for the per-flush hot path: the
+     * caller no longer materializes a Row wrapper per flat item (n objects +
+     * n-element list per stream tick on long sessions), and the added-row
+     * checks below run without filter/takeLast/map intermediate lists.
+     * Owner ids are resolved only for the (<= MAX_NEW_ROWS) added rows.
+     * Decision is row-for-row identical to the Row-based overload.
+     */
+    @JvmName("onFlatRows")
+    fun onRows(rows: List<FlatChatItem>, liveMessageId: String?, pinned: Boolean): Boolean {
+        val before = previousKeys
+        val newestBefore = previousNewestKey
+        val keys = HashSet<String>(rows.size * 2)
+        for (r in rows) keys.add(r.key)
+        previousKeys = keys
+        previousNewestKey = rows.lastOrNull()?.key
+        if (liveMessageId == null || before == null || !pinned) return false
+
+        var addedCount = 0
+        for (r in rows) {
+            if (r.key !in before) {
+                addedCount++
+                if (addedCount > MAX_NEW_ROWS) return false
+            }
+        }
+        if (addedCount == 0) return false
+        if (newestBefore == null || newestBefore !in keys) return false
+        // The added rows must be exactly the trailing addedCount rows (in
+        // order), and each must belong to the live reply — same test as
+        // takeLast(added.size).keys == added.keys && added.all { owner == live }.
+        for (i in rows.size - addedCount until rows.size) {
+            val r = rows[i]
+            if (r.key in before) return false
+            if (r.growOwnerMessageId() != liveMessageId) return false
+        }
+        return true
+    }
+
     companion object {
         const val MAX_NEW_ROWS = 3
     }

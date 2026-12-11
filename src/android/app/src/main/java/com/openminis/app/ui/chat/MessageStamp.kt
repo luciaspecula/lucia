@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -31,34 +30,66 @@ object MessageStamp {
 
 
     /**
-     * Previous message's stamp, without an O(n) scan per row: the map is built
-     * once per list instance and reused while the transcript recomposes.
+     * Previous message's stamp and id→position lookups, without an O(n) scan
+     * per row: one immutable snapshot per list instance, rebuilt only when the
+     * transcript list identity changes. A single holder (instead of separate
+     * volatile fields) also removes the torn-read window between the cached
+     * list and the cached maps.
      */
-    @Volatile private var cachedList: List<ChatMessage>? = null
-    @Volatile private var cachedPrev: Map<String, Long> = emptyMap()
+    private class Cache(
+        val list: List<ChatMessage>,
+        val prev: Map<String, Long>,
+        val indexById: Map<String, Int>,
+    )
+
+    @Volatile private var cache: Cache? = null
+
+    private fun cacheFor(messages: List<ChatMessage>): Cache {
+        val c = cache
+        if (c != null && c.list === messages) return c
+        val prev = HashMap<String, Long>(messages.size * 2)
+        val index = HashMap<String, Int>(messages.size * 2)
+        var last: Long? = null
+        for ((i, msg) in messages.withIndex()) {
+            val t = msg.createdAt ?: msg.completedAt
+            if (t != null) { prev[msg.id] = last ?: 0L; last = t }
+            index[msg.id] = i
+        }
+        val nc = Cache(messages, prev, index)
+        cache = nc
+        return nc
+    }
 
     fun prevOf(messages: List<ChatMessage>, id: String): Long? {
-        if (cachedList !== messages) {
-            val m = HashMap<String, Long>(messages.size * 2)
-            var last: Long? = null
-            for (msg in messages) {
-                val t = msg.createdAt ?: msg.completedAt
-                if (t != null) { m[msg.id] = last ?: 0L; last = t }
-            }
-            cachedPrev = m
-            cachedList = messages
-        }
-        val v = cachedPrev[id] ?: return null
+        val v = cacheFor(messages).prev[id] ?: return null
         return if (v == 0L) null else v
+    }
+
+    /** O(1) id→message lookup for row renderers (was a per-row firstOrNull scan). */
+    fun messageOf(messages: List<ChatMessage>, id: String): ChatMessage? {
+        val i = cacheFor(messages).indexById[id] ?: return null
+        return messages.getOrNull(i)
+    }
+
+    /** O(1) id→index lookup; -1 when absent (same contract as indexOfFirst). */
+    fun indexOf(messages: List<ChatMessage>, id: String): Int =
+        cacheFor(messages).indexById[id] ?: -1
+
+    /**
+     * Local calendar day bucket. Same instant→day mapping a Calendar's
+     * (YEAR, DAY_OF_YEAR) pair gives, without allocating two Calendar
+     * instances per call — this runs per visible header per stream tick.
+     * getOffset(millis) keeps DST transitions on the correct side.
+     */
+    private fun localDay(millis: Long): Long {
+        val offset = java.util.TimeZone.getDefault().getOffset(millis)
+        return Math.floorDiv(millis + offset, 86_400_000L)
     }
 
     /** True when [prev] is missing or falls on another calendar day. */
     fun isFirstOfDay(millis: Long, prev: Long?): Boolean {
         if (prev == null) return true
-        val a = Calendar.getInstance().apply { timeInMillis = millis }
-        val b = Calendar.getInstance().apply { timeInMillis = prev }
-        return a.get(Calendar.YEAR) != b.get(Calendar.YEAR) ||
-            a.get(Calendar.DAY_OF_YEAR) != b.get(Calendar.DAY_OF_YEAR)
+        return localDay(millis) != localDay(prev)
     }
 }
 
