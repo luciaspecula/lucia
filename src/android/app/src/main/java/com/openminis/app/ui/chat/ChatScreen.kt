@@ -3098,16 +3098,10 @@ fun ChatScreen(
                                         .clickable { showStateNow = true }
                                         .padding(2.dp),
                                 )
-                                // [T-sched-header-clock] The scheduled-task
-                                // countdown as a small amber clock beside the
-                                // title / state icon (was a big pill under the
-                                // bar). [T-port-sched-pill-visible] The REAL
-                                // session id, read when it composes: a new chat
-                                // opens as a "__new__…" draft and gets its id on
-                                // the first message, while `sessionId` here
-                                // stays the draft id. Emits nothing when no run
-                                // is pending, so it takes no space.
-                                ScheduledTaskPill(currentSessionId = { viewModel.currentSessionId })
+                                // [T-chat-no-sched-pill] Денис 11.12: капсулу-таймер
+                                // из чата убрать совсем — на главной есть значок
+                                // таймеров, его достаточно. Живой счётчик здесь
+                                // молча ничего не выводит (см. журнал решений).
                             }
                             if (showStateNow) {
                                 StateNowDialog(onDismiss = { showStateNow = false })
