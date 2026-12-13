@@ -79,7 +79,7 @@ class FgsStartGuardTest {
         val tracker = ProductionSources.read("service/SessionActivityTracker.kt")
         assertEquals(
             "both start paths dispatch through dispatchStart",
-            2, Regex("serviceWanted = true\\s+dispatchStart\\(context\\)").findAll(tracker).count(),
+            2, Regex("serviceWanted = true\\s+(?://[^\\n]*\\n\\s*)*dispatchStart\\(context\\)").findAll(tracker).count(),
         )
         assertFalse(tracker.contains("AgentForegroundService.startService(\n                context,\n                sessionCountForNotification(),\n                statusForNotification(),\n            )\n        }\n    }\n\n    private fun updateService"))
         val dispatch = tracker.substringAfter("private fun dispatchStart(context: Context) {").substringBefore("\n    }\n")

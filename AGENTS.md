@@ -36,6 +36,9 @@ APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`.
 Baseline (снят 11.12.2026): **76 падений, все предсуществующие** — CtxFixJWireShaTest 33,
 CtxScenarioTest 32, ImageRealFactsTest 4, CtxSupplementTest 3, RoboScenarioTest 2,
 ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исходником), NewLimitsTest 1.
+Исправлены 13.12 (устаревшие проверки текста исходников после чужих правок):
+`ScheduledActiveSessionTest` — искал `rescheduleNext(taskId)`, а в коде появился второй аргумент `slot`;
+`FgsStartGuardTest` — между `serviceWanted = true` и `dispatchStart` встал комментарий коалесинга.
 Новое покрытие — 83 теста в 7 классах, зелёные. Регрессом считать только то, чего не было
 в этом списке.
 
