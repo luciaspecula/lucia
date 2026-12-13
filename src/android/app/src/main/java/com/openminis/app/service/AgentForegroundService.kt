@@ -1298,7 +1298,16 @@ class AgentForegroundService : Service() {
      */
     private fun foregroundTypes(): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
-        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        // [T-android-fgs-special-use] mediaPlayback без реального
+        // воспроизведения OEM-прошивки (nubia/MyOS и др.) считают
+        // злоупотреблением и режут процесс. С Android 14 правильный тип для
+        // «фоновой работы агента» — specialUse с пояснением в манифесте;
+        // на 10–13 specialUse ещё не существует, там остаёмся на mediaPlayback.
+        var type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        }
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {

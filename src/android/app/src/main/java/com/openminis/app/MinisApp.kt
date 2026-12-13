@@ -1283,6 +1283,19 @@ class MinisApp : Application(), ImageLoaderFactory {
         runCatching { com.openminis.app.ui.markdown.KaTeXRendererCache.evictAll() }
             .onFailure { Log.w("MinisApp", "KaTeXRendererCache.evictAll failed: ${it.message}") }
 
+        // [T-android-trimmemory-onnx] An idle embedding session is a native
+        // allocation (session + weights, tens of MB) that is recreated on the
+        // next recall. closeIdle() retires only a slot nobody holds — a recall
+        // in flight is left alone.
+        runCatching { com.openminis.app.embed.EmbeddingEngineCache.closeIdle() }
+            .onFailure { Log.w("MinisApp", "EmbeddingEngineCache.closeIdle failed: ${it.message}") }
+
+        // [T-android-trimmemory-images] Decoded image bitmaps are the other big
+        // native pool; each one is re-decoded on demand, so dropping them is
+        // free apart from a re-decode.
+        runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+            .onFailure { Log.w("MinisApp", "Coil memoryCache clear failed: ${it.message}") }
+
         // [T-android-browser-global-tab-cap] Browser tabs are the largest
         // reclaimable allocation in the process — each is an out-of-process
         // WebView renderer — so they go at the same staged threshold as the

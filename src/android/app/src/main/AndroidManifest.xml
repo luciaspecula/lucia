@@ -20,6 +20,9 @@
          policy, not an OS runtime check, and Minis ships as a sideload.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- [T-android-fgs-special-use] Android 14+: agent FGS runs as specialUse
+         (the honest type for "background agent work"), see the service entry. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Lucia: the agent uses its camera and microphone while the screen is off.
          Android hands those to a foreground service only if it declares the
          matching type, and only if the matching runtime permission is granted. -->
@@ -498,10 +501,20 @@
         <!-- T-android-fgs-timeout-crash: type=mediaPlayback to escape the
              dataSync 6h cap. See FOREGROUND_SERVICE_MEDIA_PLAYBACK
              permission comment above. -->
+        <!-- [T-android-fgs-special-use] specialUse с 14-й: mediaPlayback без
+             настоящего воспроизведения OEM-прошивки (nubia/MyOS) режут как
+             злоупотребление. [T-android-fgs-stop-with-task] stopWithTask="false"
+             — свайп приложения из недавних не должен убивать сервис и процесс. -->
         <service
             android:name=".service.AgentForegroundService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback|camera|microphone" />
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse|camera|microphone">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="agent loop and scheduled tasks: runs shell tools, background
+                    model calls and timers between user sessions" />
+        </service>
 
         <!-- [T-android-backup-fgs] Keeps a running backup alive in the
              background (progress notification + wake lock). Started by
