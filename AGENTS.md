@@ -38,7 +38,7 @@ CtxScenarioTest 32, ImageRealFactsTest 4, CtxSupplementTest 3, RoboScenarioTest 
 ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исходником), NewLimitsTest 1.
 Исправлены 13.12 (устаревшие проверки текста исходников после чужих правок):
 `ScheduledActiveSessionTest` — искал `rescheduleNext(taskId)`, а в коде появился второй аргумент `slot`;
-`FgsStartGuardTest` — между `serviceWanted = true` и `dispatchStart` встал комментарий коалесинга.
+`FgsStartGuardTest` — между `serviceWanted = true` и `dispatchStart` встал код коалесинга обновлений.
 Новое покрытие — 83 теста в 7 классах, зелёные. Регрессом считать только то, чего не было
 в этом списке.
 
