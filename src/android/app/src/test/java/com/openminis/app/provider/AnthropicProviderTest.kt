@@ -633,6 +633,12 @@ class AnthropicProviderTest {
         // mimicry beta set must NOT carry `redact-thinking-2026-02-12`; with it,
         // the server blanks thinking text (signature only) even though the model
         // reasons. Omitting it == showThinkingSummaries:true.
+        // Sign-in through Claude Code is not configured in this fork: the
+        // OAuth path throws by design, so there is nothing here to verify.
+        org.junit.Assume.assumeTrue(
+            "ANTHROPIC_OAUTH_IDENTIFIER_PROMPT is not configured",
+            com.openminis.app.BuildConfig.ANTHROPIC_OAUTH_IDENTIFIER_PROMPT.isNotEmpty(),
+        )
         val oauthProvider = AnthropicProvider(
             apiKey = "test-oauth-token",
             model = LLMModel.claudeSonnet5,
