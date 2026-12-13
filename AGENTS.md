@@ -76,3 +76,10 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
 `versionCode = N`, `versionName = "1.15"`, имя файла — `lucia-debug-N.apk`.
 Перед сборкой: `tools/bump-version.sh` (увеличит N и напечатает имя APK).
 Не править `versionCode` в `build.gradle.kts` руками — иначе установщик и имя файла расходятся.
+
+## nf-check — детектор «сделано, но недостижимо»
+`python3 tools/nf-check.py --repo . [--json out.json] [--only Z01,Z03]`
+Коды: Z01 тест без проверок, Z02 тест читает исходник, Z03 маршрут-сирота,
+Z04 лист настроек на несуществующий маршрут, Z05 ключи строк, Z06 мёртвый класс.
+Z02/Z05 — info (долг унаследованного кода), остальные — warn. Правила и чек-лист —
+в скилле `integral-tests`.
