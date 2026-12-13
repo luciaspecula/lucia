@@ -10,7 +10,8 @@ if [ "$1" = "--no-bump" ]; then
   next=$cur
 else
   next=$((cur + 1))
-  sed -i "s/^build=.*/build=$next/" "$F"
+  # Переносимо: BSD sed (macOS) требует `-i ''`, GNU — без него.
+  sed "s/^build=.*/build=$next/" "$F" > "$F.tmp" && mv "$F.tmp" "$F"
 fi
 echo "build=$next"
 echo "APK: lucia-debug-$next.apk"
