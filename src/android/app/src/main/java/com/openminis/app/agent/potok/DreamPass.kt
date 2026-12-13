@@ -16,6 +16,11 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import com.openminis.app.scheduled.ScheduledRepeatMode
+import com.openminis.app.scheduled.ScheduledTargetMode
+import com.openminis.app.scheduled.ScheduledTask
+import com.openminis.app.scheduled.ScheduledTaskManager
+import com.openminis.app.scheduled.ScheduledTriggerKind
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -44,6 +49,11 @@ object DreamPass {
     private const val KEY_MODEL = "dream_model"
     private const val KEY_LAST_ATTEMPT = "dream_last_attempt_day"
     private const val KEY_LAST_ATTEMPT_MS = "dream_last_attempt_ms"
+    private const val KEY_ATTEMPTS = "dream_attempt_count"
+    /** [T-lucia-dream-retry] Три честные попытки в сутки, потом сказать Денису. */
+    private const val MAX_ATTEMPTS = 3
+    /** Пауза между попытками: 10 минут, чтобы не долбить модель подряд. */
+    private const val RETRY_COOLDOWN_MS = 10L * 60_000L
     private const val DEFAULT_TIME = "04:30"
     private const val DEFAULT_MODEL = "598730c2-d419-4f36-9742-047d1d60fbc1/glm-5.4"
     private const val SOURCE_PREFIX = "dream-"
@@ -125,16 +135,59 @@ object DreamPass {
         val p = prefs(app)
         synchronized(LOCK) {
             val today = dayOf(nowMs)
-            val cal = Calendar.getInstance()
-            cal.timeInMillis = nowMs
-            cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
-            if (p.getString(KEY_LAST_ATTEMPT, null) == today &&
-                p.getLong(KEY_LAST_ATTEMPT_MS, 0L) >= cal.timeInMillis
-            ) return false
-            p.edit().putString(KEY_LAST_ATTEMPT, today).putLong(KEY_LAST_ATTEMPT_MS, nowMs).apply()
+            val sameDay = p.getString(KEY_LAST_ATTEMPT, null) == today
+            val attempts = if (sameDay) p.getInt(KEY_ATTEMPTS, 0) else 0
+            val lastMs = if (sameDay) p.getLong(KEY_LAST_ATTEMPT_MS, 0L) else 0L
+            if (attempts >= MAX_ATTEMPTS) return false
+            if (lastMs > 0L && nowMs - lastMs < RETRY_COOLDOWN_MS) return false
+            p.edit()
+                .putString(KEY_LAST_ATTEMPT, today)
+                .putLong(KEY_LAST_ATTEMPT_MS, nowMs)
+                .putInt(KEY_ATTEMPTS, attempts + 1)
+                .apply()
             return true
         }
+    }
+
+    /** Сколько попыток уже сделано сегодня (для лога и для сообщения о сбое). */
+    private fun attemptsToday(app: Context, nowMs: Long): Int {
+        val p = prefs(app)
+        return if (p.getString(KEY_LAST_ATTEMPT, null) == dayOf(nowMs)) p.getInt(KEY_ATTEMPTS, 0) else 0
+    }
+
+    /**
+     * [T-lucia-dream-retry] Все три попытки сорвались — сказать Денису, а не
+     * молчать. Одноразовая задача в его чат: один короткий модельный ход,
+     * причина уже вписана в промпт, инструменты не нужны.
+     */
+    private fun reportFailure(app: Context, reason: String, nowMs: Long) {
+        val shown = reason.replace('\n', ' ').take(200)
+        trace(app, "попытки исчерпаны", "$MAX_ATTEMPTS/$MAX_ATTEMPTS — $shown")
+        runCatching {
+            val cal = Calendar.getInstance()
+            val task = ScheduledTask(
+                label = "Сон: не собрался",
+                timeOfDayHour = cal.get(Calendar.HOUR_OF_DAY),
+                timeOfDayMinute = cal.get(Calendar.MINUTE),
+                repeatMode = ScheduledRepeatMode.ONCE,
+                prompt = "Служебное: сон за прошлую ночь не собрался после $MAX_ATTEMPTS попыток. " +
+                    "Причина: $shown. Скажи Денису коротко и по-человечески (1-2 предложения): сна сегодня нет, " +
+                    "вот почему, и что с этим делать, если причина повторяемая. Не выдумывай деталей, " +
+                    "не упоминай влечения и механику. Без драмы.",
+                targetMode = ScheduledTargetMode.AppendToSession(PotokInitiative.MAIN_CHAT),
+                triggerKind = ScheduledTriggerKind.AFTER,
+                delaySec = 60L,
+                anchorMs = System.currentTimeMillis(),
+            )
+            ScheduledTaskManager(app).create(task)
+        }.onFailure { trace(app, "не смогла сообщить", describe(it)) }
+    }
+
+    /** Сорвавшаяся попытка: посчитать и, если это была третья, сказать Денису. */
+    private fun onAttemptFailed(app: Context, reason: String, nowMs: Long) {
+        val n = attemptsToday(app, nowMs)
+        trace(app, "попытка $n/$MAX_ATTEMPTS не удалась", reason)
+        if (n >= MAX_ATTEMPTS) reportFailure(app, reason, nowMs)
     }
 
     // ---- Прогон ---------------------------------------------------------------
@@ -172,7 +225,7 @@ object DreamPass {
             }
             val body = clean(raw)
             if (body.length < MIN_BODY_CHARS) {
-                trace(app, "ошибка", "пустой или слишком короткий ответ (${body.length})")
+                onAttemptFailed(app, "пустой или слишком короткий ответ (${body.length})", nowMs)
                 return@withContext
             }
             val id = DiaryStore(app).add(
@@ -183,11 +236,14 @@ object DreamPass {
             )
             trace(app, "записан", "id $id, ${body.length} символов")
         } catch (e: TimeoutCancellationException) {
-            trace(app, "ошибка", "таймаут ${MAX_CALL_MS / 1000}с")
+            onAttemptFailed(app, "таймаут ${MAX_CALL_MS / 1000}с", nowMs)
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // [T-lucia-dream-retry] Приложение ушло в фон — это тоже попытка,
+            // и она должна быть видна: раньше отмена проходила молча.
+            onAttemptFailed(app, "прервано: приложение ушло в фон", nowMs)
             throw e
         } catch (t: Throwable) {
-            trace(app, "ошибка", describe(t))
+            onAttemptFailed(app, describe(t), nowMs)
         }
     }
 
