@@ -49,6 +49,12 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
 5. Секреты не логировать; в архиве ошибок маскирование обязательно (PEM — первым правилом).
 
 ## Грабли
+- **FGS с типом microphone из фона** (Android 14+, nubia NX721J, падения 12.12 и 13.12,
+  `AgentForegroundService.onStartCommand`): `RECORD_AUDIO` выдан, но приложение не в
+  «eligible state» → `startForeground` с типом microphone кидает `SecurityException`, и
+  процесс умирал. Правило: любой `startForeground` в сервисе идёт через
+  `promoteToForeground()` — при отказе повторить базовым типом (specialUse/mediaPlayback),
+  microphone/camera — только когда платформа их принимает.
 - `kt_parse.py` (tree-sitter) даёт ложные срабатывания: `ChatViewModel` (~106, switch-model),
   `CameraOffloadHandler` (~267), `BackupRunController:483`, `PromptBoostScreen:1/101`.
 - Имена JVM-методов не могут содержать `.` — backtick-имена тестов с «0..1» не компилируются.

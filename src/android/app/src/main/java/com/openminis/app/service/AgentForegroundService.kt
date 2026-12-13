@@ -346,15 +346,7 @@ class AgentForegroundService : Service() {
                     .setSmallIcon(android.R.drawable.stat_sys_warning)
                     .setOngoing(false)
                     .build()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        stub,
-                        foregroundTypes(),
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, stub)
-                }
+                promoteToForeground(stub)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                 } else {
@@ -400,15 +392,7 @@ class AgentForegroundService : Service() {
             Log.d(TAG, "start with nothing to run — satisfying the FG contract, then stopping")
             try {
                 val stub = buildNotification(0, "Idle")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(
-                        NOTIFICATION_ID,
-                        stub,
-                        foregroundTypes(),
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, stub)
-                }
+                promoteToForeground(stub)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                 } else {
@@ -447,15 +431,7 @@ class AgentForegroundService : Service() {
 
         val notification = buildNotification(sessionCount, toolStatus)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                foregroundTypes()
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        promoteToForeground(notification)
         ensureChipTicker()
 
         return START_STICKY
@@ -512,16 +488,52 @@ class AgentForegroundService : Service() {
             SessionActivityTracker.sessionCountForNotification(),
             SessionActivityTracker.statusForNotification(),
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                foregroundTypes(),
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            promoteToForeground(notification)
+        } catch (t: Throwable) {
+            Log.w(TAG, "onTaskRemoved re-anchor failed: ${t.message}")
         }
     }
+
+    /**
+     * [T-fgs-microphone-ineligible] Promote with the mask [foregroundTypes]
+     * composed, and fall back when the platform refuses it.
+     *
+     * Three crashes on nubia NX721J (12.12 19:46, 13.12 16:01 and 16:31, builds
+     * 43 and 44): RECORD_AUDIO was granted, so the mask included microphone,
+     * but the service was started while the app was not in an "eligible state"
+     * for a while-in-use permission. Android 14+ then throws SecurityException
+     * from startForeground — and that took the whole process down, exactly
+     * what the mask was written to prevent. A permission grant alone is not
+     * enough; only the platform knows whether it will accept the type.
+     *
+     * So: ask for everything, and on refusal ask again for the base type only
+     * (specialUse / mediaPlayback). Camera and microphone captures fail
+     * gracefully on their own; losing the agent loop must not.
+     */
+    private fun promoteToForeground(notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification)
+            return
+        }
+        val full = foregroundTypes()
+        try {
+            startForeground(NOTIFICATION_ID, notification, full)
+        } catch (e: SecurityException) {
+            val base = baseForegroundType()
+            Log.w(TAG, "startForeground refused type mask=$full (${e.message}); retrying with base type $base")
+            if (base == full) throw e
+            startForeground(NOTIFICATION_ID, notification, base)
+        }
+    }
+
+    /** The part of [foregroundTypes] that needs no while-in-use permission. */
+    private fun baseForegroundType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        }
 
     // [T-android-overlay-landscape-width-rotation-drift] A Service receives
     // raw configuration changes regardless of any manifest configChanges
@@ -1303,11 +1315,7 @@ class AgentForegroundService : Service() {
         // злоупотреблением и режут процесс. С Android 14 правильный тип для
         // «фоновой работы агента» — specialUse с пояснением в манифесте;
         // на 10–13 specialUse ещё не существует, там остаёмся на mediaPlayback.
-        var type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        } else {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        }
+        var type = baseForegroundType()
         if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
