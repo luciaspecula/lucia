@@ -15,17 +15,45 @@ import com.openminis.app.data.model.AgentContentPart
  */
 object SilentTurn {
 
-    /** Маркеры молчания. Регистр и обрамляющие пробелы не важны. */
+    /** Маркеры молчания. Регистр, markdown и пунктуация не важны. */
     private val MARKERS = setOf("no_reply", "noreply", "silence", "тишина")
 
+    /**
+     * Приводит текст к «голому» виду: без markdown-обвязки, кавычек, ведущих
+     * точек и хвостовой пунктуации.
+     *
+     * [T-no-reply-hardening] Причина: модель писала `NO_REPLY.`, `**NO_REPLY**`,
+     * `"NO_REPLY"`, `> NO_REPLY` — ни один вариант не совпадал с точным
+     * «no_reply», и маркер попадал в ленту как сообщение.
+     */
+    private fun bare(text: String): String = text.trim()
+        .trim('`', '*', '_', '~', '"', '\'', '«', '»', '“', '”', '‘', '’', '>', ' ')
+        .trimEnd('.', '!', '?', '…', ',', ';', ':')
+        .trim()
+        .lowercase()
+
     fun isMarker(text: String): Boolean {
-        // [A2-no-reply] Служебная точка-префикс (".NO_REPLY") — тот же маркер:
-        // фоновые ходы иногда пишут его с ведущей точкой, и он проскальзывал
-        // в ленту как видимый текст. Снимаем её, как и backtick-обрамление.
-        val t = text.trim().lowercase().removeSurrounding("`").trim()
-            .removePrefix(".").trim()
-        return t in MARKERS
+        val t = bare(text)
+        if (t.isEmpty()) return false
+        if (t in MARKERS) return true
+        // Несколько маркеров подряд («NO_REPLY. NO_REPLY») — тоже тишина.
+        // Токены режем по любому небуквенному разделителю, сохраняя «_».
+        val tokens = t.split(Regex("[^\\p{L}\\p{N}_]+")).filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return false
+        return tokens.all { tok -> MARKERS.any { it == tok || it.replace("_", "") == tok.replace("_", "") } }
     }
+
+    /**
+     * Тот же набор частей, но без текстовых частей, которые целиком являются
+     * маркером молчания.
+     *
+     * [T-no-reply-with-tools] Раньше маркер вычищался только когда ход ЦЕЛИКОМ
+     * тихий (без инструментов). Если агент сначала вызывал инструменты, а
+     * потом писал `NO_REPLY`, текст попадал в базу и был виден после перезахода
+     * в чат — в живом баббле его гасил отдельный фильтр, а в БД — никто.
+     */
+    fun withoutMarkers(parts: List<AgentContentPart>): List<AgentContentPart> =
+        parts.filterNot { it is AgentContentPart.Text && isMarker(it.text) }
 
     /**
      * Ход тихий, если в нём нет работы (инструментов, картинок) и весь текст —

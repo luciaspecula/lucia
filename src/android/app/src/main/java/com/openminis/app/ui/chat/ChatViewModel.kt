@@ -16336,11 +16336,17 @@ class ChatViewModel(
         // поднимаем уведомление и не считаем непрочитанным. Ход состоялся
         // (инструменты, память), но говорить агент решил нечего.
         if (com.openminis.app.agent.SilentTurn.isSilent(parts)) return null
+        // [T-no-reply-with-tools] Ход с инструментами не «тихий» целиком, но
+        // текст-маркер в нём служебный: выкидываем его из того, что уходит в
+        // базу, иначе после перезахода в чат видно NO_REPLY там, где агент
+        // просто что-то сделал и решил не рассказывать.
+        val cleanParts = com.openminis.app.agent.SilentTurn.withoutMarkers(parts)
+        if (cleanParts.isEmpty()) return null
         // [Lucia] Осознанное молчание: агент объявил решение через minis-silence.
         // Работает и когда в ходу были инструменты — сделала и решила не рассказывать.
         com.openminis.app.agent.SilenceDecision.init(context.applicationContext)
         if (com.openminis.app.agent.SilenceDecision.consume(realSessionId.ifEmpty { sessionId }) != null) return null
-        val partsJson = buildAssistantPartsJson(parts, toolBlockMeta)
+        val partsJson = buildAssistantPartsJson(cleanParts, toolBlockMeta)
         val tokenJson = usage?.let {
             """{"inputTokens":${it.inputTokens},"outputTokens":${it.outputTokens},"cacheCreationTokens":${it.cacheCreationInputTokens ?: 0},"cacheReadTokens":${it.cacheReadInputTokens ?: 0},"latestContextTokens":${it.latestContextTokens},"streamMs":$streamMs${com.openminis.app.usage.StoredUsageJson.extraFields(it)}${calibrationJsonFields()}}"""
         }
