@@ -242,8 +242,20 @@ def check_dead_objects(root: Path):
             corpus.append((p, p.read_text(encoding="utf-8", errors="replace")))
         except Exception:
             pass
+    # [Z06-ServiceLoader] Класс может вызываться не по имени в коде, а по
+    # регистрации: META-INF/services/*, AndroidManifest (provider/service/receiver).
+    # Без этой проверки CrashFileSenderFactory выглядел мёртвым, хотя ACRA его зовёт.
+    registered = ""
+    for svc in (root / KOTLIN).parent.rglob("META-INF/services/*"):
+        if svc.is_file():
+            registered += svc.read_text(encoding="utf-8", errors="replace")
+    for mf in (root / "src/android/app/src/main").rglob("AndroidManifest.xml"):
+        if mf.is_file():
+            registered += mf.read_text(encoding="utf-8", errors="replace")
     for name, owner in names.items():
         if len(name) < 6:
+            continue
+        if name in registered:
             continue
         hit = False
         for p, t in corpus:
