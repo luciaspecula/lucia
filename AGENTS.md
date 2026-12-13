@@ -58,6 +58,9 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
   процесс умирал. Правило: любой `startForeground` в сервисе идёт через
   `promoteToForeground()` — при отказе повторить базовым типом (specialUse/mediaPlayback),
   microphone/camera — только когда платформа их принимает.
+- **Тесты провайдеров**: `provider-customization.properties` на машине сборки нужен (untracked);
+  пустой `ANTHROPIC_OAUTH_IDENTIFIER_PROMPT` не должен ломать запросы по API-ключу.
+  `takeRequest()` в тестах — только с таймаутом: иначе раннее исключение вешает весь прогон.
 - `kt_parse.py` (tree-sitter) даёт ложные срабатывания: `ChatViewModel` (~106, switch-model),
   `CameraOffloadHandler` (~267), `BackupRunController:483`, `PromptBoostScreen:1/101`.
 - Имена JVM-методов не могут содержать `.` — backtick-имена тестов с «0..1» не компилируются.

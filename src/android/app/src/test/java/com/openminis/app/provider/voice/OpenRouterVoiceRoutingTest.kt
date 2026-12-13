@@ -237,7 +237,8 @@ class OpenRouterVoiceRoutingTest {
                 VoiceOutputRequest(input = "hi", model = "fish-audio/s1", voice = voice),
             )
             assertTrue(req.url.toString().endsWith("/api/v1/audio/speech"))
-            assertEquals("https://github.com/OpenMinis/OpenMinis", req.header("HTTP-Referer"))
+            // Attribution follows the fork (every OpenRouter call site carries it).
+            assertEquals("https://github.com/luciaspecula/lucia", req.header("HTTP-Referer"))
             assertEquals("Minis App", req.header("X-Title"))
             assertEquals("Bearer sk-test", req.header("Authorization"))
             val buf = Buffer()

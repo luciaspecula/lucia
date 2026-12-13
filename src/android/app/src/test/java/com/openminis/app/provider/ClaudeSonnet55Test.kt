@@ -119,7 +119,10 @@ class ClaudeSonnet55Test {
                 )
             }
         }
-        return JSONObject(server.takeRequest().body.readUtf8())
+        // With no timeout an early throw in the provider hangs the whole suite.
+        val request = server.takeRequest(10, java.util.concurrent.TimeUnit.SECONDS)
+            ?: error("no request reached the wire for ${model.id} / $level")
+        return JSONObject(request.body.readUtf8())
     }
 
     @Test

@@ -60,8 +60,10 @@ class ImageBudgetCallSiteTest {
         val between = before.substring(bind)
         assertTrue(between.contains("var requestMessages = requestContext.messages"))
         assertEquals(
-            "requestMessages is assigned from the builder, then only from the reminder",
-            listOf("requestContext.messages", "withReminder"),
+            // [T-ctx-meter] The context meter wraps the same list in place; it
+            // never swaps in unbudgeted history.
+            "requestMessages is assigned from the builder, then only from the reminder and the context meter",
+            listOf("requestContext.messages", "withReminder", "injectContextMeter("),
             Regex("""requestMessages = (\S+)""").findAll(between).map { it.groupValues[1] }.toList(),
         )
         assertTrue(between.contains("QueuedCallbackReminder.inject(requestMessages, it.text)"))
