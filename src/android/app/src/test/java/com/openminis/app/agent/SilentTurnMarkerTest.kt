@@ -55,4 +55,16 @@ class SilentTurnMarkerTest {
         )
         assertEquals(2, SilentTurn.withoutMarkers(mixed).size)
     }
+
+    @Test
+    fun `marker prefixes are hidden while the model is still streaming`() {
+        for (t in listOf("NO_", "NO_REP", "NO_REPLY", "**NO_REP", ".NO_")) {
+            assertTrue("'$t' looks like a marker start", SilentTurn.isMarkerPrefix(t))
+        }
+        // Обычный текст, начинающийся с N, прятать нельзя.
+        for (t in listOf("Not sure yet", "Норм, сейчас", "Ничего не нашлось", "N", "NO")) {
+            assertFalse("'$t' is real text", SilentTurn.isMarkerPrefix(t))
+        }
+        assertFalse(SilentTurn.isMarkerPrefix(""))
+    }
 }

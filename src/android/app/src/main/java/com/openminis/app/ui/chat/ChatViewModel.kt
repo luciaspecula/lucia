@@ -15985,11 +15985,17 @@ class ChatViewModel(
 
     private fun updateAssistantMessage(
         id: String,
-        content: String,
+        contentIn: String,
         isStreaming: Boolean,
         toolBlocksIn: List<AssistantBlock>,
         isAwaitingModelResponse: Boolean = false,
     ) {
+        // [T-no-reply-stream] Маркер молчания прячем уже во время стрима: иначе
+        // NO_REPLY мелькает в живом баббле до конца хода. Если в ходу есть
+        // инструменты, текст остаётся (там он может быть осмысленным).
+        val content = if (toolBlocksIn.isEmpty() &&
+            com.openminis.app.agent.SilentTurn.isMarkerPrefix(contentIn)
+        ) "" else contentIn
         val toolBlocks = mergeDelegateOverrides(toolBlocksIn)
         // T-streaming-side-channel: during a live turn, write high-frequency
         // fields into [_streamingById] instead of mutating the canonical
@@ -18348,8 +18354,11 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
                 )
             )
             cleanupPersistJob = viewModelScope.launch(Dispatchers.IO) {
-                val partsJson = buildAssistantPartsJson(parts)
-                chatRepository.appendMessage(activeSessionId, "assistant", partsJson)
+                val cleanParts = com.openminis.app.agent.SilentTurn.withoutMarkers(parts)
+                if (cleanParts.isNotEmpty()) {
+                    val partsJson = buildAssistantPartsJson(cleanParts)
+                    chatRepository.appendMessage(activeSessionId, "assistant", partsJson)
+                }
             }
             // [T-android-group-pause-badge-restamp] A LIVE interruption just
             // happened: this is a real entry into the paused state, so the

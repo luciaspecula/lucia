@@ -44,6 +44,27 @@ object SilentTurn {
     }
 
     /**
+     * [T-no-reply-stream] Текст ещё «в пути»: модель уже начала печатать
+     * маркер, но ход не закончился. Прятать нужно сразу, иначе NO_REPLY
+     * мелькает в живом баббле всё время, пока идёт ответ.
+     *
+     * Осторожно: короткое «n» — тоже префикс «no_reply», поэтому прячем только
+     * когда текст явно похож на маркер (регулярка), а не по любому совпадению.
+     */
+    private val PREFIX_RE = Regex(
+        """^(?:[.`*_>"«\s]*)(?:no_?repl|norepl|silence|тишин|no_r|no_)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun isMarkerPrefix(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return false
+        if (isMarker(t)) return true
+        if (t.length > 24) return false
+        return PREFIX_RE.containsMatchIn(t)
+    }
+
+    /**
      * Тот же набор частей, но без текстовых частей, которые целиком являются
      * маркером молчания.
      *

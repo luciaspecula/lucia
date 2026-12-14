@@ -73,6 +73,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.MarkChatUnread
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Brush
@@ -148,6 +149,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.openminis.app.service.SessionUnreadStore
 import com.openminis.app.service.SessionActivityTracker
 import androidx.compose.runtime.setValue
 import kotlin.math.max
@@ -1314,6 +1316,9 @@ fun SessionListScreen(
                                     onToggleSelect = { viewModel.toggleSelect(it) },
                                     onEnterSelect = { viewModel.enterSelection(it) },
                                     onPinToggle = { viewModel.togglePin(it) },
+                                    onMarkUnread = {
+                                        SessionUnreadStore.markUnread(it)
+                                    },
                                     onEditRequest = { editSession = it },
                                     onExportRequest = { s, fmt ->
                                         exportSession(context, s, chatRepository, scope, fmt)
@@ -2369,6 +2374,9 @@ private fun SessionItemContent(
     // which only flips set membership while ALREADY selecting).
     onEnterSelect: (String) -> Unit,
     onPinToggle: (String) -> Unit,
+    // [T-android-mark-unread] «Отметить как непрочитанное»: ставит точку
+    // непрочитанного на строке, не открывая чат.
+    onMarkUnread: (String) -> Unit,
     onEditRequest: (ChatSessionEntity) -> Unit,
     onExportRequest: (ChatSessionEntity, String) -> Unit,
     onRegenerateTitle: (String) -> Unit,
@@ -2496,6 +2504,17 @@ private fun SessionItemContent(
                     onDismissRequest = { showContextMenu = false },
                     alignEnd = menuAlignEnd,
                 ) {
+                // Mark as unread [T-android-mark-unread]
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sessionlist_mark_unread)) },
+                    onClick = {
+                        showContextMenu = false
+                        onMarkUnread(session.id)
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.MarkChatUnread, contentDescription = null)
+                    },
+                )
                 // Pin / Unpin
                 DropdownMenuItem(
                     text = { Text(stringResource(if (isPinned) R.string.sessionlist_unpin else R.string.sessionlist_pin)) },

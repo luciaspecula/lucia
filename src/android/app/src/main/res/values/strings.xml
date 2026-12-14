@@ -680,6 +680,7 @@
     <string name="sessionlist_rootfs_management">Rootfs Management</string>
     <string name="sessionlist_open_browser">Open Browser</string>
     <string name="sessionlist_browser_settings">Browser Settings</string>
+    <string name="sessionlist_mark_unread">Mark as unread</string>
     <string name="sessionlist_pin">Pin</string>
     <string name="sessionlist_unpin">Unpin</string>
     <string name="sessionlist_export">Export</string>

@@ -600,6 +600,7 @@
     <string name="sessionlist_rootfs_management">Управление Rootfs</string>
     <string name="sessionlist_open_browser">Открыть браузер</string>
     <string name="sessionlist_browser_settings">Настройки браузера</string>
+    <string name="sessionlist_mark_unread">Отметить как непрочитанное</string>
     <string name="sessionlist_pin">Закрепить</string>
     <string name="sessionlist_unpin">Открепить</string>
     <string name="sessionlist_export">Экспорт</string>
