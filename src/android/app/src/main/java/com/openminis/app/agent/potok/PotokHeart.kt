@@ -40,6 +40,16 @@ class PotokHeart(private val context: Context) {
 
     private val fatigueVeto = 0.82
 
+    /** [T-potok-screen-thresholds] Порог срабатывания — читается экраном настроек,
+     *  чтобы под слайдером было видно, где «включится». Логику не меняет. */
+    fun tripOf(channel: Channel): Double = rules[channel]?.trip ?: 1.0
+
+    /** Порог перевзвода канала (ниже него канал снова готов сработать). */
+    fun releaseOf(channel: Channel): Double = rules[channel]?.release ?: 0.0
+
+    /** Уровень усталости, при котором канал не срабатывает вовсе. */
+    val fatigueVetoLevel: Double get() = fatigueVeto
+
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

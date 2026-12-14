@@ -2215,4 +2215,9 @@
         <item quantity="many">%d мин</item>
         <item quantity="other">%d мин</item>
     </plurals>
+    <string name="potok_live_header">Сейчас</string>
+    <string name="potok_live_footer">Живые значения влечений, обновляются раз в две секунды. Число после черты — порог срабатывания.</string>
+    <string name="potok_live_fatigue">Усталость %1$s · при %2$s все влечения замолкают</string>
+    <string name="potok_status_fired">сработало: %1$s при пороге %2$s</string>
+    <string name="potok_status_below">сейчас %1$s · порог %2$s · осталось %3$s</string>
 </resources>

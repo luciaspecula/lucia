@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,9 +29,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
+import com.openminis.app.agent.potok.PotokHeart
 import com.openminis.app.agent.potok.PotokInitiative
 import com.openminis.app.agent.potok.PotokPrefs
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * [E-PotokSettings] Settings › Personality › "Поток": the ten numbers of
@@ -46,6 +49,16 @@ import java.util.Locale
 fun PotokSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var cfg by remember { mutableStateOf(PotokPrefs.get(context)) }
+    // [T-potok-screen-live] Живой снимок влечений: крутишь ручку — сразу видно,
+    // где окажется канал. Обновляем раз в две секунды, пока экран открыт.
+    val heart = remember { PotokHeart(context) }
+    var live by remember { mutableStateOf(snapshotMap(heart)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            live = snapshotMap(heart)
+            delay(2_000L)
+        }
+    }
     var ritualOn by remember { mutableStateOf(PotokInitiative.isEnabled(context)) }
     var intervalMin by remember { mutableStateOf(PotokInitiative.intervalMin(context)) }
 
@@ -77,10 +90,42 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
             PotokPresetRow(cfg = cfg, onPick = ::apply)
         }
 
+        SettingsSection(
+            header = stringResource(R.string.potok_live_header),
+            footer = stringResource(R.string.potok_live_footer),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                for (row in listOf(
+                    PotokHeart.Channel.CURIOSITY to R.string.potok_base_curiosity,
+                    PotokHeart.Channel.SOCIAL to R.string.potok_base_social,
+                    PotokHeart.Channel.UNFINISHED to R.string.potok_base_unfinished,
+                    PotokHeart.Channel.ANXIETY to R.string.potok_base_anxiety,
+                )) {
+                    LiveRow(
+                        label = stringResource(row.second),
+                        value = live[row.first.name.lowercase()] ?: 0.0,
+                        trip = heart.tripOf(row.first),
+                    )
+                }
+                val fatigue = live["fatigue"] ?: 0.0
+                Text(
+                    text = stringResource(
+                        R.string.potok_live_fatigue,
+                        fmt(fatigue),
+                        fmt(heart.fatigueVetoLevel),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+
         SettingsSection(header = stringResource(R.string.potok_advanced_header)) {
             PotokSlider(
                 title = stringResource(R.string.potok_base_curiosity),
                 description = stringResource(R.string.potok_base_curiosity_desc),
+                status = tripStatus(PotokHeart.Channel.CURIOSITY, live["curiosity"] ?: 0.0, heart),
                 value = cfg.baseCuriosity,
                 range = 0.0..PotokPrefs.MAX_BASE_CURIOSITY,
                 onChange = { apply(cfg.copy(baseCuriosity = it)) },
@@ -88,6 +133,7 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
             PotokSlider(
                 title = stringResource(R.string.potok_base_anxiety),
                 description = stringResource(R.string.potok_base_anxiety_desc),
+                status = tripStatus(PotokHeart.Channel.ANXIETY, live["anxiety"] ?: 0.0, heart),
                 value = cfg.baseAnxiety,
                 range = 0.0..1.0,
                 onChange = { apply(cfg.copy(baseAnxiety = it)) },
@@ -95,6 +141,7 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
             PotokSlider(
                 title = stringResource(R.string.potok_base_social),
                 description = stringResource(R.string.potok_base_social_desc),
+                status = tripStatus(PotokHeart.Channel.SOCIAL, live["social"] ?: 0.0, heart),
                 value = cfg.baseSocial,
                 range = 0.0..1.0,
                 onChange = { apply(cfg.copy(baseSocial = it)) },
@@ -102,6 +149,7 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
             PotokSlider(
                 title = stringResource(R.string.potok_base_unfinished),
                 description = stringResource(R.string.potok_base_unfinished_desc),
+                status = tripStatus(PotokHeart.Channel.UNFINISHED, live["unfinished"] ?: 0.0, heart),
                 value = cfg.baseUnfinished,
                 range = 0.0..1.0,
                 onChange = { apply(cfg.copy(baseUnfinished = it)) },
@@ -241,6 +289,54 @@ private fun PotokPresetRow(cfg: PotokPrefs.Config, onPick: (PotokPrefs.Config) -
     }
 }
 
+/** Снимок влечений в виде простой карты — Compose не любит JSONObject как state. */
+private fun snapshotMap(heart: PotokHeart): Map<String, Double> {
+    val json = heart.snapshot()
+    return listOf("curiosity", "anxiety", "social", "unfinished", "fatigue")
+        .associateWith { json.optDouble(it, 0.0) }
+}
+
+private fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
+
+/** Строка под слайдером: где канал сейчас и сколько ему до порога. */
+@Composable
+private fun tripStatus(channel: PotokHeart.Channel, current: Double, heart: PotokHeart): String {
+    val trip = heart.tripOf(channel)
+    return if (current >= trip) {
+        stringResource(R.string.potok_status_fired, fmt(current), fmt(trip))
+    } else {
+        stringResource(R.string.potok_status_below, fmt(current), fmt(trip), fmt(trip - current))
+    }
+}
+
+/** Одна строка живого снимка: название, значение, порог. */
+@Composable
+private fun LiveRow(label: String, value: Double, trip: Double) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = fmt(value),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = if (value >= trip) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = " / ${fmt(trip)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /**
  * A titled slider with a "what it does" line. The value is written when the
  * drag ends, so a sweep across the range is one prefs write, not fifty.
@@ -252,6 +348,7 @@ private fun PotokSlider(
     value: Double,
     range: ClosedFloatingPointRange<Double>,
     onChange: (Double) -> Unit,
+    status: String? = null,
     hours: Boolean = false,
     allowInstant: Boolean = false,
     showDivider: Boolean = true,
@@ -277,6 +374,13 @@ private fun PotokSlider(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (status != null) {
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         var local by remember(value) { mutableStateOf(value.toFloat()) }
         Slider(
