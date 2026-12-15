@@ -1,5 +1,7 @@
 package com.openminis.app.service
 
+import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +21,27 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object SessionUnreadStore {
     private val _ids = MutableStateFlow<Set<String>>(emptySet())
+
+    // [T-android-unread-persist] Денис 14.12: «маркер должен исчезать только
+    // после захода в сам чат». Раньше набор жил только в памяти и пропадал с
+    // перезапуском процесса — непрочитанное чат выглядел прочитанным, хотя его
+    // никто не открывал. Храним id в SharedPreferences и читаем при старте.
+    private const val PREFS = "session_unread"
+    private const val KEY = "ids"
+    private var prefs: SharedPreferences? = null
+
+    /** Вызывается из MinisApp.onCreate — до первого чтения ids. */
+    fun attach(context: Context) {
+        if (prefs != null) return
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs = p
+        val saved = p.getStringSet(KEY, emptySet()).orEmpty()
+        if (saved.isNotEmpty()) _ids.value = saved.toSet()
+    }
+
+    private fun persist(next: Set<String>) {
+        prefs?.edit()?.putStringSet(KEY, next)?.apply()
+    }
 
     /** Session ids carrying the unread dot. */
     val ids: StateFlow<Set<String>> = _ids.asStateFlow()
@@ -52,11 +75,13 @@ object SessionUnreadStore {
     fun markUnread(sessionId: String) {
         if (sessionId.isEmpty() || isViewing(sessionId)) return
         _ids.update { it + sessionId }
+        persist(_ids.value)
     }
 
     fun markRead(sessionId: String) {
         if (sessionId.isEmpty()) return
         _ids.update { it - sessionId }
+        persist(_ids.value)
     }
 
     private inline fun MutableStateFlow<Set<String>>.update(f: (Set<String>) -> Set<String>) {

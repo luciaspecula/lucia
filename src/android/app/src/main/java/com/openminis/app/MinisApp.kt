@@ -923,6 +923,8 @@ class MinisApp : Application(), ImageLoaderFactory {
         // displayed in the session-list cell corner. Init early so the
         // session list can read persisted PAUSED badges on first compose.
         com.openminis.app.service.SessionBadgeStore.init(this)
+        // [T-android-unread-persist] Непрочитанное переживает перезапуск процесса.
+        runCatching { com.openminis.app.service.SessionUnreadStore.attach(this) }
 
         // [T-android-session-paused-badge-hardkill] Reconcile PAUSED badges
         // against the DB's interrupted-session set. The lifecycle-callback push
