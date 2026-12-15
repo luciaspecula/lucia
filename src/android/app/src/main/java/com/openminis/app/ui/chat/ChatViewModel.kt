@@ -15993,9 +15993,11 @@ class ChatViewModel(
         // [T-no-reply-stream] Маркер молчания прячем уже во время стрима: иначе
         // NO_REPLY мелькает в живом баббле до конца хода. Если в ходу есть
         // инструменты, текст остаётся (там он может быть осмысленным).
-        val content = if (toolBlocksIn.isEmpty() &&
-            com.openminis.app.agent.SilentTurn.isMarkerPrefix(contentIn)
-        ) "" else contentIn
+        // [T-no-reply-stream-2] Условие «нет инструментов» снято: ход с
+        // инструментами тоже показывал NO_REPLY в живом баббле, пока модель
+        // дописывала. Текст-маркер прячем всегда, блоки инструментов остаются.
+        val cleaned = com.openminis.app.agent.SilentTurn.stripMarkerLines(contentIn)
+        val content = if (com.openminis.app.agent.SilentTurn.isMarkerPrefix(cleaned)) "" else cleaned
         val toolBlocks = mergeDelegateOverrides(toolBlocksIn)
         // T-streaming-side-channel: during a live turn, write high-frequency
         // fields into [_streamingById] instead of mutating the canonical

@@ -67,4 +67,25 @@ class SilentTurnMarkerTest {
         }
         assertFalse(SilentTurn.isMarkerPrefix(""))
     }
+
+    @Test
+    fun `a marker on its own line inside an answer is dropped`() {
+        assertEquals("Готово.", SilentTurn.stripMarkerLines("Готово.\n\nNO_REPLY"))
+        assertEquals("Готово.", SilentTurn.stripMarkerLines("NO_REPLY\nГотово.\n**NO_REPLY**"))
+        assertEquals("", SilentTurn.stripMarkerLines("NO_REPLY"))
+        assertEquals("Обычный текст.\n\nВторая строка.", SilentTurn.stripMarkerLines("Обычный текст.\n\nВторая строка."))
+    }
+
+    @Test
+    fun `withoutMarkers strips marker lines but keeps the rest`() {
+        val parts = listOf(
+            AgentContentPart.Text("Готово.\nNO_REPLY"),
+            AgentContentPart.ToolUse(id = "t3", name = "shell", input = JSONObject("{}")),
+        )
+        val clean = SilentTurn.withoutMarkers(parts)
+        assertEquals(2, clean.size)
+        assertEquals("Готово.", (clean[0] as AgentContentPart.Text).text)
+        val onlyMarker = SilentTurn.withoutMarkers(listOf(AgentContentPart.Text("NO_REPLY.")))
+        assertTrue(onlyMarker.isEmpty())
+    }
 }

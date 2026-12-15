@@ -64,6 +64,23 @@ object SilentTurn {
         return PREFIX_RE.containsMatchIn(t)
     }
 
+
+    /**
+     * [T-no-reply-line] «Готово.\n\nNO_REPLY»: маркер отдельной строкой в конце
+     * обычного ответа. Целиком это не маркер, поэтому раньше проходил. Убираем
+     * строки, которые сами по себе — маркер или его префикс; если остальная
+     * часть пустая — вернём пустую строку.
+     */
+    fun stripMarkerLines(text: String): String {
+        if (text.isEmpty()) return text
+        val lines = text.split("\n")
+        val kept = lines.filter { line ->
+            val l = line.trim()
+            if (l.isEmpty()) return@filter true
+            !(isMarker(l) || isMarkerPrefix(l))
+        }
+        return kept.joinToString("\n").trimEnd()
+    }
     /**
      * Тот же набор частей, но без текстовых частей, которые целиком являются
      * маркером молчания.
@@ -73,8 +90,20 @@ object SilentTurn {
      * потом писал `NO_REPLY`, текст попадал в базу и был виден после перезахода
      * в чат — в живом баббле его гасил отдельный фильтр, а в БД — никто.
      */
-    fun withoutMarkers(parts: List<AgentContentPart>): List<AgentContentPart> =
-        parts.filterNot { it is AgentContentPart.Text && isMarker(it.text) }
+    fun withoutMarkers(parts: List<AgentContentPart>): List<AgentContentPart> {
+        val out = ArrayList<AgentContentPart>(parts.size)
+        for (p in parts) {
+            if (p is AgentContentPart.Text) {
+                // [T-no-reply-line] Сначала строки-маркеры внутри текста, потом
+                // целиком маркерные части.
+                val s = stripMarkerLines(p.text)
+                if (s.isNotBlank()) out.add(AgentContentPart.Text(s))
+            } else {
+                out.add(p)
+            }
+        }
+        return out
+    }
 
     /**
      * Ход тихий, если в нём нет работы (инструментов, картинок) и весь текст —
