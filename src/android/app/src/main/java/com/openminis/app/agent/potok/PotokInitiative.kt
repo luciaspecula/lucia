@@ -117,6 +117,13 @@ object PotokInitiative {
      * keeps the process and the Potok ticker alive between sessions; the real
      * check is done in-process by [check]. The model turn only acknowledges.
      */
+    /** [T-potok-journal] Фиксированный вопрос System One (пока — единственный). */
+    private const val Q_SAY = "есть ли о чём сказать"
+
+    /** Наибольшее значение влечений — грубая «вероятность» до появления System One. */
+    private fun topDrive(heart: PotokHeart): Double =
+        PotokHeart.Channel.entries.maxOfOrNull { heart.drives[it] ?: 0.0 } ?: 0.0
+
     private const val RITUAL_PROMPT = "Это служебное срабатывание ритуала «Инициатива Люси (Поток)». " +
         "Ничего не делай: не вызывай инструменты, не пиши в файлы. Выведи ровно одно слово: ок."
 
@@ -138,6 +145,7 @@ object PotokInitiative {
         if (!isEnabled(app)) {
             // The ritual is off: no arbitrate, no delivery, no last-check stamp.
             PotokTechLog.line(app, "выключено", driveLine(heart))
+            PotokJournal.note(app, Q_SAY, topDrive(heart), limiter = "disabled", action = "nothing")
             return
         }
         val now = System.currentTimeMillis()
@@ -147,12 +155,18 @@ object PotokInitiative {
             val winner = heart.arbitrate()
             if (winner == null) {
                 PotokTechLog.line(app, "пусто", drives)
+                PotokJournal.note(app, Q_SAY, topDrive(heart), action = "nothing")
                 return
             }
             PotokTechLog.line(app, "сработало:${winner.name}", drives)
+            PotokJournal.note(
+                app, Q_SAY, heart.drives[winner] ?: 0.0,
+                action = "message", outcome = winner.name.lowercase(Locale.US),
+            )
             queueDelivery(app, heart, winner)
         } catch (t: Throwable) {
             PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
+            PotokJournal.note(app, Q_SAY, null, action = "nothing", outcome = "error")
         }
     }
 
@@ -174,6 +188,7 @@ object PotokInitiative {
         }
         if (pending) {
             PotokTechLog.line(app, "доставка уже ждёт", driveLine(heart), "повторная задача не создана")
+            PotokJournal.note(app, Q_SAY, heart.drives[channel] ?: 0.0, limiter = "duplicate", action = "nothing")
             return
         }
         val cal = Calendar.getInstance()
