@@ -37,31 +37,52 @@ class VneshneeTasteTest {
     }
 
     @Test
-    fun `titles are parsed and classified into incoming and archive`() {
+    fun `items are parsed with url and for-me line, then classified`() {
         val md = """
             # Внешнее — 2026-12-17
 
             ## Прочитано по-настоящему
 
             ### 1. «Археология будущего» — REGIONS.RU, 16.12.2026
-            текст
+            https://regions.ru/x
+
+            Текст статьи.
+            Для меня: музей про мечту о будущем.
 
             ### 2. Не открылось
             - что-то
         """.trimIndent()
-        val titles = VneshneeInbox.parseTitles(md)
-        assertEquals(listOf("«Археология будущего»"), titles)
+        val parsed = VneshneeInbox.parseItems(md)
+        assertEquals(1, parsed.size)
+        assertEquals("«Археология будущего»", parsed[0].title)
+        assertEquals("https://regions.ru/x", parsed[0].url)
+        assertEquals("музей про мечту о будущем.", parsed[0].forMe)
 
         var w = VneshneeTaste.defaultWeights()
         repeat(3) { w = VneshneeTaste.apply(w, "археология", VneshneeTaste.Signal.KEPT) }
-        val items = VneshneeInbox.classify(w, listOf("Археология будущего", "Климат и погода"))
+        val items = VneshneeInbox.classify(w, parsed + VneshneeInbox.Item("Климат и погода", null, 0.0, false, null, null))
         assertEquals(2, items.size)
         assertTrue(items[0].interesting)
+        assertEquals("археология", items[0].topic)
         assertFalse(items[1].interesting)
 
         val text = VneshneeInbox.render("2026-12-17", items)
         assertTrue(text.contains("## Входящие (1)"))
         assertTrue(text.contains("## В архив (1)"))
-        assertTrue(text.contains("Археология будущего"))
+        assertTrue(text.contains("есть отклик"))
+
+        val arte = VneshneeInbox.artifactText("2026-12-17", items[0])
+        assertTrue(arte.contains("Заметка · археология · 2026-12-17"))
+        assertTrue(arte.contains("музей про мечту о будущем."))
+    }
+
+    @Test
+    fun `an item without for-me creates no artifact`() {
+        val it0 = VneshneeInbox.classify(
+            VneshneeTaste.defaultWeights() + ("археология" to 0.8),
+            listOf(VneshneeInbox.Item("Археология будущего", null, 0.0, false, null, null)),
+        ).single()
+        assertTrue(it0.interesting)
+        assertEquals(null, it0.forMe)
     }
 }
