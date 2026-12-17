@@ -2225,4 +2225,11 @@
     <string name="potok_journal_footer">Последние 20 строк журнала решений: время, действие, p, ограничитель/исход. Тот же файл, что видит песочница: journal-YYYY-MM-DD.jsonl.</string>
     <string name="potok_journal_empty">Пока пусто.</string>
     <string name="bg_service_action_journal">Журнал</string>
+    <string name="potok_cmf_header">System One (CMF)</string>
+    <string name="potok_cmf_footer">Локальная модель решений cmf-decision (Cortiq). Бинарник cortiq внутри приложения; модель (~290 МБ) скачивается по кнопке. Пока модели нет — решают правила v0.</string>
+    <string name="potok_cmf_binary_ok">бинарник cortiq: на месте</string>
+    <string name="potok_cmf_binary_missing">бинарник cortiq: отсутствует (только arm64)</string>
+    <string name="potok_cmf_model_ok">модель: скачана</string>
+    <string name="potok_cmf_download">Скачать модель (~290 МБ)</string>
+    <string name="potok_cmf_downloading">Загрузка: %1$d%% (%2$d из %3$d МБ)</string>
 </resources>

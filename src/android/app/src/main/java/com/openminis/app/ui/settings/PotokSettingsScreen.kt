@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
+import com.openminis.app.agent.potok.CmfDecision
+import com.openminis.app.agent.potok.CmfModelDownloader
 import com.openminis.app.agent.potok.PotokHeart
 import com.openminis.app.agent.potok.PotokInitiative
 import com.openminis.app.agent.potok.PotokPrefs
@@ -38,6 +41,7 @@ import com.openminis.app.util.MinisHostPaths
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -265,6 +269,8 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
             }
         }
 
+        PotokCmfSection()
+
         SettingsSection(
             header = stringResource(R.string.potok_journal_header),
             footer = stringResource(R.string.potok_journal_footer),
@@ -285,6 +291,75 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** [T-potok-cmf] System One v1: бинарник cortiq (в APK) и модель CMF (загрузка по кнопке). */
+@Composable
+private fun PotokCmfSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var hasModel by remember { mutableStateOf(CmfDecision.modelFile(context).exists()) }
+    var busy by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(0L) }
+    var total by remember { mutableStateOf(0L) }
+    var err by remember { mutableStateOf<String?>(null) }
+    SettingsSection(
+        header = stringResource(R.string.potok_cmf_header),
+        footer = stringResource(R.string.potok_cmf_footer),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(
+                text = stringResource(
+                    if (CmfDecision.binary(context) != null) R.string.potok_cmf_binary_ok
+                    else R.string.potok_cmf_binary_missing,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (hasModel) {
+                Text(
+                    text = stringResource(R.string.potok_cmf_model_ok),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } else if (busy) {
+                val pct = if (total > 0) (done * 100 / total) else 0
+                Text(
+                    text = stringResource(R.string.potok_cmf_downloading, pct.toInt(), (done / 1048576).toInt(), (total / 1048576).toInt()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.potok_cmf_download),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable {
+                        busy = true
+                        err = null
+                        scope.launch {
+                            val e = withContext(Dispatchers.IO) {
+                                CmfModelDownloader.download(
+                                    context,
+                                    onProgress = { d, tt -> done = d; total = tt },
+                                )
+                            }
+                            busy = false
+                            if (e == null) hasModel = true else err = e
+                        }
+                    },
+                )
+            }
+            err?.let { saved ->
+                Text(
+                    text = saved,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }

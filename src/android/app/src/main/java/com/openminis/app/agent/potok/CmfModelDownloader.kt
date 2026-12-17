@@ -1,0 +1,84 @@
+package com.openminis.app.agent.potok
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * [T-potok-cmf] Загрузка модели cmf-decision (~290 МБ) в filesDir/potok.
+ * Не в APK: слишком большая; качается по кнопке в настройках Потока, один раз.
+ *
+ * Докачка: если .part уже есть — просим Range: bytes=N- и продолжаем с места
+ * (сервер HF/CDN Range поддерживает; при 200 вместо 206 пишем с нуля).
+ * Блокирующая функция — звать с Dispatchers.IO.
+ */
+object CmfModelDownloader {
+
+    private const val CHUNK = 128 * 1024
+
+    /** Скачать модель. null — успех, иначе человекочитаемая ошибка. */
+    fun download(
+        context: Context,
+        onProgress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        maxAttempts: Int = 6,
+    ): String? {
+        val target = CmfDecision.modelFile(context)
+        if (target.exists() && target.length() > 100_000_000L) return null
+        val part = File(target.parentFile, CmfDecision.MODEL_NAME + ".part")
+        target.parentFile?.mkdirs()
+
+        var lastErr: String? = null
+        for (attempt in 1..maxAttempts) {
+            val res = runCatching { attemptOnce(part, onProgress) }
+            if (res.isSuccess && res.getOrNull() == null) {
+                if (part.renameTo(target)) return null
+                return "не удалось переименовать ${part.name}"
+            }
+            lastErr = res.fold({ it }, { it.message ?: it.javaClass.simpleName })
+            Thread.sleep(1500L)
+        }
+        return lastErr ?: "не удалось скачать модель"
+    }
+
+    /** Одна попытка: докачать .part до конца. null — модель собрана. */
+    private fun attemptOnce(part: File, onProgress: (Long, Long) -> Unit): String? {
+        val have = if (part.exists()) part.length() else 0L
+        val conn = (URL(CmfDecision.MODEL_URL).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 30_000
+            readTimeout = 90_000
+            if (have > 0) setRequestProperty("Range", "bytes=$have-")
+        }
+        try {
+            val code = conn.responseCode
+            if (code != 200 && code != 206) return "HTTP $code"
+            val total = when {
+                code == 206 -> have + conn.contentLengthLong
+                else -> conn.contentLengthLong   // 200: сервер решил отдать всё
+            }
+            val append = code == 206
+            conn.inputStream.use { input ->
+                (if (append) part.appendBytes() else part.outputStream()).use { out ->
+                    val buf = ByteArray(CHUNK)
+                    var done = if (append) have else 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(done, total)
+                    }
+                }
+            }
+            val got = part.length()
+            if (total > 0 && got < total) return "оборвалось: $got из $total"
+            if (got < 100_000_000L) return "файл подозрительно мал: $got"
+            return null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun File.appendBytes() = java.io.FileOutputStream(this, true)
+}

@@ -2969,4 +2969,11 @@
     <string name="potok_journal_footer">The last 20 rows of the decision journal: time, action, p, limiter/outcome. Same file the sandbox sees: journal-YYYY-MM-DD.jsonl.</string>
     <string name="potok_journal_empty">Nothing yet.</string>
     <string name="bg_service_action_journal">Journal</string>
+    <string name="potok_cmf_header">System One (CMF)</string>
+    <string name="potok_cmf_footer">Local decision model cmf-decision (Cortiq). The cortiq binary ships inside the app; the model (~290 MB) is downloaded on demand. Until the model is here, the rules v0 decide.</string>
+    <string name="potok_cmf_binary_ok">cortiq binary: present</string>
+    <string name="potok_cmf_binary_missing">cortiq binary: missing (arm64 only)</string>
+    <string name="potok_cmf_model_ok">Model: downloaded</string>
+    <string name="potok_cmf_download">Download model (~290 MB)</string>
+    <string name="potok_cmf_downloading">Downloading: %1$d%% (%2$d of %3$d MB)</string>
 </resources>
