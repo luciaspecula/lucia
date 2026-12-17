@@ -182,6 +182,12 @@ object PotokInitiative {
                 )
                 return
             }
+            // [T-potok-escalation] Этап 7: пограничный случай (значение в 0.05
+            // от порога) решает не правило, а System Two — один ход с ТЗ.
+            if (!probe.simple) {
+                PotokEscalation.escalate(app, winner, probe, drives)
+                return
+            }
             // [T-potok-journal-truth] Журнал пишем ПОСЛЕ ограничителя: если
             // доставка уже ждёт, это action=nothing, limit=duplicate, а не
             // «message». Иначе журнал завышает число исходящих и калибровка врёт.
