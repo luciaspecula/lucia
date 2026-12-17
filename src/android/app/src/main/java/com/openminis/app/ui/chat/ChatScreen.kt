@@ -7599,20 +7599,29 @@ fun ChatScreen(
                         val editingId by viewModel.editingMessageId.collectAsState()
                         if (editingId != null) {
                             Spacer(modifier = Modifier.width(8.dp))
+                            // [T-android-edit-pill-overflow] Денис 17.12: длинная
+                            // надпись «Выйти из режима редактирования» занимала пол-
+                            // строки и вытесняла кнопку-стрелку отправки за край.
+                            // Теперь — только крестик; стрелка остаётся на месте и
+                            // отправляет исправленный текст (sendMessage → replace).
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = CircleShape,
                                 color = ChatColors.inputBg,
-                                modifier = Modifier.clickable {
-                                    viewModel.cancelEdit()
-                                    viewModel.setInputText("")
-                                },
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clickable {
+                                        viewModel.cancelEdit()
+                                        viewModel.setInputText("")
+                                    },
                             ) {
-                                Text(
-                                    text = stringResource(R.string.chat_edit_exit_button),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ChatColors.secondaryText,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.chat_edit_exit_button),
+                                        tint = ChatColors.secondaryText,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
 
