@@ -159,10 +159,9 @@ object PotokInitiative {
                 return
             }
             PotokTechLog.line(app, "сработало:${winner.name}", drives)
-            PotokJournal.note(
-                app, Q_SAY, heart.drives[winner] ?: 0.0,
-                action = "message", outcome = winner.name.lowercase(Locale.US),
-            )
+            // [T-potok-journal-truth] Журнал пишем ПОСЛЕ ограничителя: если
+            // доставка уже ждёт, это action=nothing, limit=duplicate, а не
+            // «message». Иначе журнал завышает число исходящих и калибровка врёт.
             queueDelivery(app, heart, winner)
         } catch (t: Throwable) {
             PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
@@ -188,7 +187,10 @@ object PotokInitiative {
         }
         if (pending) {
             PotokTechLog.line(app, "доставка уже ждёт", driveLine(heart), "повторная задача не создана")
-            PotokJournal.note(app, Q_SAY, heart.drives[channel] ?: 0.0, limiter = "duplicate", action = "nothing")
+            PotokJournal.note(
+                app, Q_SAY, heart.drives[channel] ?: 0.0,
+                limiter = "duplicate", action = "nothing",
+            )
             return
         }
         val cal = Calendar.getInstance()
@@ -207,6 +209,10 @@ object PotokInitiative {
         PotokTechLog.line(app, 
             "доставлено в очередь", driveLine(heart),
             "одноразовая задача ${created.id}, через 60с, чат $MAIN_CHAT",
+        )
+        PotokJournal.note(
+            app, Q_SAY, heart.drives[channel] ?: 0.0,
+            action = "message", outcome = channel.name.lowercase(Locale.US),
         )
     }
 
