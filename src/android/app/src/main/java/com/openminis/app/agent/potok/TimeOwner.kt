@@ -24,10 +24,20 @@ import java.util.Locale
  */
 object TimeOwner {
 
-    enum class Kind { DREAM, INITIATIVE }
+    enum class Kind { DREAM, INITIATIVE, TASK }
 
     /** Ближайшее событие по времени; [atMs] null — «уже пора» (пропущено). */
-    data class Due(val kind: Kind, val label: String, val atMs: Long?, val overdue: Boolean)
+    data class Due(
+        val kind: Kind,
+        val label: String,
+        val atMs: Long?,
+        val overdue: Boolean,
+        val id: String? = null,
+    )
+
+    /** Ближайшее из списка; null — список пуст. Чистая, тестируется без Android. */
+    internal fun pickNearest(list: List<Due>): Due? =
+        list.minByOrNull { it.atMs ?: Long.MAX_VALUE }
 
     /**
      * Чистое решение о пропущенном — вынесено, чтобы тестировать без
@@ -99,6 +109,10 @@ object TimeOwner {
                     )
                     runCatching { PotokInitiative.check(app, PotokHeart(app)) }
                 }
+                // [T-potok-timeowner-tasks] Задачи расписания владелец времени
+                // не догоняет: у них свой alarm-приёмник, который сам переносит
+                // просроченный слот на now. Догон здесь — двойное срабатывание.
+                Kind.TASK -> Unit
             }
         }
         return due
@@ -131,7 +145,25 @@ object TimeOwner {
                 overdue = at <= nowMs,
             )
         }
-        return out.minByOrNull { it.atMs ?: Long.MAX_VALUE }
+        // [T-potok-timeowner-tasks] Задачи расписания пользователя — ТОЛЬКО
+        // чтение для «кто следующий». Их не будим отсюда: у каждой свой alarm и
+        // приёмник (ScheduledTaskAlarmReceiver), а просроченную слот nextTriggerMs
+        // сам переносит на now. Догонять такую ещё раз — значит сработать дважды.
+        runCatching {
+            com.openminis.app.scheduled.ScheduledTaskManager(app).list()
+                .mapNotNull { task ->
+                    val at = runCatching { task.nextTriggerMs(nowMs) }.getOrNull() ?: return@mapNotNull null
+                    Due(
+                        kind = Kind.TASK,
+                        label = task.label.ifBlank { "задача" },
+                        atMs = at,
+                        overdue = at <= nowMs,
+                        id = task.id,
+                    )
+                }
+                .forEach { out += it }
+        }
+        return pickNearest(out)
     }
 
     /** Строка для журнала/капсулы: «через 12 мин — сон» и т.п. */

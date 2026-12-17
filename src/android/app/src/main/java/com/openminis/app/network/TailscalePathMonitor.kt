@@ -78,25 +78,35 @@ object TailscalePathMonitor {
         val out = JSONArray()
         val all = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull().orEmpty()
         for (ni in all) {
-            val addrs = JSONArray()
-            for (ia in ni.interfaceAddresses) {
-                val a = ia.address ?: continue
-                // Strip the "%wlan0" scope suffix; Go's netip rejects zones in prefixes.
-                val host = (a.hostAddress ?: continue).substringBefore('%')
-                val len = ia.networkPrefixLength.toInt().takeIf { it >= 0 } ?: if (a is Inet6Address) 128 else 32
-                addrs.put("$host/$len")
+            // [T-ts-path-mobile] На мобильной сети интерфейсов больше и у части
+            // нет адресов: `interfaceAddresses` может вернуть null или бросить.
+            // Раньше это валило ВЕСЬ список, и tsnet оставался без интерфейсов
+            // (на Wi-Fi тот же путь не падал). Теперь каждый интерфейс — сам
+            // за себя; упавший пропускается с одной строкой в лог.
+            runCatching {
+                val list = ni.interfaceAddresses ?: emptyList()
+                val addrs = JSONArray()
+                for (ia in list) {
+                    val a = ia.address ?: continue
+                    // Strip the "%wlan0" scope suffix; Go's netip rejects zones in prefixes.
+                    val host = (a.hostAddress ?: continue).substringBefore('%')
+                    val len = ia.networkPrefixLength.toInt().takeIf { it >= 0 } ?: if (a is Inet6Address) 128 else 32
+                    addrs.put("$host/$len")
+                }
+                out.put(JSONObject().apply {
+                    put("name", ni.name)
+                    put("index", ni.index)
+                    put("mtu", runCatching { ni.mtu }.getOrDefault(0))
+                    put("up", runCatching { ni.isUp }.getOrDefault(false))
+                    put("loopback", runCatching { ni.isLoopback }.getOrDefault(false))
+                    put("p2p", runCatching { ni.isPointToPoint }.getOrDefault(false))
+                    put("multicast", runCatching { ni.supportsMulticast() }.getOrDefault(false))
+                    put("broadcast", runCatching { list.any { it.broadcast != null } }.getOrDefault(false))
+                    put("addrs", addrs)
+                })
+            }.onFailure {
+                AppLogger.warning(TAG, "[Net][TS] интерфейс пропущен: ${it.javaClass.simpleName}: ${it.message}")
             }
-            out.put(JSONObject().apply {
-                put("name", ni.name)
-                put("index", ni.index)
-                put("mtu", runCatching { ni.mtu }.getOrDefault(0))
-                put("up", runCatching { ni.isUp }.getOrDefault(false))
-                put("loopback", runCatching { ni.isLoopback }.getOrDefault(false))
-                put("p2p", runCatching { ni.isPointToPoint }.getOrDefault(false))
-                put("multicast", runCatching { ni.supportsMulticast() }.getOrDefault(false))
-                put("broadcast", ni.interfaceAddresses.any { it.broadcast != null })
-                put("addrs", addrs)
-            })
         }
         return out
     }

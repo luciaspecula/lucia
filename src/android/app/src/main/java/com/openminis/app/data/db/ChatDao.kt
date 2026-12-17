@@ -401,6 +401,13 @@ interface ChatDao {
     """)
     suspend fun usageRowsSince(sinceMs: Long): List<UsageRowRecord>
 
+    /**
+     * [T-potok-limiters] Когда Денис последний раз писал в чат — нужно
+     * ограничителю «последней писала я, а ответа не было: молчу».
+     */
+    @Query("SELECT MAX(created_at) FROM messages WHERE session_id = :sessionId AND role = 'user'")
+    suspend fun lastUserMessageAt(sessionId: String): Long?
+
     // Last message preview for session list
     @Query("""
         SELECT parts_json FROM messages

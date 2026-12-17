@@ -16957,6 +16957,9 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
     private fun promptRuntimeSuffix(dateStr: String, tzId: String, lang: String, modelUseCount: Int): String =
         "\n\nRuntime context:\n" +
             "- Current date: " + dateStr + " (" + tzId + ")\n" +
+            // [T-android-prompt-clock] Время суток: без него модель писала
+            // «вечер» утром. В суффиксе (не в голове) — префиксный кэш цел.
+            com.openminis.app.agent.LocalTimeText.line() + "\n" +
             "- Device language: " + lang + "\n" +
             "- minis-model-use models available: " + modelUseCount
 

@@ -84,4 +84,21 @@ class TimeOwnerTest {
         val out = plan(dreamEnabled = false, initEnabled = false)
         assertTrue(out.isEmpty())
     }
+
+    @Test
+    fun `the nearest event wins among rituals and scheduled tasks`() {
+        val dream = TimeOwner.Due(TimeOwner.Kind.DREAM, "сон", 10_000L, overdue = false)
+        val init = TimeOwner.Due(TimeOwner.Kind.INITIATIVE, "проверка Потока", 5_000L, overdue = false)
+        val task = TimeOwner.Due(TimeOwner.Kind.TASK, "дайджест", 3_000L, overdue = false, id = "t1")
+        assertEquals(task, TimeOwner.pickNearest(listOf(dream, init, task)))
+        assertEquals(init, TimeOwner.pickNearest(listOf(dream, init)))
+        assertEquals(null, TimeOwner.pickNearest(emptyList()))
+    }
+
+    @Test
+    fun `a task due now is marked overdue`() {
+        val now = 1_000_000L
+        val task = TimeOwner.Due(TimeOwner.Kind.TASK, "задача", now, overdue = true, id = "t2")
+        assertEquals(task, TimeOwner.pickNearest(listOf(task)))
+    }
 }

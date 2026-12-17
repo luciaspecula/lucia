@@ -144,7 +144,7 @@ object PotokInitiative {
      * service ticker on a background dispatcher. Never throws to the caller
      * beyond what runCatching there already guards; every outcome is logged.
      */
-    fun check(context: Context, heart: PotokHeart) {
+    suspend fun check(context: Context, heart: PotokHeart) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!isEnabled(app)) {
@@ -164,6 +164,17 @@ object PotokInitiative {
                 return
             }
             PotokTechLog.line(app, "сработало:${winner.name}", drives)
+            // [T-potok-limiters] Этап 3: тихие часы, пауза после неотвеченного,
+            // дневной бюджет, «не повтор» — раньше срабатывания ничего не режет.
+            val limiter = PotokLimiters.evaluate(app, winner.name)
+            if (limiter != PotokLimiters.NONE) {
+                PotokTechLog.line(app, "ограничитель:$limiter", drives)
+                PotokJournal.note(
+                    app, Q_SAY, heart.drives[winner] ?: 0.0,
+                    limiter = limiter, action = "nothing",
+                )
+                return
+            }
             // [T-potok-journal-truth] Журнал пишем ПОСЛЕ ограничителя: если
             // доставка уже ждёт, это action=nothing, limit=duplicate, а не
             // «message». Иначе журнал завышает число исходящих и калибровка врёт.
@@ -219,6 +230,9 @@ object PotokInitiative {
             app, Q_SAY, heart.drives[channel] ?: 0.0,
             action = "message", outcome = channel.name.lowercase(Locale.US),
         )
+        // [T-potok-limiters] Считаем исходящее: дневной бюджет и «пауза после
+        // неотвеченного» читают это состояние в evaluate().
+        PotokLimiters.noteOutgoing(app, channel.name)
     }
 
     /**
