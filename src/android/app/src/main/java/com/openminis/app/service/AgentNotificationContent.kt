@@ -94,16 +94,20 @@ internal fun shadeCodeFor(
     hourOfDay: Int,
     driving: com.openminis.app.agent.potok.PotokHeart.Channel? = null,
 ): String = when (phase) {
-    AgentPhase.COMPLETED -> ".RES.A.F"
+    // [T-potok-shade-third-fix] Денис 17.12: INI = «вхожу», а не «пишу ответ».
+    // Коды по смыслу: RES (отвечаю) на генерации, END на завершении, REQ на
+    // вопросе, IRQ когда размышляю. Интент W не существует (W — состояние),
+    // поэтому ожидание — .SBY.W.S (жду · жду · поддержка).
+    AgentPhase.COMPLETED -> ".END.S.F"
     AgentPhase.TOOL -> ".INI.A.F"
-    AgentPhase.THINKING -> ".INI.A.F"
-    AgentPhase.GENERATING -> ".INI.A.X"
-    AgentPhase.WAITING -> ".SBY.S.W"
-    AgentPhase.ASKING -> ".IRQ.S.Q"
+    AgentPhase.THINKING -> ".IRQ.A.Q"
+    AgentPhase.GENERATING -> ".RES.A.F"
+    AgentPhase.WAITING -> ".SBY.W.S"
+    AgentPhase.ASKING -> ".REQ.S.Q"
     AgentPhase.IDLE -> when {
         hourOfDay >= 23 || hourOfDay < 8 -> ".OBT.P.XS"
         driving == com.openminis.app.agent.potok.PotokHeart.Channel.CURIOSITY -> ".IRQ.S.Q"
-        driving == com.openminis.app.agent.potok.PotokHeart.Channel.SOCIAL -> ".SBY.S.W"
+        driving == com.openminis.app.agent.potok.PotokHeart.Channel.SOCIAL -> ".SBY.W.S"
         driving == com.openminis.app.agent.potok.PotokHeart.Channel.UNFINISHED -> ".INI.S.F"
         else -> ".OBT.S.XS"
     }
