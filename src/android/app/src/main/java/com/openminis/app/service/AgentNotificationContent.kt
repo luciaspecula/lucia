@@ -73,6 +73,40 @@ internal fun notificationSmallIconFor(phase: AgentPhase, toolName: String?, wait
     AgentPhase.GENERATING, AgentPhase.IDLE -> R.drawable.ic_launcher_monochrome
 }
 
+
+/**
+ * [T-potok-shade-third] Заголовок шторки — код протокола «Треть»: сразу
+ * видно, что происходит прямо сейчас, без слов и без цифр влечений.
+ *
+ *   .OBT.S.XS  тихо, слушаю          .INI.A.F  работаю (инструмент)
+ *   .OBT.P.XS  сплю / тихие часы     .INI.A.X  отвечаю (генерация)
+ *   .IRQ.S.Q   любопытство доминирует .SBY.S.W жду следующего запуска
+ *   .SBY.S.W   скучаю (социальное)    .IRQ.S.Q спрашиваю тебя (user_ask)
+ *   .INI.S.F   недоделанное            .RES.A.F задача выполнена
+ *   .ERR.E.F   ошибка
+ *
+ * [driving] — канал влечения, перешедший свой порог (null — ни один).
+ */
+internal fun shadeCodeFor(
+    phase: AgentPhase,
+    hourOfDay: Int,
+    driving: com.openminis.app.agent.potok.PotokHeart.Channel? = null,
+): String = when (phase) {
+    AgentPhase.COMPLETED -> ".RES.A.F"
+    AgentPhase.TOOL -> ".INI.A.F"
+    AgentPhase.THINKING -> ".INI.A.F"
+    AgentPhase.GENERATING -> ".INI.A.X"
+    AgentPhase.WAITING -> ".SBY.S.W"
+    AgentPhase.ASKING -> ".IRQ.S.Q"
+    AgentPhase.IDLE -> when {
+        hourOfDay >= 23 || hourOfDay < 8 -> ".OBT.P.XS"
+        driving == com.openminis.app.agent.potok.PotokHeart.Channel.CURIOSITY -> ".IRQ.S.Q"
+        driving == com.openminis.app.agent.potok.PotokHeart.Channel.SOCIAL -> ".SBY.S.W"
+        driving == com.openminis.app.agent.potok.PotokHeart.Channel.UNFINISHED -> ".INI.S.F"
+        else -> ".OBT.S.XS"
+    }
+}
+
 /**
  * Title for the [AgentPhase.TOOL] row: the model-supplied `tool_title`
  * ("Open Baidu home page") when there is one, otherwise the per-tool label

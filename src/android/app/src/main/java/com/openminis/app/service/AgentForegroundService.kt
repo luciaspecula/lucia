@@ -1574,7 +1574,7 @@ class AgentForegroundService : Service() {
             // Completed is a RESTING state: the chronometer is off, so the
             // total run time has to stay in the text or it would vanish.
             // [T-port-sched-completed-copy] No "0 sessions" when nothing is left.
-            AgentPhase.COMPLETED -> if (sessionCount > 0) {
+            AgentPhase.COMPLETED -> titleText + " · " + if (sessionCount > 0) {
                 getString(completedTextResFor(sessionCount), sessionLabel, timeString)
             } else {
                 getString(completedTextResFor(sessionCount), timeString)
@@ -1666,18 +1666,28 @@ class AgentForegroundService : Service() {
             this,
             dynamicIslandUserEnabled,
         )
-        // [T-lucia-shade-drives] Denis: show Potok drive values at the right of
-        // the shade notification, colon-separated: ":0.53 :0.12 :0.42 …".
-        val drivesSuffix = runCatching {
-            val s = com.openminis.app.agent.potok.PotokHeart.get(this).snapshot()
-            listOf("curiosity", "anxiety", "social", "unfinished", "fatigue")
-                .joinToString(" ") { k -> ":%.2f".format(java.util.Locale.US, s.optDouble(k, 0.0)) }
-        }.getOrNull().orEmpty()
-        val collapsedWithDrives = if (drivesSuffix.isEmpty()) collapsedText else "$collapsedText  $drivesSuffix"
+        // [T-potok-shade-third] Денис 17.12: цифры влечений из шторки убрать,
+        // заголовок — код протокола «Треть», а текст ниже — по-человечески.
+        val collapsedWithDrives = collapsedText
 
+        // [T-potok-shade-third] Код Треть для заголовка — один и тот же в обоих
+        // путях (обычная строка и промотированный чип Android 16).
+        val driving = runCatching {
+            val heart = com.openminis.app.agent.potok.PotokHeart.get(this)
+            val snap = heart.snapshot()
+            com.openminis.app.agent.potok.PotokHeart.Channel.entries.firstOrNull { ch ->
+                snap.optDouble(ch.name.lowercase(java.util.Locale.US), 0.0) >= heart.tripOf(ch)
+            }
+        }.getOrNull()
+        val shadeCode = shadeCodeFor(
+            phase,
+            java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+            driving,
+        )
         if (dynamicIslandOn && !presenceOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             return buildPromotedNotification(
                 titleText = titleText,
+                shadeCode = shadeCode,
                 collapsedText = collapsedWithDrives,
                 shortCritical = shortCritical,
                 smallIcon = smallIcon,
@@ -1692,7 +1702,7 @@ class AgentForegroundService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
-            .setContentTitle(stateEmojiFor(phase) + " " + titleText)
+            .setContentTitle(shadeCode)
             .setContentText(collapsedWithDrives)
             .setStyle(NotificationCompat.BigTextStyle().bigText(collapsedWithDrives))
             .setOngoing(true)
@@ -1746,6 +1756,7 @@ class AgentForegroundService : Service() {
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.BAKLAVA)
     private fun buildPromotedNotification(
         titleText: String,
+        shadeCode: String,
         collapsedText: String,
         shortCritical: String,
         smallIcon: Int,
@@ -1785,7 +1796,7 @@ class AgentForegroundService : Service() {
 
         val builder = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIcon)
-            .setContentTitle(stateEmojiFor(phase) + " " + titleText)
+            .setContentTitle(shadeCode)
             .setContentText(collapsedText)
             .setStyle(progressStyle)
             .setOngoing(true)
