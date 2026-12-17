@@ -1,5 +1,7 @@
 package com.openminis.app.ui.settings
 
+import android.content.Context
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,8 +34,12 @@ import com.openminis.app.R
 import com.openminis.app.agent.potok.PotokHeart
 import com.openminis.app.agent.potok.PotokInitiative
 import com.openminis.app.agent.potok.PotokPrefs
+import com.openminis.app.util.MinisHostPaths
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * [E-PotokSettings] Settings › Personality › "Поток": the ten numbers of
@@ -53,9 +59,13 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
     // где окажется канал. Обновляем раз в две секунды, пока экран открыт.
     val heart = remember { PotokHeart(context) }
     var live by remember { mutableStateOf(snapshotMap(heart)) }
+    // [T-potok-journal-screen] Последние 20 строк журнала решений — читаем файл
+    // из minis-global (можно и из песочницы). Обновляем раз в 5 с, пока экран открыт.
+    var journal by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(Unit) {
         while (true) {
             live = snapshotMap(heart)
+            journal = withContext(Dispatchers.IO) { readJournalTail(context, 20) }
             delay(2_000L)
         }
     }
@@ -249,6 +259,29 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
                             label = { Text(stringResource(R.string.potok_ritual_min, min)) },
                             enabled = ritualOn,
                             modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        SettingsSection(
+            header = stringResource(R.string.potok_journal_header),
+            footer = stringResource(R.string.potok_journal_footer),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                if (journal.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.potok_journal_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    for (line in journal) {
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -449,3 +482,37 @@ private val POTOK_PRESET_SOCIAL = PotokPrefs.Config(
     tauUnfinished = 4.0,
     tauFatigue = 0.0,
 )
+
+
+/**
+ * [T-potok-journal-screen] Последние [limit] строк журнала решений из
+ * minis-global/shared/lyusya/potok/journal-*.jsonl, по-человечески.
+ * Читает два последних файла (вчера и сегодня), чтобы утро не было пустым.
+ */
+private fun readJournalTail(context: Context, limit: Int): List<String> {
+    val dir = MinisHostPaths.resolve(context, "/var/minis/shared/lyusya/potok")
+    val files = dir.listFiles { f -> f.isFile && f.name.startsWith("journal-") && f.name.endsWith(".jsonl") }
+        ?.sortedBy { it.name } ?: return emptyList()
+    val lines = ArrayList<String>()
+    for (f in files.takeLast(2)) {
+        runCatching { f.useLines { seq -> seq.forEach { if (it.isNotBlank()) lines.add(it) } } }
+    }
+    return lines.takeLast(limit).map { formatJournalLine(it) }
+}
+
+/** Одна строка JSONL → «09:41  message  p=0.61  social:calm». */
+internal fun formatJournalLine(raw: String): String = runCatching {
+    val o = JSONObject(raw)
+    val ms = o.optLong("ts", 0L) * 1000L
+    val time = java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(ms))
+    val p = if (o.isNull("p")) "—" else String.format(Locale.US, "%.2f", o.optDouble("p", 0.0))
+    val action = o.optString("action", "?")
+    val limit = o.optString("limit", "none")
+    val out = o.optString("out", "-")
+    val tail = when {
+        limit != "none" -> "  · $limit"
+        out != "-" -> "  · $out"
+        else -> ""
+    }
+    "$time  $action  p=$p$tail"
+}.getOrElse { raw.take(80) }

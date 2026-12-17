@@ -2965,4 +2965,8 @@
     <string name="potok_live_fatigue">Fatigue %1$s · at %2$s every drive goes quiet</string>
     <string name="potok_status_fired">fired: %1$s at threshold %2$s</string>
     <string name="potok_status_below">now %1$s · threshold %2$s · %3$s to go</string>
+    <string name="potok_journal_header">Journal</string>
+    <string name="potok_journal_footer">The last 20 rows of the decision journal: time, action, p, limiter/outcome. Same file the sandbox sees: journal-YYYY-MM-DD.jsonl.</string>
+    <string name="potok_journal_empty">Nothing yet.</string>
+    <string name="bg_service_action_journal">Journal</string>
 </resources>

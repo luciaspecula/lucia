@@ -193,6 +193,8 @@ object DeepLinkHandler {
                 DeepLinkCoordinator.setPendingLogsTab(uri.getQueryParameter("tab"))
                 DeepLinkAction.OpenSettingsScreen(Routes.LOGS)
             }
+            // [T-potok-journal-screen] Шторка Потока ведёт в его экран (журнал).
+            "potok", "potok-settings" -> DeepLinkAction.OpenSettingsScreen(Routes.POTOK_SETTINGS)
             "appearance" -> DeepLinkAction.OpenSettingsScreen(Routes.APPEARANCE)
             "background" -> DeepLinkAction.OpenSettingsScreen(Routes.BACKGROUND)
             "about" -> DeepLinkAction.OpenSettingsScreen(Routes.ABOUT)

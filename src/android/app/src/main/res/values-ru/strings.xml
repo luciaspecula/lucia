@@ -2221,4 +2221,8 @@
     <string name="potok_live_fatigue">Усталость %1$s · при %2$s все влечения замолкают</string>
     <string name="potok_status_fired">сработало: %1$s при пороге %2$s</string>
     <string name="potok_status_below">сейчас %1$s · порог %2$s · осталось %3$s</string>
+    <string name="potok_journal_header">Журнал</string>
+    <string name="potok_journal_footer">Последние 20 строк журнала решений: время, действие, p, ограничитель/исход. Тот же файл, что видит песочница: journal-YYYY-MM-DD.jsonl.</string>
+    <string name="potok_journal_empty">Пока пусто.</string>
+    <string name="bg_service_action_journal">Журнал</string>
 </resources>

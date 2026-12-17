@@ -1508,6 +1508,19 @@ class AgentForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // [T-potok-journal-screen] Кнопка «Журнал» — открывает экран Потока с
+        // последними 20 строками журнала решений (deep-link minis://settings/potok).
+        val journalIntent = Intent(this, Class.forName("com.openminis.app.MainActivity")).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = android.net.Uri.parse("minis://settings/potok")
+        }
+        val journalPendingIntent = PendingIntent.getActivity(
+            this,
+            2,
+            journalIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val sessionLabel = resources.getQuantityString(
             R.plurals.bg_service_sessions, sessionCount, sessionCount,
         )
@@ -1731,6 +1744,11 @@ class AgentForegroundService : Service() {
                 stopPendingIntent,
             )
         }
+        builder.addAction(
+            R.drawable.ic_potok_curl,
+            getString(R.string.bg_service_action_journal),
+            journalPendingIntent,
+        )
 
         if (isToolRunning) {
             // Tools rarely report determinate progress (shell/browser/a11y
