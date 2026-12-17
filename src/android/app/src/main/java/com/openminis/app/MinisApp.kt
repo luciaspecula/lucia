@@ -925,6 +925,13 @@ class MinisApp : Application(), ImageLoaderFactory {
         // в DreamPass защищает от двойного вызова — поэтому досыпаем здесь.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             runCatching { com.openminis.app.agent.potok.TimeOwner.catchUp(this@MinisApp) }
+            // [T-potok-vneshnee-inbox] После ночного «Внешнего» разложить
+            // прочитанное по вкусовому профилю (один раз в день).
+            runCatching {
+                val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                    .format(java.util.Date())
+                com.openminis.app.agent.potok.VneshneeInbox.processIfNeeded(this@MinisApp, day)
+            }
         }
 
         // [T-android-session-paused-badge] Per-session badge-state queue
