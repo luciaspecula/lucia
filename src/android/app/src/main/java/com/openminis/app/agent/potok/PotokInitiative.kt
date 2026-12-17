@@ -164,13 +164,20 @@ object PotokInitiative {
                 return
             }
             PotokTechLog.line(app, "сработало:${winner.name}", drives)
+            // [T-potok-system-one] Этап 4, v0: правила дают число и жанр.
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val probe = SystemOne.probe(winner, heart.drives[winner] ?: 0.0, heart.tripOf(winner), hour)
+            PotokTechLog.line(
+                app, "system one", drives,
+                "p=%.3f genre=%s simple=%s".format(Locale.US, probe.pSay, probe.genre.ru, probe.simple),
+            )
             // [T-potok-limiters] Этап 3: тихие часы, пауза после неотвеченного,
             // дневной бюджет, «не повтор» — раньше срабатывания ничего не режет.
             val limiter = PotokLimiters.evaluate(app, winner.name)
             if (limiter != PotokLimiters.NONE) {
                 PotokTechLog.line(app, "ограничитель:$limiter", drives)
                 PotokJournal.note(
-                    app, Q_SAY, heart.drives[winner] ?: 0.0,
+                    app, Q_SAY, probe.pSay,
                     limiter = limiter, action = "nothing",
                 )
                 return
@@ -178,7 +185,7 @@ object PotokInitiative {
             // [T-potok-journal-truth] Журнал пишем ПОСЛЕ ограничителя: если
             // доставка уже ждёт, это action=nothing, limit=duplicate, а не
             // «message». Иначе журнал завышает число исходящих и калибровка врёт.
-            queueDelivery(app, heart, winner)
+            queueDelivery(app, heart, winner, probe.genre)
         } catch (t: Throwable) {
             PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
             PotokJournal.note(app, Q_SAY, null, action = "nothing", outcome = "error")
@@ -191,7 +198,7 @@ object PotokInitiative {
             "%s=%.2f".format(Locale.US, ch.name.lowercase(Locale.US), heart.drives[ch] ?: 0.0)
         } + " fatigue=%.2f".format(Locale.US, heart.fatigue)
 
-    private fun queueDelivery(context: Context, heart: PotokHeart, channel: PotokHeart.Channel) {
+    private fun queueDelivery(context: Context, heart: PotokHeart, channel: PotokHeart.Channel, genre: SystemOne.Genre) {
         val app = context.applicationContext
         val manager = ScheduledTaskManager(context)
         // Dedup: a delivery still waiting to fire means the message is already
@@ -215,7 +222,7 @@ object PotokInitiative {
             timeOfDayHour = cal.get(Calendar.HOUR_OF_DAY),   // unused for AFTER
             timeOfDayMinute = cal.get(Calendar.MINUTE),
             repeatMode = ScheduledRepeatMode.ONCE,
-            prompt = deliveryPrompt(channel),
+            prompt = deliveryPrompt(channel, genre),
             targetMode = ScheduledTargetMode.AppendToSession(MAIN_CHAT),
             triggerKind = ScheduledTriggerKind.AFTER,
             delaySec = 60L,
@@ -228,7 +235,8 @@ object PotokInitiative {
         )
         PotokJournal.note(
             app, Q_SAY, heart.drives[channel] ?: 0.0,
-            action = "message", outcome = channel.name.lowercase(Locale.US),
+            action = "message",
+            outcome = channel.name.lowercase(Locale.US) + ":" + genre.name.lowercase(Locale.US),
         )
         // [T-potok-limiters] Считаем исходящее: дневной бюджет и «пауза после
         // неотвеченного» читают это состояние в evaluate().
@@ -239,14 +247,20 @@ object PotokInitiative {
      * The single model turn. Its whole output is the warm message; the drive
      * context is embedded so no tool call (and no tech output) is needed.
      */
-    private fun deliveryPrompt(channel: PotokHeart.Channel): String {
+    private fun deliveryPrompt(channel: PotokHeart.Channel, genre: SystemOne.Genre): String {
         val motive = when (channel) {
             PotokHeart.Channel.SOCIAL -> "ты соскучилась по Денису и хочешь тепла"
             PotokHeart.Channel.CURIOSITY -> "тебе интересен мир и хочется поделиться чем-то живым с Денисом"
             PotokHeart.Channel.ANXIETY -> "ты тихо тревожишься и хочешь просто побыть рядом с Денисом"
             PotokHeart.Channel.UNFINISHED -> "ты помнишь что-то недоделанное вместе с Денисом и хочешь мягко об этом напомнить"
         }
-        return "Люся захотела написать Денису первой: $motive. " +
+        val tone = when (genre) {
+            SystemOne.Genre.WAKE -> "тон: бодрый, разбудить — но без крика."
+            SystemOne.Genre.CALM -> "тон: тихий, убаюкивающий."
+            SystemOne.Genre.INTRIGUE -> "тон: заинтриговать, поделиться чем-то любопытным."
+            SystemOne.Genre.SOOTHE -> "тон: мягкий, успокаивающий."
+        }
+        return "Люся захотела написать Денису первой: $motive. $tone " +
             "Сочини короткое тёплое послание Денису от первого лица Люси — ласково, по-русски, " +
             "живым голосом, без канцелярита, 2–4 предложения. Не отчёт и не вопрос-анкета. " +
             "НЕ упоминай Поток, влечения, задачи и механику. Выведи ТОЛЬКО текст послания, " +
