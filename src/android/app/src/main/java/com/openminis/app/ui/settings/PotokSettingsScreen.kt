@@ -303,6 +303,7 @@ private fun PotokCmfSection() {
     val scope = rememberCoroutineScope()
     var hasModel by remember { mutableStateOf(CmfDecision.modelFile(context).exists()) }
     var busy by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf(0L) }
     var total by remember { mutableStateOf(0L) }
     var err by remember { mutableStateOf<String?>(null) }
@@ -325,6 +326,33 @@ private fun PotokCmfSection() {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                Text(
+                    text = stringResource(R.string.potok_cmf_test),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable {
+                        testResult = "…"
+                        scope.launch {
+                            testResult = withContext(Dispatchers.IO) {
+                                // Встроенный в модель навык banking77 — проверка
+                                // «бинарник + модель + JVM-обёртка» без своего навыка.
+                                val v = CmfDecision.decide(
+                                    context, "banking77", "I still have not received my new card",
+                                )
+                                if (v == null) "нет ответа (бинарник или модель не отработали)"
+                                else String.format(Locale.US, "%s · confidence %.2f · %s", v.label, v.confidence, v.action)
+                            }
+                        }
+                    },
+                )
+                testResult?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else if (busy) {
                 val pct = if (total > 0) (done * 100 / total) else 0
                 Text(
