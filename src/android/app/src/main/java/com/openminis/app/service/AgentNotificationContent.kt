@@ -70,7 +70,9 @@ internal fun notificationSmallIconFor(phase: AgentPhase, toolName: String?, wait
     AgentPhase.TOOL -> toolIconResFor(toolName)
     AgentPhase.THINKING -> R.drawable.ic_tool_psychology
     AgentPhase.ASKING -> R.drawable.ic_notification_question
-    AgentPhase.GENERATING, AgentPhase.IDLE -> R.drawable.ic_launcher_monochrome
+    AgentPhase.GENERATING -> R.drawable.ic_launcher_monochrome
+    // [T-potok-shade-third] Иконка Потока — завиток Дениса (17.12).
+    AgentPhase.IDLE -> R.drawable.ic_potok_curl
 }
 
 
