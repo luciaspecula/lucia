@@ -90,6 +90,13 @@ object DreamPass {
     fun modelId(context: Context): String =
         prefs(context).getString(KEY_MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL
 
+    /** [T-potok-timeowner] Минуты от полуночи для времени сна (для TimeOwner). */
+    fun timeMinutes(context: Context): Int? = minutesOfDay(time(context))
+
+    /** [T-potok-timeowner] Сон за этот день уже записан — читается TimeOwner. */
+    internal fun hasDreamToday(context: Context, nowMs: Long): Boolean =
+        hasDream(context.applicationContext, nowMs)
+
     private fun minutesOfDay(text: String): Int? {
         if (!TIME_RE.matches(text)) return null
         val hh = text.substring(0, 2).toInt()
@@ -234,6 +241,7 @@ object DreamPass {
                 body = body,
                 source = tag(nowMs),
             )
+            mirrorDream(app, body, id)
             trace(app, "записан", "id $id, ${body.length} символов")
         } catch (e: TimeoutCancellationException) {
             onAttemptFailed(app, "таймаут ${MAX_CALL_MS / 1000}с", nowMs)
@@ -353,6 +361,23 @@ object DreamPass {
         s = s.trim().trim('"', '«', '»', '*').trim()
         s = s.replace(Regex("""^(сон|сновидение)\s*[:—-]\s*""", RegexOption.IGNORE_CASE), "")
         return if (s.length > MAX_BODY_CHARS) s.take(MAX_BODY_CHARS).trimEnd() + "…" else s.trim()
+    }
+
+    /**
+     * [T-lucia-dream-mirror] Тот же сон — ещё и читаемым файлом в песочнице:
+     * DiaryStore (SQLite) живёт в приватном хранилище приложения, и Люся из
+     * PRoot его не видит. Зеркало `dream-YYYY-MM-DD.md` рядом с тех-логом
+     * даёт ей возможность прочитать собственный сон утром.
+     */
+    private fun mirrorDream(app: Context, body: String, id: String) {
+        runCatching {
+            val dir = MinisHostPaths.resolve(app, TECH_DIR)
+            dir.mkdirs()
+            val day = dayOf(System.currentTimeMillis())
+            val f = File(dir, "dream-" + day + ".md")
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+            f.writeText("# Сон $day\n\n$stamp · id $id · ${body.length} знаков\n\n$body\n")
+        }
     }
 
     /** Одна строка в тех-лог Потока (AppLogger + файл). Текст сна сюда не попадает. */

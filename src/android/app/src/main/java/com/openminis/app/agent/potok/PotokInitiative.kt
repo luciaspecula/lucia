@@ -127,6 +127,11 @@ object PotokInitiative {
     private const val RITUAL_PROMPT = "Это служебное срабатывание ритуала «Инициатива Люси (Поток)». " +
         "Ничего не делай: не вызывай инструменты, не пиши в файлы. Выведи ровно одно слово: ок."
 
+    /** [T-potok-timeowner] Когда инициатива последний раз проверялась (0 — никогда). */
+    fun lastCheckMs(context: Context): Long =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_CHECK, 0L)
+
     /** True when the configured interval has passed since the last persisted check. */
     fun due(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         val prefs = context.applicationContext

@@ -924,11 +924,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         // due() уже учитывает «после 04:30 и сна за сегодня нет», а claimAttempt
         // в DreamPass защищает от двойного вызова — поэтому досыпаем здесь.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            runCatching {
-                if (com.openminis.app.agent.potok.DreamPass.due(this@MinisApp)) {
-                    com.openminis.app.agent.potok.DreamPass.run(this@MinisApp)
-                }
-            }
+            runCatching { com.openminis.app.agent.potok.TimeOwner.catchUp(this@MinisApp) }
         }
 
         // [T-android-session-paused-badge] Per-session badge-state queue
