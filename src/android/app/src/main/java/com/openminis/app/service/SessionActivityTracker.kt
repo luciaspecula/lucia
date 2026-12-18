@@ -451,7 +451,33 @@ object SessionActivityTracker {
             // [T-scheduled-active-session-android] A chat waiting on its own
             // scheduled task is not finished: keep the process alive between
             // fires. See setScheduledSessions for why it never STARTS it.
-            _scheduledSessions.value.isNotEmpty()
+            _scheduledSessions.value.isNotEmpty() ||
+            // [T-potok-daemon-fgs] Поток включён → демон живёт непрерывно
+            // (potok-demon.md, решение Дениса 15.12: «демон, который живёт
+            // всегда (пока Android разрешает)», «постоянная микрокапсула в
+            // трее»). Шторка с кодом Треть висит, пока тумблер не выключен.
+            potokDaemonWanted()
+
+    /** [T-potok-daemon-fgs] Тумблер «Ритуал инициативы» (по умолчанию включён). */
+    private fun potokDaemonWanted(): Boolean {
+        val ctx = appContext ?: return false
+        return runCatching { com.openminis.app.agent.potok.PotokInitiative.isEnabled(ctx) }.getOrDefault(false)
+    }
+
+    /**
+     * [T-potok-daemon-fgs] Поток включён/выключен или приложение стартовало:
+     * привести сервис в соответствие с shouldRunService(). Включённый Поток
+     * держит foreground-сервис (шторка, тихий тикер); выключенный — отдаёт
+     * решение остальным условиям (сессии, presence, расписание).
+     */
+    fun syncPotokDaemon() {
+        if (appContext == null) return
+        if (shouldRunService()) {
+            if (!AgentForegroundService.isAlive) startServiceIfNeeded() else updateService()
+        } else if (AgentForegroundService.isAlive) {
+            stopService()
+        }
+    }
 
     /**
      * [T-android-overlay-completion-survives-stop] True while a finished turn

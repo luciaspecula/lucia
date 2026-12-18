@@ -627,6 +627,12 @@ class AgentForegroundService : Service() {
                         // E-Dreams: ночной сон — та же точка «догнать время».
                         launchDreamIfDue()
                     }
+                    // [T-potok-daemon-fgs] Поток включён → демон живёт и без
+                    // сессий: тихий тикер (без wake lock) — шторка остаётся,
+                    // проверки идут по due() (раз в intervalMin), как задумано.
+                    if (runCatching { com.openminis.app.agent.potok.PotokInitiative.isEnabled(this@AgentForegroundService) }.getOrDefault(false)) {
+                        startPotokTicker()
+                    }
                 } else {
                     acquireWakeLock()
                     startPotokTicker()
@@ -640,10 +646,16 @@ class AgentForegroundService : Service() {
         potokJob?.cancel()
         potokJob = potokScope.launch {
             while (isActive) {
-                if (SessionActivityTracker.activeSessions.value.isEmpty()) break
-                // [T-android-battery-d3b] Keep the timed lock's deadline ahead
-                // of a session that runs for hours.
-                extendWakeLock()
+                val active = SessionActivityTracker.activeSessions.value.isNotEmpty()
+                // [T-potok-daemon-fgs] Без сессий тикер живёт, пока включён Поток
+                // (демон). Wake lock — только при активной сессии.
+                val daemon = runCatching { com.openminis.app.agent.potok.PotokInitiative.isEnabled(this@AgentForegroundService) }.getOrDefault(false)
+                if (!active && !daemon) break
+                if (active) {
+                    // [T-android-battery-d3b] Keep the timed lock's deadline ahead
+                    // of a session that runs for hours.
+                    extendWakeLock()
+                }
                 runCatching { heart.tick() }
                 // [T-lucia-potok-techlog] Initiative check lives here now, not
                 // in a 30-min scheduled chat (54eb71a9, deleted): the trace of

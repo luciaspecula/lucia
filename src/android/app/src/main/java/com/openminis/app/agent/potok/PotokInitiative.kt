@@ -77,6 +77,9 @@ object PotokInitiative {
             .apply()
         runCatching { syncRitualTask(app, enabled, minutes) }
             .onFailure { PotokTechLog.line(app, "ошибка ритуала", "", it.javaClass.simpleName + ": " + (it.message ?: "")) }
+        // [T-potok-daemon-fgs] Включённый Поток держит foreground-сервис
+        // (постоянная шторка и тихий тикер), выключенный — отпускает.
+        runCatching { com.openminis.app.service.SessionActivityTracker.syncPotokDaemon() }
     }
 
     /** By label first (the user may have re-created the row), else by remembered id. */

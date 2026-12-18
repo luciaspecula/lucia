@@ -894,6 +894,10 @@ class MinisApp : Application(), ImageLoaderFactory {
 
         // Initialize session activity tracker for foreground service management
         SessionActivityTracker.init(this)
+        // [T-potok-daemon-fgs] Поток включён (по умолчанию) → демон живёт
+        // непрерывно: поднимаем foreground-сервис и шторку сразу при запуске,
+        // не дожидаясь открытия чата или сессии.
+        runCatching { SessionActivityTracker.syncPotokDaemon() }
         // [T-scheduled-active-session-android] Chats their own scheduled task
         // keeps processing between fires. Derived from the persisted task list,
         // so it is right again from the first emission after a restart.
