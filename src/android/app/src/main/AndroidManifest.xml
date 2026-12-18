@@ -634,5 +634,17 @@
                 android:resource="@xml/minis_accessibility_service" />
         </service>
 
-    </application>
+            <!-- [T-widget-opencode-quota] Home-screen widget: OpenCode Go quota. -->
+        <receiver
+            android:name=".widget.OpenCodeQuotaWidget"
+            android:exported="true"
+            android:label="@string/widget_opencode_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/opencode_quota_widget_info" />
+        </receiver>
+</application>
 </manifest>

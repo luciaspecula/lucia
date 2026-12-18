@@ -2981,4 +2981,12 @@
     <string name="chat_secret_guard_message">This message may contain %1$s. Send it anyway?</string>
     <string name="chat_secret_guard_send">Send anyway</string>
     <string name="potok_cmf_model_outdated">Model outdated — a newer one is needed</string>
+    <!-- [T-widget-opencode-quota] -->
+    <string name="widget_opencode_title">OpenCode Go</string>
+    <string name="widget_opencode_desc">OpenCode Go quota</string>
+    <string name="widget_opencode_window_rolling">5 h</string>
+    <string name="widget_opencode_window_weekly">Week</string>
+    <string name="widget_opencode_window_monthly">Month</string>
+    <string name="widget_opencode_unavailable">Quota unavailable</string>
+    <string name="widget_opencode_balance_unknown">Wallet: —</string>
 </resources>

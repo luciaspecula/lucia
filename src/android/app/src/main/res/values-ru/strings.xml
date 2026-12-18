@@ -2237,4 +2237,12 @@
     <string name="chat_secret_guard_message">В сообщении, похоже, %1$s. Всё равно отправить?</string>
     <string name="chat_secret_guard_send">Всё равно отправить</string>
     <string name="potok_cmf_model_outdated">модель устарела — нужна новая</string>
+    <!-- [T-widget-opencode-quota] -->
+    <string name="widget_opencode_title">OpenCode Go</string>
+    <string name="widget_opencode_desc">Квота OpenCode Go</string>
+    <string name="widget_opencode_window_rolling">5 ч</string>
+    <string name="widget_opencode_window_weekly">Нед</string>
+    <string name="widget_opencode_window_monthly">Мес</string>
+    <string name="widget_opencode_unavailable">Квота недоступна</string>
+    <string name="widget_opencode_balance_unknown">Кошелёк: —</string>
 </resources>
