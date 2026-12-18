@@ -92,6 +92,8 @@ class DebugRPCHandler(private val context: Context) {
             "debug.backup.remotes.remove" -> BackupDebugMethods.remotesRemove(context, params)
             // [T-net-android-phase0] Embedded Tailscale node.
             in NetDebugMethods.names -> NetDebugMethods.dispatch(context, method, params)
+            // [T-potok-cmf-debug] Прямой вопрос локальной CMF-модели на телефоне.
+            in PotokDebugMethods.names -> PotokDebugMethods.dispatch(context, method, params)
             "debug.subAgents.list" -> BackupDebugMethods.subAgentsList(context)
             "debug.subAgents.upsert" -> BackupDebugMethods.subAgentsUpsert(context, params)
             "debug.subAgents.delete" -> BackupDebugMethods.subAgentsDelete(context, params)

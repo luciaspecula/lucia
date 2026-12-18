@@ -40,6 +40,7 @@ object DebugMethodRegistry {
         buildList {
             addAll(BASE_METHODS)
             addAll(NetDebugMethods.specs)
+            addAll(PotokDebugMethods.specs)
             if (BuildConfig.DEV_TOOLS) addAll(DEBUG_ONLY_METHODS)
         }
     }
