@@ -11098,10 +11098,17 @@ class ChatViewModel(
             // stays byte-stable for prefix caching; the block itself is dynamic
             // tail, like the runtime-context suffix.
             val recall = runCatching { luciaRecallBlock() }.getOrNull()
+            // [T-prompt-clock-tail] Денис 18.12: время суток в Runtime context
+            // есть, но после него дописывается блок семантической памяти (и весь
+            // промпт — миллионы символов) — «Current time» оказывалась не последней,
+            // и модель писала «вечер» утром. Дублируем строку в самом конце
+            // промпта: она последнее, что читается, кэш-голову не трогает.
+            val clockTail = "\n\n" + com.openminis.app.agent.LocalTimeText.line()
             val promptWithRecall = when {
-                recall == null -> systemPrompt
-                systemPrompt == null -> recall
-                else -> systemPrompt + "\n\n" + recall
+                recall == null && systemPrompt == null -> null
+                recall == null -> systemPrompt + clockTail
+                systemPrompt == null -> recall + clockTail
+                else -> systemPrompt + "\n\n" + recall + clockTail
             }
             runAgentLoopBody(provider, promptWithRecall, fallbackProviders, fallbackStrategy, prefill, turnGen)
         } catch (ce: kotlinx.coroutines.CancellationException) {
