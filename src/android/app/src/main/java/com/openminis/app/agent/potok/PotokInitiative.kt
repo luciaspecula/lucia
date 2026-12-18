@@ -185,6 +185,7 @@ object PotokInitiative {
                 PotokTechLog.line(app, "ограничитель:$limiter", drives)
                 PotokJournal.note(
                     app, Q_SAY, probe.pSay,
+                    source = probe.source,
                     limiter = limiter, action = "nothing",
                 )
                 return
@@ -198,7 +199,7 @@ object PotokInitiative {
             // [T-potok-journal-truth] Журнал пишем ПОСЛЕ ограничителя: если
             // доставка уже ждёт, это action=nothing, limit=duplicate, а не
             // «message». Иначе журнал завышает число исходящих и калибровка врёт.
-            queueDelivery(app, heart, winner, probe.genre)
+            queueDelivery(app, heart, winner, probe.genre, probe.source)
         } catch (t: Throwable) {
             PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
             PotokJournal.note(app, Q_SAY, null, action = "nothing", outcome = "error")
@@ -211,7 +212,7 @@ object PotokInitiative {
             "%s=%.2f".format(Locale.US, ch.name.lowercase(Locale.US), heart.drives[ch] ?: 0.0)
         } + " fatigue=%.2f".format(Locale.US, heart.fatigue)
 
-    private fun queueDelivery(context: Context, heart: PotokHeart, channel: PotokHeart.Channel, genre: SystemOne.Genre) {
+    private fun queueDelivery(context: Context, heart: PotokHeart, channel: PotokHeart.Channel, genre: SystemOne.Genre, source: String = "rules") {
         val app = context.applicationContext
         val manager = ScheduledTaskManager(context)
         // Dedup: a delivery still waiting to fire means the message is already
@@ -225,6 +226,7 @@ object PotokInitiative {
             PotokTechLog.line(app, "доставка уже ждёт", driveLine(heart), "повторная задача не создана")
             PotokJournal.note(
                 app, Q_SAY, heart.drives[channel] ?: 0.0,
+                source = source,
                 limiter = "duplicate", action = "nothing",
             )
             return
@@ -248,6 +250,7 @@ object PotokInitiative {
         )
         PotokJournal.note(
             app, Q_SAY, heart.drives[channel] ?: 0.0,
+            source = source,
             action = "message",
             outcome = channel.name.lowercase(Locale.US) + ":" + genre.name.lowercase(Locale.US),
         )
