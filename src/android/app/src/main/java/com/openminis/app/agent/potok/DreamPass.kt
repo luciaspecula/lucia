@@ -64,6 +64,8 @@ object DreamPass {
     private const val MAX_BODY_CHARS = 1_200
     private const val MIN_BODY_CHARS = 20
     private const val MEMORY_DIR = "/var/minis/memory"
+    /** Заметки «Внешнего» — shared/lyusya/vneshnee (пишет ночная тихая задача). */
+    private const val WORLD_DIR = "/var/minis/shared/lyusya/vneshnee"
     private const val TECH_DIR = "/var/minis/shared/lyusya/potok"
     private val LOCK = Any()
     private val TIME_RE = Regex("""\d{2}:\d{2}""")
@@ -219,7 +221,12 @@ object DreamPass {
             }
             val prompt = buildPrompt(src, day)
             val wanted = modelId(app)
-            trace(app, "вызов", "модель ${wanted.take(48)}, ${prompt.length} символов промпта")
+            // [T-dream-world-path] Видно в тех-логе, подставился ли блок «Внешнее».
+            trace(
+                app, "вызов",
+                "модель ${wanted.take(48)}, ${prompt.length} символов промпта, " +
+                    "мир=${src.world?.length ?: 0} символов",
+            )
             val raw = try {
                 generate(app, prompt, wanted)
             } catch (e: TimeoutCancellationException) {
@@ -268,7 +275,13 @@ object DreamPass {
         // from the app process it is filesDir/minis-global/memory.
         val memoryDir = MinisHostPaths.resolve(app, MEMORY_DIR)
         val raw = readTail(File(memoryDir, "$day.md"), MAX_SOURCE_CHARS) ?: return null
-        Source(raw, latestEssence(app, day), readTail(File(File(memoryDir, "vneshnee"), "$day.md"), MAX_WORLD_CHARS))
+        // [T-dream-world-path] Заметки «Внешнего» живут в shared/lyusya/vneshnee
+        // (их пишет ночная тихая задача), а не в memory/vneshnee — оттуда файл
+        // не находился и мир в сон не попадал. Сначала новое место, потом
+        // старый путь как откат (туда раньше копировали руками).
+        val world = readTail(File(MinisHostPaths.resolve(app, WORLD_DIR), "$day.md"), MAX_WORLD_CHARS)
+            ?: readTail(File(File(memoryDir, "vneshnee"), "$day.md"), MAX_WORLD_CHARS)
+        Source(raw, latestEssence(app, day), world)
     }.getOrNull()
 
     /**
