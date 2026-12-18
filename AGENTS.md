@@ -17,6 +17,10 @@ Lucia — Android-приложение (Kotlin, Jetpack Compose) — автон�
   - `speech/` — голос (система, Piper, ONNX)
 - `src/android/app/src/test/java/com/openminis/app/` — JVM-тесты
 - `docs/` — проектное планирование (`docs/minis-plus/plan.md`)
+  - `docs/potok-cmf.md` — Поток 4.1 (System One на cmf-decision): сборка cortiq, обучение
+    навыков, раздача модели по tailnet, проверка — как развернуть с нуля
+  - `docs/internal-downloads.md` — единый модуль закачек `FileDownload` (кто им пользуется,
+    контракт, грабли 416/sha256, как добавить загрузчик)
 
 ## Сборка
 Сборка идёт на Mac (Tailscale `100.112.0.81`, `lucid`), не на телефоне:
