@@ -142,6 +142,23 @@ func TsDialTest(addr string, timeoutMs int) string {
 	return envelope(marshal(map[string]any{"ms": d.Milliseconds()}), nil)
 }
 
+// TsListenForward exposes a local TCP service (127.0.0.1:localPort, e.g. the
+// app's API) on the node's tailnet address at tailnetPort:
+// {"addr":"100.x.y.z:8099"}. Replaces a previous forwarder.
+func TsListenForward(tailnetPort, localPort int) string {
+	addr, err := tsnet.ListenForward(tailnetPort, localPort)
+	if err != nil {
+		return envelope("", err)
+	}
+	return envelope(marshal(map[string]any{"addr": addr}), nil)
+}
+
+// TsStopListenForward closes the tailnet listener opened by TsListenForward.
+func TsStopListenForward() string {
+	tsnet.StopListenForward()
+	return envelope("", nil)
+}
+
 // NetConfigure applies the routing configuration (nethub.Config JSON, proxy
 // passwords included; never log it) and starts the entry if needed:
 // {"addr","port","password","httpPort"}. httpPort is the entry's HTTP proxy

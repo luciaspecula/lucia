@@ -147,6 +147,19 @@ object TailscaleNode {
     fun dialTest(address: String, timeoutMs: Int = 8000): Long =
         callObject(Gomobile.tsDialTest(address, timeoutMs.toLong())).optLong("ms", -1)
 
+    /**
+     * [T-remote-client] Публикует локальный TCP-сервис (127.0.0.1:localPort) на
+     * tailnet-адресе узла: <IP узла>:tailnetPort. Возвращает "IP:port".
+     */
+    fun listenForward(tailnetPort: Int, localPort: Int): String {
+        val r = callObject(Gomobile.tsListenForward(tailnetPort.toLong(), localPort.toLong()))
+        return r.optString("addr", "")
+    }
+
+    fun stopListenForward() {
+        runCatching { call(Gomobile.tsStopListenForward()) }
+    }
+
     // Local SOCKS5 entry (nethub)
 
     /**

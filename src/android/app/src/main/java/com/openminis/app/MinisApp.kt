@@ -735,6 +735,12 @@ class MinisApp : Application(), ImageLoaderFactory {
         // published local entry is checked and restarted if it died (clients
         // go direct meanwhile), and the Tailscale status is refreshed.
         com.openminis.app.network.NetworkHub.init(this)
+        // [T-remote-client] Внешний клиент (Mac/Windows) через встроенный Tailscale:
+        // если включён — локальный HTTP API + публикация порта в tailnet
+        // (форвардер поднимется, когда будет готова ts-нода, см. NetworkHub).
+        if (com.openminis.app.remote.RemoteApi.isEnabled(this)) {
+            com.openminis.app.remote.RemoteApi.start(this)
+        }
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : androidx.lifecycle.DefaultLifecycleObserver {
                 override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {

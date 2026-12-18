@@ -55,4 +55,11 @@
     <string name="network_provider_route_footer">Как подключаются запросы этого провайдера. Tailscale и прокси настраиваются в «Настройки &gt; Сеть».</string>
     <!-- [FEAT-261021-04] Settings > Network section -->
     <string name="network_routing_title">Маршрутизация сети</string>
+
+    <!-- [T-remote-client] Внешний клиент (компьютер) через встроенный Tailscale -->
+    <string name="remote_api_title">Внешний клиент</string>
+    <string name="remote_api_footer">Приложение на Mac или Windows подключается через встроенный Tailscale. Достижимо только устройствами вашей tailnet; в Wi-Fi порт не выставлен.</string>
+    <string name="remote_api_address">Адрес</string>
+    <string name="remote_api_address_pending">Tailscale выключен или ещё запускается</string>
+    <string name="remote_api_copy_token">Скопировать токен</string>
 </resources>

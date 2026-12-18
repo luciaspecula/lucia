@@ -174,6 +174,8 @@ func Start(authKey, hostname, stateDir string) error {
 // Stop closes the SOCKS listener (if any) and the node. The state file stays,
 // so the next Start logs back in without the user.
 func Stop() error {
+	// Forwarder first: its listener lives inside the node and cannot outlive it.
+	StopListenForward()
 	mu.Lock()
 	defer mu.Unlock()
 	if socks != nil {

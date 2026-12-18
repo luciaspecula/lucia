@@ -113,4 +113,11 @@
     <string name="network_badge_unavailable">Unavailable</string>
     <string name="network_badge_awaiting_approval">Awaiting Approval</string>
     <string name="network_badge_available">Available</string>
+
+    <!-- [T-remote-client] External desktop client over the built-in Tailscale -->
+    <string name="remote_api_title">External client</string>
+    <string name="remote_api_footer">A desktop app on Mac or Windows connects through the built-in Tailscale. Only devices in your tailnet can reach it; the port is not exposed to Wi-Fi.</string>
+    <string name="remote_api_address">Address</string>
+    <string name="remote_api_address_pending">Tailscale is off or still starting</string>
+    <string name="remote_api_copy_token">Copy token</string>
 </resources>

@@ -225,6 +225,11 @@ object NetworkHub {
                 runCatching { TailscaleNode.setExitNode(s.exitNodeIP.orEmpty()) }
                     .onFailure { AppLogger.warning(TAG, "[Net][TS] exit node not applied: ${it.message}") }
                 nodeUp = true
+                // [T-remote-client] Нода поднялась — публикуем API внешнего
+                // клиента, если он включён (до старта ноды форвардер не создать).
+                if (com.openminis.app.remote.RemoteApi.isEnabled(appContext)) {
+                    com.openminis.app.remote.RemoteApi.ensureForward()
+                }
             } catch (e: Exception) {
                 failure = "Tailscale: " + TailscaleNode.redact(e.message ?: e.javaClass.simpleName)
                 AppLogger.error(TAG, "[Net][TS] apply failed: $failure (non-tailnet traffic is unaffected)")

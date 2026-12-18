@@ -295,6 +295,40 @@ fun NetworkSettingsScreen(
             }
         }
 
+        // [T-remote-client] Внешний клиент (Mac/Windows) через встроенный Tailscale.
+        if (page == NetworkPage.TAILSCALE) {
+            var remoteOn by remember { mutableStateOf(com.openminis.app.remote.RemoteApi.isEnabled(context)) }
+            var remoteAddr by remember { mutableStateOf(com.openminis.app.remote.RemoteApi.address) }
+            SettingsSection(
+                header = stringResource(R.string.remote_api_title),
+                footer = stringResource(R.string.remote_api_footer),
+            ) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.remote_api_title),
+                    checked = remoteOn,
+                    onCheckedChange = { on ->
+                        com.openminis.app.remote.RemoteApi.setEnabled(context, on)
+                        remoteOn = on
+                        remoteAddr = com.openminis.app.remote.RemoteApi.address
+                    },
+                    showDivider = remoteOn,
+                )
+                if (remoteOn) {
+                    SettingsValueRow(
+                        title = stringResource(R.string.remote_api_address),
+                        value = remoteAddr ?: stringResource(R.string.remote_api_address_pending),
+                    )
+                    val clipboard = LocalClipboardManager.current
+                    SettingsRow(
+                        title = stringResource(R.string.remote_api_copy_token),
+                        icon = Icons.Outlined.ContentCopy,
+                        onClick = { clipboard.setText(AnnotatedString(com.openminis.app.remote.RemoteApi.token(context))) },
+                        showDivider = false,
+                    )
+                }
+            }
+        }
+
         // [FEAT-261021-23, iOS 45510cce2] Exit node privacy for the shell, shown
         // only while an exit node is selected (both off by default).
         if (page == NetworkPage.TAILSCALE && settings.tailscaleEnabled && ts.isLoggedIn && settings.exitNodeIP != null) {
