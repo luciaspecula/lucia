@@ -1,9 +1,8 @@
 package com.openminis.app.embed
 
 import android.content.Context
+import com.openminis.app.download.FileDownload
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * [T-lucia-conv-memory] Delivery of the embedding model. The model is NOT
@@ -28,17 +27,16 @@ object EmbeddingModelDownloader {
     /** Returns null on success, a human-readable error otherwise. Blocking — call on IO. */
     fun download(context: Context, onProgress: (Long, Long) -> Unit): String? {
         val dir = Embeddings(context).dir
-        val tmpModel = File(dir, "$PRESET_NAME.onnx.part")
-        val tmpTok = File(dir, "$PRESET_NAME.tokenizer.json.part")
+        val model = File(dir, "$PRESET_NAME.onnx")
+        val tok = File(dir, "$PRESET_NAME.tokenizer.json")
         return try {
-            fetch(TOK_URL, tmpTok) { _, _ -> }
-            fetch(MODEL_URL, tmpModel, onProgress)
-            val model = File(dir, "$PRESET_NAME.onnx")
-            val tok = File(dir, "$PRESET_NAME.tokenizer.json")
-            if (!tmpModel.renameTo(model) || !tmpTok.renameTo(tok)) {
-                tmpModel.delete(); tmpTok.delete()
-                return "не удалось положить файлы в ${dir.absolutePath}"
-            }
+            // [T-internal-downloads] Общий загрузчик: Range-докачка, проверка
+            // полноты по Content-Length, маршрут через NetworkHttp. Имена .part
+            // те же, что были ("rubert-tiny2.onnx.part").
+            FileDownload.fetch(FileDownload.Spec(url = TOK_URL, dest = tok), { _, _ -> })
+                ?.let { return "ошибка загрузки токенизатора: $it" }
+            FileDownload.fetch(FileDownload.Spec(url = MODEL_URL, dest = model), onProgress)
+                ?.let { return "ошибка загрузки модели: $it" }
             // Sanity: the engine must construct AND produce a vector — an
             // export with pooled output instead of last_hidden_state would
             // construct fine and fail later, silently, inside index().
@@ -50,32 +48,7 @@ object EmbeddingModelDownloader {
                 "модель скачана, но не совместима с движком (ONNX/токенизатор)"
             } else null
         } catch (e: Exception) {
-            tmpModel.delete(); tmpTok.delete()
             "ошибка загрузки: ${e.message}"
         }
-    }
-
-    private fun fetch(url: String, to: File, onProgress: (Long, Long) -> Unit) {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = true
-        conn.connectTimeout = 30_000
-        conn.readTimeout = 60_000
-        try {
-            if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode} для $url")
-            val total = conn.contentLengthLong
-            conn.inputStream.use { input ->
-                to.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    var done = 0L
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        done += n
-                        onProgress(done, total)
-                    }
-                }
-            }
-        } finally { conn.disconnect() }
     }
 }

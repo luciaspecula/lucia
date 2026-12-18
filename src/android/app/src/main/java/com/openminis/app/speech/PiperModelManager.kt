@@ -1,6 +1,7 @@
 package com.openminis.app.speech
 
 import android.content.Context
+import com.openminis.app.download.FileDownload
 import com.openminis.app.logging.AppLogger
 import java.io.File
 import java.io.IOException
@@ -9,8 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 
@@ -126,7 +125,9 @@ object PiperModelManager {
             if (stateFor(voiceId) is State.Downloading) return@withContext
             setState(voiceId, State.Downloading(0))
         }
-        val tmpArchive = File(ctx.cacheDir, "piper-$voiceId.tar.bz2.part")
+        // [T-internal-downloads] без .part в имени: FileDownload сам положит
+        // временный файл "piper-$voiceId.tar.bz2.part" рядом.
+        val tmpArchive = File(ctx.cacheDir, "piper-$voiceId.tar.bz2")
         val staging = File(ctx.filesDir, "piper-voices/.staging-$voiceId")
         try {
             downloadArchive(voiceId, tmpArchive)
@@ -151,35 +152,24 @@ object PiperModelManager {
     }
 
     private fun downloadArchive(voiceId: String, dest: File) {
-        val client = OkHttpClient.Builder()
-            .followRedirects(true)
-            .followSslRedirects(true)
-            .build()
-        val request = Request.Builder().url(archiveUrl(voiceId)).build()
-        client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} for model archive")
-            val body = resp.body ?: throw IOException("empty response body")
-            val total = body.contentLength().takeIf { it > 0 } ?: 67_153_308L
-            var read = 0L
-            var lastPercent = -1
-            body.byteStream().use { input ->
-                dest.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.write(buf, 0, n)
-                        read += n
-                        val p = ((read * 100) / total).toInt().coerceIn(0, 99)
-                        if (p != lastPercent) {
-                            lastPercent = p
-                            setState(voiceId, State.Downloading(p))
-                        }
+        // [T-internal-downloads] Общий загрузчик: Range-докачка, проверка полноты
+        // по Content-Length, маршрут через NetworkHttp. Раньше был свой
+        // OkHttp-цикл без докачки и мимо NetworkHttp.
+        var lastPercent = -1
+        val err = FileDownload.fetch(
+            FileDownload.Spec(url = archiveUrl(voiceId), dest = dest, maxAttempts = 3),
+            onProgress = { done, total ->
+                if (total > 0) {
+                    val p = ((done * 100) / total).toInt().coerceIn(0, 99)
+                    if (p != lastPercent) {
+                        lastPercent = p
+                        setState(voiceId, State.Downloading(p))
                     }
                 }
-            }
-            if (dest.length() < 1_000_000) throw IOException("archive too small: ${dest.length()} bytes")
-        }
+            },
+        )
+        if (err != null) throw IOException(err)
+        if (dest.length() < 1_000_000) throw IOException("archive too small: ${dest.length()} bytes")
     }
 
     /** Pull only <voiceId>.onnx / .onnx.json / tokens.txt out of the tar.bz2. */
