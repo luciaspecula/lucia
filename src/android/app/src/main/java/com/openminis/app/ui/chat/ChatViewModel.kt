@@ -47,6 +47,8 @@ import com.openminis.app.data.repository.MemoryRepository
 import com.openminis.app.data.repository.ProviderRepository
 import com.openminis.app.provider.DsmlLeak
 import com.openminis.app.provider.ImageBudget
+import com.openminis.app.provider.ImageDescriptions
+import com.openminis.app.provider.ImageStubs
 import com.openminis.app.provider.LLMProvider
 import com.openminis.app.provider.ProviderFactory
 import com.openminis.app.provider.catalogMaxThinkingLevel
@@ -4998,6 +5000,7 @@ class ChatViewModel(
             resolveAttachmentsRoot = ::requestBudgetSpillRoot,
             onRequestBudget = ::onRequestBudgetPlan,
             trim = ::applyFrozenTrim,
+            imageDescription = { path -> ImageDescriptions.get(context, path) },
         )
 
     /** The summary and marker as they are now, with the per-marker warm-up cache behind them. */
@@ -9254,6 +9257,7 @@ class ChatViewModel(
         val sid = ensureSession()
         val combinedAttachments = queued.flatMap { it.attachments }
         val prepared = prepareUserAttachments(combinedAttachments, sid)
+        kickoffImageDescriptions(prepared, sid)
 
         // [T-scheduled-preemptive-insert] A scheduled fire landing mid-loop
         // is re-wrapped as an INSERTED envelope, whose reminder tells the
@@ -9425,6 +9429,7 @@ class ChatViewModel(
             val sid = ensureSession()
             val combinedAttachments = queued.flatMap { it.attachments }
             val prepared = prepareUserAttachments(combinedAttachments, sid)
+        kickoffImageDescriptions(prepared, sid)
 
             // T132: same shape as sendMessage — caption(s) first, then for each
             // image emit "[attached image: <path>]" + ImageData, finally the
@@ -9841,6 +9846,8 @@ class ChatViewModel(
             }
 
             val prepared = prepareUserAttachments(currentAttachments, activeSessionId)
+            kickoffImageDescriptions(prepared, activeSessionId)
+            backfillImageDescriptionsAsync(activeSessionId)
 
             // [T-android-paste-mediaref] Fold `[Pasted#N]` markers out to disk
             // BEFORE persisting, so the stored message carries a mediaRef per
@@ -15430,6 +15437,72 @@ class ChatViewModel(
      * Returning null here used to drop the path on the floor and leave the
      * provider emitting a bare "does not support vision input" dead end.
      */
+    /**
+     * [T-image-stubs] В фоне просит Vision Group описать новые картинки —
+     * описание ляжет в [ImageDescriptions] и с следующего хода попадёт в
+     * заглушку вместо пикселей. Ничего не ждём: текущий ход и так несёт
+     * байты, а не готовое описание — не повод задерживать отправку.
+     */
+    private fun kickoffImageDescriptions(prepared: PreparedAttachments, sid: String) {
+        if (prepared.imageParts.isEmpty()) return
+        if (!com.openminis.app.tools.VisionGroupResolver.isConfigured(providerRepository, context)) return
+        val paths = prepared.imageUploadPaths
+        prepared.imageParts.forEachIndexed { idx, part ->
+            val path = paths.getOrNull(idx) ?: return@forEachIndexed
+            if (ImageDescriptions.get(context, path) != null) return@forEachIndexed
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val r = com.openminis.app.tools.VisionGroupResolver.describe(
+                    repo = providerRepository,
+                    context = context,
+                    imageData = part.data,
+                    mimeType = part.mimeType,
+                    sessionId = sid,
+                )
+                if (r is com.openminis.app.tools.VisionGroupResolver.VisionResult.Success) {
+                    ImageDescriptions.put(context, path, r.description)
+                }
+            }
+        }
+    }
+
+    /**
+     * [T-image-stubs] Добор описаний для старых картинок истории: у сессий,
+     * живших до этой волны, описаний нет — заглушки сначала будут голыми
+     * ссылками. За один ход берём не больше [limit] (каждое — сетевой вызов
+     * Vision Group), остальные доберутся на следующих ходах.
+     */
+    private fun backfillImageDescriptionsAsync(sid: String, limit: Int = 2) {
+        if (!com.openminis.app.tools.VisionGroupResolver.isConfigured(providerRepository, context)) return
+        class Missing(val path: String, val data: ByteArray, val mime: String)
+        val missing = ArrayList<Missing>()
+        val seen = HashSet<String>()
+        for (m in agentHistory) {
+            for (p in m.contentParts) {
+                if (p !is AgentContentPart.ImageData) continue
+                val path = p.linuxPath ?: continue
+                if (!seen.add(path)) continue
+                if (ImageDescriptions.get(context, path) != null) continue
+                missing.add(Missing(path, p.data, p.mimeType))
+                if (missing.size >= limit) break
+            }
+            if (missing.size >= limit) break
+        }
+        for (item in missing) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val r = com.openminis.app.tools.VisionGroupResolver.describe(
+                    repo = providerRepository,
+                    context = context,
+                    imageData = item.data,
+                    mimeType = item.mime,
+                    sessionId = sid,
+                )
+                if (r is com.openminis.app.tools.VisionGroupResolver.VisionResult.Success) {
+                    ImageDescriptions.put(context, item.path, r.description)
+                }
+            }
+        }
+    }
+
     private fun visionPlaceholderFor(path: String?): String? {
         if (currentModelHasNativeVision) return null
         val configured = com.openminis.app.tools.VisionGroupResolver
@@ -19953,6 +20026,11 @@ internal object RequestContextBuilder {
         val onRequestBudget: (ImageBudget.RequestBudgetPlan) -> Unit = {},
         /** [T-ctx-trim-ladder] The frozen trim, applied after compaction and before orphan repair. */
         val trim: (List<LLMMessage>) -> List<LLMMessage> = { it },
+        /**
+         * [T-image-stubs] Описание картинки по её linux-пути (ImageDescriptions).
+         * Нужно этапу ImageStubs: старые картинки заменяются на ссылку+описание.
+         */
+        val imageDescription: (String?) -> String? = { null },
     )
 
     enum class CompactionMode {
@@ -20019,7 +20097,14 @@ internal object RequestContextBuilder {
 
     /** Stages 1+2 (was ChatViewModel.effectiveAgentHistory). */
     fun outbound(input: Input, compactionTrace: CompactionTrace? = null, orphanTrace: OrphanTrace? = null): List<LLMMessage> =
-        dropOrphanedToolParts(input.trim(compacted(input.history, input.compaction, input.keepRecentUserTurns, compactionTrace)), input.sessionId, orphanTrace)
+        // [T-image-stubs] Этап 3: картинки старше последнего хода пользователя
+        // → текстовая ссылка + описание вместо пикселей (до бюджета 25 МБ:
+        // он режет только то, что осталось). Метр контекста и оценка запроса
+        // теперь видят то же, что реально уйдёт.
+        ImageStubs.apply(
+            dropOrphanedToolParts(input.trim(compacted(input.history, input.compaction, input.keepRecentUserTurns, compactionTrace)), input.sessionId, orphanTrace),
+            input.imageDescription,
+        )
 
     /** Stage 3 (was ChatViewModel.applyRequestImageBudget; [onPlan] = its event + log). */
     fun applyRequestBudget(
