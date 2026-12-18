@@ -27,11 +27,19 @@ object CmfModelDownloader {
     /** Точный размер cortiq-potok-g.cmf (327 508 612 Б). Им проверяем актуальность. */
     const val MODEL_BYTES = 327_508_612L
 
+    /** [T-potok-cmf-v1] sha256 cortiq-potok-g.cmf (проверка целостности после склейки). */
+    const val MODEL_SHA256 = "318d29832a0e16063953b5f4e4e6b255c7b60978cf933f367b165000d0983721"
+
     private fun client(): OkHttpClient {
         val base = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            // [T-potok-cmf-v1] Никаких «тихих» повторов: при обрыве OkHttp мог
+            // повторить запрос с тем же Range и дописать тело второй раз в тот
+            // же .part (он вырос до 397 МБ) → 416 по кругу. Обрыв = исключение,
+            // следующий круг download() сам решит, с какого байта продолжать.
+            .retryOnConnectionFailure(false)
             .build()
         return NetworkHttp.client(null, base)
     }
@@ -54,6 +62,9 @@ object CmfModelDownloader {
 
         var lastErr: String? = null
         for (attempt in 1..maxAttempts) {
+            // [T-potok-cmf-v1] .part больше самой модели — он испорчен (склейка
+            // дублирующихся кусков); начинаем с нуля.
+            if (part.exists() && part.length() > MODEL_BYTES) runCatching { part.delete() }
             val res = runCatching { attemptOnce(part, onProgress) }
             if (res.isSuccess && res.getOrNull() == null) {
                 if (part.renameTo(target)) return null
@@ -74,6 +85,12 @@ object CmfModelDownloader {
             .build()
         client().newCall(req).execute().use { resp ->
             val code = resp.code
+            if (code == 416) {
+                // [T-potok-cmf-v1] Докачка с байта N, а файла столько нет —
+                // .part испорчен; сбрасываем, следующий круг начнёт с нуля.
+                runCatching { part.delete() }
+                return "HTTP 416 — .part сброшен"
+            }
             if (code != 200 && code != 206) return "HTTP $code"
             val body = resp.body ?: return "пустой ответ"
             val total = when {
@@ -96,10 +113,33 @@ object CmfModelDownloader {
             }
             val got = part.length()
             if (total > 0 && got < total) return "оборвалось: $got из $total"
-            if (got != MODEL_BYTES) return "размер не совпал: $got (ждали $MODEL_BYTES)"
+            if (got != MODEL_BYTES) {
+                runCatching { part.delete() }
+                return "размер не совпал: $got (ждали $MODEL_BYTES)"
+            }
+            // [T-potok-cmf-v1] Целостность: без сверки sha256 склеенный из
+            // дублирующихся кусков файл прошёл бы по размеру, но был бы битым.
+            val sha = runCatching { sha256(part) }.getOrNull()
+            if (sha != MODEL_SHA256) {
+                runCatching { part.delete() }
+                return "sha256 не сошёлся: $sha"
+            }
             return null
         }
     }
 
     private fun File.appendBytes() = java.io.FileOutputStream(this, true)
+
+    private fun sha256(file: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(CHUNK)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
 }
