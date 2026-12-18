@@ -6,11 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.view.View
+import android.os.Bundle
 import android.widget.RemoteViews
 import com.openminis.app.MainActivity
 import com.openminis.app.R
-import com.openminis.app.data.OpenCodeUsage
 import com.openminis.app.data.OpenCodeUsageClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,13 +17,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * [T-widget-opencode-quota] Home-screen widget: OpenCode Go quota windows
- * (5-hour / week / month percentages) from the same usage endpoint the app
- * already reads ([OpenCodeUsageClient], key `OPENCODE_GO_KEY`).
+ * [T-widget-opencode-quota] 1×1 home-screen widget: Go quota (three vertical
+ * stripes behind two centred numbers — hours to access and remaining percent)
+ * drawn into one bitmap via [OpenCodeWidgetRenderer].
  *
- * Refresh: system `updatePeriodMillis` (30 min — the platform minimum), plus
- * once when the widget is added (onEnabled). Tapping the widget opens the app.
- * Never crashes on a failed/absent key: shows the unavailable line instead.
+ * Data: the app's own usage endpoint ([OpenCodeUsageClient], key
+ * `OPENCODE_GO_KEY`). Refresh: system `updatePeriodMillis` (30 min, the
+ * platform minimum), on add, and on resize. Tapping opens the app. Never
+ * throws on a failed/absent key: shows the "—" state instead.
  */
 class OpenCodeQuotaWidget : AppWidgetProvider() {
 
@@ -41,62 +41,56 @@ class OpenCodeQuotaWidget : AppWidgetProvider() {
         scope.launch { publish(app, ids) }
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        val app = context.applicationContext
+        scope.launch { publish(app, intArrayOf(appWidgetId)) }
+    }
+
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-        private const val OK_COLOR = 0xFFFFFFFF.toInt()
-        private const val WARN_COLOR = 0xFFFF6B6B.toInt()
-
-        private val ROWS = listOf(
-            Triple(R.id.widget_rolling_bar, R.id.widget_rolling_percent, 0),
-            Triple(R.id.widget_weekly_bar, R.id.widget_weekly_percent, 1),
-            Triple(R.id.widget_monthly_bar, R.id.widget_monthly_percent, 2),
-        )
+        private const val FALLBACK_SIZE_DP = 56f
 
         private suspend fun publish(context: Context, ids: IntArray) {
             val usage = runCatching { OpenCodeUsageClient.fetch(context) }.getOrNull()
             val manager = AppWidgetManager.getInstance(context)
+            val density = context.resources.displayMetrics.density
+            val now = System.currentTimeMillis()
             for (id in ids) {
-                runCatching { manager.updateAppWidget(id, buildViews(context, usage)) }
-            }
-        }
+                runCatching {
+                    val options = manager.getAppWidgetOptions(id)
+                    val widthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+                    val heightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+                    val wDp = if (widthDp > 0) widthDp.toFloat() else FALLBACK_SIZE_DP
+                    val hDp = if (heightDp > 0) heightDp.toFloat() else FALLBACK_SIZE_DP
+                    val bitmap = OpenCodeWidgetRenderer.render(
+                        usage = usage,
+                        widthPx = (wDp * density).toInt().coerceAtLeast(1),
+                        heightPx = (hDp * density).toInt().coerceAtLeast(1),
+                        density = density,
+                        nowMs = now,
+                    )
+                    val views = RemoteViews(context.packageName, R.layout.widget_opencode_quota)
+                    views.setImageViewBitmap(R.id.widget_image, bitmap)
 
-        private fun buildViews(context: Context, usage: OpenCodeUsage?): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_opencode_quota)
-
-            val launch = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-            val pending = PendingIntent.getActivity(
-                context,
-                0,
-                launch,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            views.setOnClickPendingIntent(R.id.widget_root, pending)
-
-            if (usage == null) {
-                for ((barId, pctId, _) in ROWS) {
-                    views.setProgressBar(barId, 100, 0, false)
-                    views.setTextViewText(pctId, "—")
+                    val launch = Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    }
+                    val pending = PendingIntent.getActivity(
+                        context,
+                        id,
+                        launch,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    views.setOnClickPendingIntent(R.id.widget_image, pending)
+                    manager.updateAppWidget(id, views)
                 }
-                views.setViewVisibility(R.id.widget_status, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_status,
-                    context.getString(R.string.widget_opencode_unavailable),
-                )
-                return views
             }
-
-            views.setViewVisibility(R.id.widget_status, View.GONE)
-            val windows = listOf(usage.rolling, usage.weekly, usage.monthly)
-            for ((barId, pctId, index) in ROWS) {
-                val window = windows[index]
-                views.setProgressBar(barId, 100, window.percent.coerceIn(0, 100), false)
-                views.setTextViewText(pctId, "${window.percent}%")
-                views.setTextColor(pctId, if (window.isWarning) WARN_COLOR else OK_COLOR)
-            }
-            return views
         }
     }
 }
