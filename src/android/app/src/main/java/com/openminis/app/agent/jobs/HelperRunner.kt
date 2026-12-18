@@ -404,7 +404,7 @@ object HelperRunner {
     /** The parent-tier system-prompt bullet (byte-identical to iOS), or "" when
      *  the tool is not offered (helper vm, or Settings › Agents off). */
     fun systemPromptBullet(enabled: Boolean): String = if (!enabled) "" else
-        "- subagent_task: Delegate a self-contained task to a sub agent that runs its own tool loop in an isolated hidden session, and inspect or stop the ones you started. Full contract in the tool schema. Two things it does not say: the `<agent_callback>` result and progress messages are written by the system, not typed by the user; and while a sub agent runs the user sees it in the tool bar and can watch or stop it.\n"
+        "- subagent_task: Delegate a self-contained task to a sub agent that runs its own tool loop in an isolated hidden session, and inspect or stop the ones you started. Full contract in the tool schema. Two things it does not say: the `<agent_callback>` result and progress messages are written by the system, not typed by the user; and while a sub agent runs the user sees it in the tool bar and can watch or stop it. Delegate proactively: 3+ tool calls, reading many files, or independent parts go to a sub agent; only trivial 1-2-call lookups stay with you.\n"
 
     // ── Payloads (block content + tool_result JSON) ─────────────────────
 
