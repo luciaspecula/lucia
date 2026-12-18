@@ -301,7 +301,12 @@ fun PotokSettingsScreen(onBack: () -> Unit) {
 private fun PotokCmfSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var hasModel by remember { mutableStateOf(CmfDecision.modelFile(context).exists()) }
+    var modelOk by remember {
+        mutableStateOf(CmfDecision.modelFile(context).let { it.exists() && it.length() == CmfModelDownloader.MODEL_BYTES })
+    }
+    var modelOld by remember {
+        mutableStateOf(CmfDecision.modelFile(context).let { it.exists() && it.length() != CmfModelDownloader.MODEL_BYTES })
+    }
     var busy by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf(0L) }
@@ -320,7 +325,7 @@ private fun PotokCmfSection() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            if (hasModel) {
+            if (modelOk) {
                 Text(
                     text = stringResource(R.string.potok_cmf_model_ok),
                     style = MaterialTheme.typography.bodyMedium,
@@ -361,6 +366,13 @@ private fun PotokCmfSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
+                if (modelOld) {
+                    Text(
+                        text = stringResource(R.string.potok_cmf_model_outdated),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Text(
                     text = stringResource(R.string.potok_cmf_download),
                     style = MaterialTheme.typography.bodyMedium,
@@ -377,7 +389,7 @@ private fun PotokCmfSection() {
                                 )
                             }
                             busy = false
-                            if (e == null) hasModel = true else err = e
+                            if (e == null) { modelOk = true; modelOld = false } else err = e
                         }
                     },
                 )

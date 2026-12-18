@@ -2230,10 +2230,11 @@
     <string name="potok_cmf_binary_ok">бинарник cortiq: на месте</string>
     <string name="potok_cmf_binary_missing">бинарник cortiq: отсутствует (только arm64)</string>
     <string name="potok_cmf_model_ok">модель: скачана</string>
-    <string name="potok_cmf_download">Скачать модель (~290 МБ)</string>
+    <string name="potok_cmf_download">Скачать модель (~330 МБ)</string>
     <string name="potok_cmf_downloading">Загрузка: %1$d%% (%2$d из %3$d МБ)</string>
     <string name="potok_cmf_test">Проверить: пример banking77</string>
     <string name="chat_secret_guard_title">Похоже на секрет</string>
     <string name="chat_secret_guard_message">В сообщении, похоже, %1$s. Всё равно отправить?</string>
     <string name="chat_secret_guard_send">Всё равно отправить</string>
+    <string name="potok_cmf_model_outdated">модель устарела — нужна новая</string>
 </resources>
