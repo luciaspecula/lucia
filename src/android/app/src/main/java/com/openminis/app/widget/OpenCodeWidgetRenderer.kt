@@ -10,8 +10,8 @@ import kotlin.math.min
 /**
  * [T-widget-opencode-quota] Draws the 1×1 widget bitmap: black rounded tile,
  * three vertical stripes (rolling / week / month) each filled from the bottom
- * as its quota depletes, and the two centred numbers — hours to access and
- * the remaining quota percent. Strictly monochrome (white on black).
+ * as its quota depletes, and one big number across the whole face — hours to
+ * access. Strictly monochrome (white on black). No percent (dropped).
  */
 object OpenCodeWidgetRenderer {
 
@@ -68,29 +68,15 @@ object OpenCodeWidgetRenderer {
             canvas.drawRect(x, top, x + columnWidth, bottom, outline)
         }
 
-        // Two centred numbers: hours to access (top), remaining percent (bottom).
-        val cx = w / 2f
-        val maxTextWidth = w * 0.86f
-        if (summary == null) {
-            drawCentre(canvas, "—", cx, h * 0.60f, maxTextWidth, short * 0.34f, true)
-        } else {
-            val hoursText = summary.hoursToAccess?.let { "${it}ч" } ?: "—"
-            drawCentre(canvas, hoursText, cx, h * 0.47f, maxTextWidth, short * 0.30f, true)
-            drawCentre(canvas, "${summary.remainingPercent}%", cx, h * 0.73f, maxTextWidth, short * 0.22f, false)
-        }
+        // One number across the whole face: hours to access.
+        val text = summary?.hoursToAccess?.let { "${it}ч" } ?: "—"
+        drawAcross(canvas, text, w / 2f, h / 2f, w * 0.90f, short * 0.68f)
         return bitmap
     }
 
-    private fun drawCentre(
-        canvas: Canvas,
-        text: String,
-        cx: Float,
-        baseline: Float,
-        maxWidth: Float,
-        fontSize: Float,
-        bold: Boolean,
-    ) {
-        var size = fontSize
+    /** Fits [text] into [maxWidth] (starting at [maxFontSize]) and centres it on ([cx], [cy]). */
+    private fun drawAcross(canvas: Canvas, text: String, cx: Float, cy: Float, maxWidth: Float, maxFontSize: Float) {
+        var size = maxFontSize
         val measure = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = size
@@ -99,18 +85,19 @@ object OpenCodeWidgetRenderer {
             size -= 0.5f
             measure.textSize = size
         }
+        val baseline = cy + size * 0.35f
         val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = size
             style = Paint.Style.STROKE
-            strokeWidth = (size * 0.14f).coerceAtLeast(1f)
+            strokeWidth = (size * 0.10f).coerceAtLeast(1f)
             color = 0xFF000000.toInt()
         }
         val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER
             textSize = size
             color = 0xFFFFFFFF.toInt()
-            isFakeBoldText = bold
+            isFakeBoldText = true
         }
         canvas.drawText(text, cx, baseline, halo)
         canvas.drawText(text, cx, baseline, fg)

@@ -6,13 +6,12 @@ import com.openminis.app.data.OpenCodeUsage
  * [T-widget-opencode-quota] Pure model for the 1×1 OpenCode widget.
  *
  * `usedPercents` holds the three windows as reported (rolling, weekly,
- * monthly) — the renderer fills that many vertical stripes. `remainingPercent`
- * is what is left of the tightest window (100 − highest used), and
- * `hoursToAccess` is how many hours until that window resets (ceil).
+ * monthly) — the renderer fills that many vertical stripes. `hoursToAccess`
+ * is how many hours until the tightest window resets (ceil); that number is
+ * the widget's only text. (Remaining percent was dropped by request.)
  */
 data class OpenCodeQuotaSummary(
     val usedPercents: List<Int>,
-    val remainingPercent: Int,
     val hoursToAccess: Long?,
 )
 
@@ -32,7 +31,6 @@ object OpenCodeQuotaDisplay {
         }
         return OpenCodeQuotaSummary(
             usedPercents = used,
-            remainingPercent = 100 - used[worstIdx],
             hoursToAccess = hours,
         )
     }

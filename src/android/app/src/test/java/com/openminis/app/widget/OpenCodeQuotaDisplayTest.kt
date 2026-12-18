@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** [T-widget-opencode-quota] Model behind the 1×1 widget: tightest window + hours. */
+/** [T-widget-opencode-quota] Model behind the 1×1 widget: tightest window → hours to access. */
 class OpenCodeQuotaDisplayTest {
 
     private fun usage(
@@ -19,24 +19,22 @@ class OpenCodeQuotaDisplayTest {
         OpenCodeWindow(status = status, percent = percent, resetsAtMs = resetsAtMs)
 
     @Test
-    fun `worst window sets remaining percent`() {
+    fun `worst window sets hours to access`() {
         val now = 1_000_000_000L
         val s = OpenCodeQuotaDisplay.summarize(
             usage(window(0), window(100, now + 3_600_000L, "rate-limited"), window(56)),
             now,
         )
         assertEquals(listOf(0, 100, 56), s.usedPercents)
-        assertEquals(0, s.remainingPercent)
         assertEquals(1L, s.hoursToAccess)
     }
 
     @Test
-    fun `remaining is complement of max used`() {
+    fun `no resetsAt yields no hours`() {
         val s = OpenCodeQuotaDisplay.summarize(
             usage(window(10), window(25), window(56)),
             0L,
         )
-        assertEquals(44, s.remainingPercent)
         assertNull(s.hoursToAccess)
     }
 
