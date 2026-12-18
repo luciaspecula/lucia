@@ -92,6 +92,7 @@ final class AppModel: ObservableObject {
     @Published var busy: Bool = false
 
     private var pollTask: Task<Void, Never>?
+    private var lastTotal: Int = -1
 
     init() {
         configured = !address.isEmpty && !token.isEmpty
@@ -134,9 +135,19 @@ final class AppModel: ObservableObject {
                 let st = try await api.call("chat.session.status", params: ["sessionId": id])
                 streaming = (st["isStreaming"] as? Bool) ?? false
                 if let t = st["title"] as? String, !t.isEmpty { currentTitle = t }
-                let mr = try await api.call("chat.messages.list", params: ["sessionId": id, "limit": 400])
+                // chat.messages.list отдаёт С НАЧАЛА (offset=0 — самые старые).
+                // Берём хвост: сначала totalCount, потом offset = total - N.
+                let limit = 200
+                let probe = try await api.call("chat.messages.list", params: ["sessionId": id, "limit": 1])
+                let total = (probe["totalCount"] as? NSNumber)?.intValue ?? 0
+                let offset = max(0, total - limit)
+                let mr = try await api.call(
+                    "chat.messages.list",
+                    params: ["sessionId": id, "limit": limit, "offset": offset]
+                )
                 let marr = (mr["messages"] as? [[String: Any]]) ?? []
                 messages = marr.compactMap { ChatMessage(json: $0) }
+                lastTotal = total
             } else {
                 streaming = false
             }
