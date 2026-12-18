@@ -23,8 +23,12 @@ object CmfDecision {
     /** Имя в jniLibs: Android не исполняет файлы без префикса lib и суффикса .so. */
     const val BINARY_NAME = "libcortiq.so"
     const val MODEL_NAME = "cortiq-decision.cmf"
-    /** Официальный URL модели (HF resolve редиректит на CDN). */
-    const val MODEL_URL = "https://huggingface.co/infosave/cmf-decision/resolve/main/cortiq-decision.cmf"
+    /**
+     * [T-potok-cmf-v1] URL нашей модели (cortiq-potok-g.cmf, 5 навыков) —
+     * раздаётся с Mac mini в tailnet (tools/potok-say/serve_model.py).
+     * Приложение качает её через локальный entry (NetworkHttp), см. загрузчик.
+     */
+    const val MODEL_URL = "http://100.112.0.81:8765/cortiq-potok-g.cmf"
 
     /** Ответ System One: метка, её уверенность и действие гейта. */
     data class Verdict(

@@ -1,21 +1,40 @@
 package com.openminis.app.agent.potok
 
 import android.content.Context
+import com.openminis.app.network.NetworkHttp
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
- * [T-potok-cmf] Загрузка модели cmf-decision (~290 МБ) в filesDir/potok.
+ * [T-potok-cmf] Загрузка модели cmf-decision (~330 МБ) в filesDir/potok.
  * Не в APK: слишком большая; качается по кнопке в настройках Потока, один раз.
  *
+ * [T-potok-cmf-v1] 18.12: файл теперь наш, обученный (cortiq-potok-g.cmf,
+ * 5 навыков — banking77, clinc150, massive, potok-say, potok-genre), и лежит
+ * на Mac mini в tailnet. OkHttp-клиент идёт через [NetworkHttp] (дефолтный
+ * тег → локальный entry → tsnet); голый HttpURLConnection шёл мимо и до
+ * 100.112.0.81 не дотягивался.
+ *
  * Докачка: если .part уже есть — просим Range: bytes=N- и продолжаем с места
- * (сервер HF/CDN Range поддерживает; при 200 вместо 206 пишем с нуля).
- * Блокирующая функция — звать с Dispatchers.IO.
+ * (при 200 вместо 206 пишем с нуля). Блокирующая функция — звать с IO.
  */
 object CmfModelDownloader {
 
     private const val CHUNK = 128 * 1024
+
+    /** Точный размер cortiq-potok-g.cmf (327 508 612 Б). Им проверяем актуальность. */
+    const val MODEL_BYTES = 327_508_612L
+
+    private fun client(): OkHttpClient {
+        val base = OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+        return NetworkHttp.client(null, base)
+    }
 
     /** Скачать модель. null — успех, иначе человекочитаемая ошибка. */
     fun download(
@@ -24,9 +43,14 @@ object CmfModelDownloader {
         maxAttempts: Int = 6,
     ): String? {
         val target = CmfDecision.modelFile(context)
-        if (target.exists() && target.length() > 100_000_000L) return null
+        if (target.exists() && target.length() == MODEL_BYTES) return null
         val part = File(target.parentFile, CmfDecision.MODEL_NAME + ".part")
         target.parentFile?.mkdirs()
+        // Старая модель другого размера больше не нужна: освободим место сразу,
+        // чтобы не держать на диске 300+300 МБ.
+        if (target.exists() && target.length() != MODEL_BYTES) {
+            runCatching { target.delete() }
+        }
 
         var lastErr: String? = null
         for (attempt in 1..maxAttempts) {
@@ -44,21 +68,20 @@ object CmfModelDownloader {
     /** Одна попытка: докачать .part до конца. null — модель собрана. */
     private fun attemptOnce(part: File, onProgress: (Long, Long) -> Unit): String? {
         val have = if (part.exists()) part.length() else 0L
-        val conn = (URL(CmfDecision.MODEL_URL).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 30_000
-            readTimeout = 90_000
-            if (have > 0) setRequestProperty("Range", "bytes=$have-")
-        }
-        try {
-            val code = conn.responseCode
+        val req = Request.Builder()
+            .url(CmfDecision.MODEL_URL)
+            .apply { if (have > 0) header("Range", "bytes=$have-") }
+            .build()
+        client().newCall(req).execute().use { resp ->
+            val code = resp.code
             if (code != 200 && code != 206) return "HTTP $code"
+            val body = resp.body ?: return "пустой ответ"
             val total = when {
-                code == 206 -> have + conn.contentLengthLong
-                else -> conn.contentLengthLong   // 200: сервер решил отдать всё
+                code == 206 -> have + body.contentLength()
+                else -> body.contentLength()   // 200: сервер решил отдать всё
             }
             val append = code == 206
-            conn.inputStream.use { input ->
+            body.byteStream().use { input ->
                 (if (append) part.appendBytes() else part.outputStream()).use { out ->
                     val buf = ByteArray(CHUNK)
                     var done = if (append) have else 0L
@@ -73,10 +96,8 @@ object CmfModelDownloader {
             }
             val got = part.length()
             if (total > 0 && got < total) return "оборвалось: $got из $total"
-            if (got < 100_000_000L) return "файл подозрительно мал: $got"
+            if (got != MODEL_BYTES) return "размер не совпал: $got (ждали $MODEL_BYTES)"
             return null
-        } finally {
-            conn.disconnect()
         }
     }
 
