@@ -1911,11 +1911,26 @@ fun ChatScreen(
         }
     }
 
+    // [T-composer-secret-guard] Идея makes-sense: держим отправку, если в тексте
+    // похоже на секрет (ключ, карта, пароль). Текст остаётся в поле; диалог
+    // предлагает «Отправить всё равно» — подтверждение шлёт как обычно.
+    var secretHit by remember { mutableStateOf<String?>(null) }
+    var secretPendingText by remember { mutableStateOf<String?>(null) }
+    var secretBypass by remember { mutableStateOf(false) }
+
     val performSendOrEnqueueNow: (String) -> Unit = handler@{ rawText ->
         if (viewModel.tryExecuteInputAsSlashCommand(rawText)) {
             viewModel.setInputText("")
             releaseComposerAfterSend()
             return@handler
+        }
+        if (!secretBypass) {
+            val hit = com.openminis.app.agent.SecretGuard.check(rawText)
+            if (hit != null) {
+                secretPendingText = rawText
+                secretHit = hit
+                return@handler
+            }
         }
         lastSendTimeMs = System.currentTimeMillis()
         // [T-android-slash-send-keeps-text] A send always ends the slash session.
@@ -8237,6 +8252,28 @@ fun ChatScreen(
                     isEnqueue = isStreaming,
                 )
             } // end swipe-to-send Box wrapping the composer Column
+
+            // [T-composer-secret-guard] Подтверждение отправки секрета.
+            secretHit?.let { hit ->
+                MinisAlertDialog(
+                    onDismissRequest = { secretHit = null; secretPendingText = null },
+                    title = stringResource(R.string.chat_secret_guard_title),
+                    text = stringResource(R.string.chat_secret_guard_message, hit),
+                    confirmText = stringResource(R.string.chat_secret_guard_send),
+                    dismissText = stringResource(R.string.cancel),
+                    isDestructive = true,
+                    onConfirm = {
+                        val text = secretPendingText
+                        secretHit = null
+                        secretPendingText = null
+                        if (text != null) {
+                            secretBypass = true
+                            performSendOrEnqueue(text)
+                            secretBypass = false
+                        }
+                    },
+                )
+            }
 
             if (showMoveSheet) {
                 MoveToSessionSheet(

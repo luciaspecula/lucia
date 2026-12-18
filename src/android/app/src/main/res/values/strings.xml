@@ -2977,4 +2977,7 @@
     <string name="potok_cmf_download">Download model (~290 MB)</string>
     <string name="potok_cmf_downloading">Downloading: %1$d%% (%2$d of %3$d MB)</string>
     <string name="potok_cmf_test">Check: banking77 sample</string>
+    <string name="chat_secret_guard_title">Looks like a secret</string>
+    <string name="chat_secret_guard_message">This message may contain %1$s. Send it anyway?</string>
+    <string name="chat_secret_guard_send">Send anyway</string>
 </resources>
