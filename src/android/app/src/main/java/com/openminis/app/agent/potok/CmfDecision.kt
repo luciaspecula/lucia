@@ -31,6 +31,8 @@ object CmfDecision {
         val label: String,
         val confidence: Double,
         val action: String,   // local | oracle | cache | abstain
+        /** [T-potok-cmf-v1] Распределение по меткам (say/silent/wait) — из answers.<q>.probabilities. */
+        val probabilities: Map<String, Double> = emptyMap(),
     )
 
     fun binary(context: Context): File? = runCatching {
@@ -86,8 +88,12 @@ object CmfDecision {
         val ans = answers.optJSONObject(firstKey) ?: return null
         val label = ans.optString("choice", "").ifEmpty { return null }
         val confidence = ans.optDouble("confidence", 0.0)
+        val probs = HashMap<String, Double>()
+        ans.optJSONObject("probabilities")?.let { pj ->
+            for (k in pj.keys()) probs[k] = pj.optDouble(k, 0.0)
+        }
         val action = json.optJSONObject("cmf")?.optJSONObject("questions")
             ?.optJSONObject(firstKey)?.optString("action", "") ?: ""
-        Verdict(label, confidence, action)
+        Verdict(label, confidence, action, probs)
     }.getOrNull()
 }

@@ -166,10 +166,14 @@ object PotokInitiative {
             PotokTechLog.line(app, "сработало:${winner.name}", drives)
             // [T-potok-system-one] Этап 4, v0: правила дают число и жанр.
             val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-            val probe = SystemOne.probe(winner, heart.drives[winner] ?: 0.0, heart.tripOf(winner), hour)
+            // [T-potok-cmf-v1] Этап 4.1: v1 — локальная модель (навыки potok-say и
+            // potok-genre); где гейт не уверен или модели нет — откат на правила v0.
+            val probe = SystemOne.probeV1(
+                app, winner, heart.drives[winner] ?: 0.0, heart.tripOf(winner), hour, heart.fatigue,
+            )
             PotokTechLog.line(
                 app, "system one", drives,
-                "p=%.3f genre=%s simple=%s".format(Locale.US, probe.pSay, probe.genre.ru, probe.simple),
+                "p=%.3f genre=%s simple=%s src=%s".format(Locale.US, probe.pSay, probe.genre.ru, probe.simple, probe.source),
             )
             // [T-potok-limiters] Этап 3: тихие часы, пауза после неотвеченного,
             // дневной бюджет, «не повтор» — раньше срабатывания ничего не режет.
