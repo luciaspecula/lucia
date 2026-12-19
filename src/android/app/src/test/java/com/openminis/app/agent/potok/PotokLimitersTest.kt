@@ -46,13 +46,13 @@ class PotokLimitersTest {
     }
 
     @Test
-    fun `same channel does not repeat within 72 hours`() {
+    fun `same channel does not repeat within 30 minutes`() {
         val now = 1_000_000_000L
-        val recent = facts(channel = "SOCIAL", lastChannel = "SOCIAL", lastChannelAt = now - 3_600_000L, nowMs = now)
+        val recent = facts(channel = "SOCIAL", lastChannel = "SOCIAL", lastChannelAt = now - 10L * 60_000L, nowMs = now)
         assertEquals("no_repeat", PotokLimiters.decide(recent))
         val other = recent.copy(channel = "CURIOSITY")
         assertEquals("none", PotokLimiters.decide(other))
-        val old = recent.copy(lastChannelAt = now - 73L * 3_600_000L)
+        val old = recent.copy(lastChannelAt = now - 31L * 60_000L)
         assertEquals("none", PotokLimiters.decide(old))
     }
 

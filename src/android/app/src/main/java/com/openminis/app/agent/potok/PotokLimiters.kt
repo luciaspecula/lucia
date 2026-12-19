@@ -14,7 +14,8 @@ import java.util.Locale
  *   1. quiet_hours — тихие часы 23:30–08:00, по умолчанию.
  *   2. unanswered  — последней писала я, а Денис не ответил: жду его реплики.
  *   3. budget      — исчерпан дневной счётчик исходящих (по умолчанию 4).
- *   4. no_repeat   — тот же канал не чаще раза в 72 часа.
+ *   4. no_repeat   — тот же канал не чаще раза в 30 минут (короткое окно:
+ *      если писали только что — не частим; дальше правило не держит).
  *
  * Решение вынесено в чистую [decide], чтобы проверяться без Android; состояние
  * (счётчик дня, время последнего исходящего и канала) лежит в prefs и
@@ -31,7 +32,7 @@ object PotokLimiters {
     const val QUIET_START_MIN = 23 * 60 + 30
     const val QUIET_END_MIN = 8 * 60
     const val DAILY_BUDGET = 4
-    const val NO_REPEAT_MS = 72L * 3_600_000L
+    const val NO_REPEAT_MS = 30L * 60_000L
 
     private const val PREFS = "lucia_potok_limiters"
     private const val K_DAY = "outDay"
