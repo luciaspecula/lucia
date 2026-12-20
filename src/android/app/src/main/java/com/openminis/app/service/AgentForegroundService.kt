@@ -452,30 +452,34 @@ class AgentForegroundService : Service() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        // [T-STALL-DIAG] Record the FULL keep-alive decision. The branch taken
-        // here decides whether a swipe-away leaves a service behind that the
-        // system will later revive with START_STICKY.
-        val activeAtRemoval = SessionActivityTracker.activeSessions.value
-        println(
-            "[T-STALL-DIAG] FGS onTaskRemoved pid=${android.os.Process.myPid()} " +
-                "activeSessions=${activeAtRemoval.size}[${activeAtRemoval.joinToString(",")}] " +
-                "scheduled=${SessionActivityTracker.scheduledSessions.value.size} " +
-                "decision=${if (activeAtRemoval.isEmpty() && SessionActivityTracker.scheduledSessions.value.isEmpty()) "stopSelf" else "KEEP-ALIVE"} " +
-                "slots=${SessionConcurrencyManager.diagSnapshot()}",
-        )
         // T166: swiping from recents kills the Activity but the FG
         // service should survive iff a stream is still running. Pure
         // presence (user was reading a chat, then swiped away) is no
         // longer a reason to keep alive — they explicitly dismissed
         // the app, so clear presence here and re-evaluate.
+        val activeAtRemoval = SessionActivityTracker.activeSessions.value
         SessionActivityTracker.clearPresence()
+        // [T-potok-daemon-fgs] То же решение, что и в shouldRunService(): Поток
+        // включён → демон остаётся (свайп из недавних его не гасит). Раньше
+        // здесь проверялись только activeSessions/scheduled — 19.12 в 23:55:49
+        // onTaskRemoved погасил демон, и шторка пропала до следующей сессии.
+        val keepAlive = SessionActivityTracker.shouldRunServiceNow()
+        // [T-STALL-DIAG] Record the FULL keep-alive decision. The branch taken
+        // here decides whether a swipe-away leaves a service behind that the
+        // system will later revive with START_STICKY.
+        println(
+            "[T-STALL-DIAG] FGS onTaskRemoved pid=${android.os.Process.myPid()} " +
+                "activeSessions=${activeAtRemoval.size}[${activeAtRemoval.joinToString(",")}] " +
+                "scheduled=${SessionActivityTracker.scheduledSessions.value.size} " +
+                "potok=${com.openminis.app.agent.potok.PotokInitiative.isEnabled(this)} " +
+                "decision=${if (keepAlive) "KEEP-ALIVE" else "stopSelf"} " +
+                "slots=${SessionConcurrencyManager.diagSnapshot()}",
+        )
         // [T-scheduled-active-session-android] A chat waiting on its own
         // scheduled task is still processing: swiping the app away keeps the
         // service, as a running loop does.
-        if (SessionActivityTracker.activeSessions.value.isEmpty() &&
-            SessionActivityTracker.scheduledSessions.value.isEmpty()
-        ) {
-            Log.d(TAG, "onTaskRemoved with no active or scheduled sessions, stopping self")
+        if (!keepAlive) {
+            Log.d(TAG, "onTaskRemoved with nothing to run (no active/scheduled/potok), stopping self")
             stopSelf()
             return
         }

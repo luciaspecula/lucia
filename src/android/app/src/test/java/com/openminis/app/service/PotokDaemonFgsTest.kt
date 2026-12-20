@@ -1,5 +1,6 @@
 package com.openminis.app.service
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,6 +72,21 @@ class PotokDaemonFgsTest {
         assertTrue(
             "wake lock — только при активной сессии",
             svc.contains("if (active) {"),
+        )
+    }
+
+    @Test
+    fun `swiping from recents does not stop the potok daemon`() {
+        val svc = src("service/AgentForegroundService.kt")
+        val block = svc.substringAfter("override fun onTaskRemoved(")
+            .substringBefore("promoteToForeground(notification)")
+        assertTrue(
+            "onTaskRemoved должен решать через shouldRunServiceNow() (с potokDaemonWanted), а не только по сессиям",
+            block.contains("SessionActivityTracker.shouldRunServiceNow()"),
+        )
+        assertFalse(
+            "onTaskRemoved не должен сам решать по пустым сессиям без Потока",
+            block.contains("activeSessions.value.isEmpty() &&"),
         )
     }
 }
