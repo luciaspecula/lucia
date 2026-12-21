@@ -128,6 +128,11 @@ object CtxScenarios {
     private fun allWithin(r: CtxRun, edge: Int) = r.phases.all { ph -> ALL.all { p -> ph.images(p).all { (it.longEdge ?: 0) <= edge } } }
     private fun mimeMatches(r: CtxRun) = r.phases.all { ph -> ALL.all { p -> CtxRequestView.mimeMismatches(ph.view(p)).isEmpty() } }
 
+    /** Paths named by ImageStubs placeholders: `[image: <path>] (pixels were not re-sent; ...)`. */
+    private fun stubPaths(ph: CtxPhase, p: CtxProvider): List<String> =
+        Regex("\\[image: ([^\\]]+)\\] \\(pixels were not re-sent")
+            .findAll(ph.allText(p)).map { it.groupValues[1].substringBefore(" — ") }.toList()
+
     private val SUMMARY = "Earlier: the user asked for a screenshot of example.com; it was taken and described."
 
     /** user → assistant(browser_use call) → tool result with [shot]. */
@@ -308,21 +313,20 @@ object CtxScenarios {
                 s.user("Big one", listOf(CtxKit.image("big_exif6.jpg", CtxKit.exifJpeg(4032, 3024, 6), "image/jpeg")))
             },
             current = { r ->
+                // [T-image-stubs] only the last user turn ("Big one") sends pixels; the eight
+                // EXIF photos of the earlier turn become text stubs naming their files.
                 for (ph in r.phases) for (p in ALL) {
-                    val imgs = ph.images(p)
-                    Expect.eq("${ph.name}/${p.id} count", 9, imgs.size)
-                    // Small: original bytes pass through, EXIF orientation preserved.
-                    Expect.eq("${ph.name}/${p.id} small sizes", List(8) { "1600x1200" }, imgs.take(8).map { "${it.w}x${it.h}" })
+                    Expect.eq("${ph.name}/${p.id} count", 1, ph.images(p).size)
                     // Big: re-encoded to 2000×1500 (stored orientation), EXIF dropped.
-                    Expect.eq("${ph.name}/${p.id} big size", "2000x1500", imgs[8].let { "${it.w}x${it.h}" })
+                    Expect.eq("${ph.name}/${p.id} big size", listOf("2000x1500"), ph.dims(p))
+                    Expect.eq("${ph.name}/${p.id} small photos stubbed", (1..8).map { "exif$it.jpg" }, stubPaths(ph, p).map { it.substringAfterLast("/") })
                 }
                 val bytes = r.live.bodies.getValue(A).let { com.openminis.app.imagerepro.ImageRealFixtures.wireImages(it) }
-                Expect.eq("small EXIF orientations on the wire", (1..8).toList(), bytes.take(8).map { it.dim?.exifOrientation })
-                Expect.eq("big image EXIF on the wire", null, bytes[8].dim?.exifOrientation)
+                Expect.eq("big image EXIF on the wire", null, bytes.single().dim?.exifOrientation)
             },
             desired = listOf(
                 CtxDesired("the big EXIF=6 photo goes out upright (here: 2000×1500 stored orientation, EXIF dropped → sideways)", CtxDesired.Kind.GAP, "P-a6") { r ->
-                    r.live.images(A).getOrNull(8)?.let { it.w == 1500 && it.h == 2000 } == true
+                    r.live.images(A).singleOrNull()?.let { it.w == 1500 && it.h == 2000 } == true
                 },
                 CtxDesired("small photos: EXIF kept, so they show upright only if the provider honours EXIF (unverified)", CtxDesired.Kind.CONFIRM) { false },
             ),
@@ -342,18 +346,22 @@ object CtxScenarios {
                 s.user("A detailed one", listOf(CtxKit.image("art3000.png", CtxKit.png(3000, 3000, alpha = true, content = CtxKit.Content.NOISE), "image/png")))
             },
             current = { r ->
+                // [T-image-stubs] only the last user turn ("A detailed one") sends pixels;
+                // the two logos of the earlier turn become text stubs naming their files.
                 for (ph in r.phases) {
-                    Expect.dims(ph, "512x512", "2000x2000", "2000x2000")
-                    Expect.mimes(ph, "image/png", "image/png", "image/jpeg")
+                    Expect.dims(ph, "2000x2000")
+                    Expect.mimes(ph, "image/jpeg")
+                    for (p in ALL) Expect.eq("${ph.name}/${p.id} logos stubbed", listOf("logo512.png", "logo3000.png"),
+                        stubPaths(ph, p).map { it.substringAfterLast("/") })
                 }
                 r.facts["composeBudget"] = r.session.composeBudgets.map { "compressed=${it.compressedCount} dropped=${it.droppedCount} totalBytes=${it.totalBytes}" }
             },
             desired = listOf(
-                CtxDesired("simple transparent PNGs: alpha kept (PNG out)", CtxDesired.Kind.HOLDS) { r ->
-                    r.phases.all { ph -> ALL.all { p -> ph.images(p).take(2).all { it.mime == "image/png" } } }
+                CtxDesired("simple transparent PNGs from an older turn are stubbed with a read_image hint, not re-sent", CtxDesired.Kind.HOLDS) { r ->
+                    r.phases.all { ph -> ALL.all { p -> stubPaths(ph, p).any { it.endsWith("logo512.png") } && ph.images(p).all { it.mime != "image/png" } } }
                 },
                 CtxDesired("a transparent image re-encoded for size keeps alpha or is flattened on white (here: JPEG; the background colour is a device question)", CtxDesired.Kind.GAP, "C09") { r ->
-                    r.live.images(A).getOrNull(2)?.mime == "image/png"
+                    r.live.images(A).singleOrNull()?.mime == "image/png"
                 },
             ),
             note = "Measured: Android keeps PNG for a PNG source when downscaling (ImageBudget.downscaleForModel); only the compose-time size budget re-encodes to JPEG, which is where a transparent image loses its alpha.",
@@ -599,16 +607,19 @@ object CtxScenarios {
                 val plan = r.live.ctx.diagnostics.budget
                 r.facts["rawSizes"] = r.live.history.flatMap { it.imageParts }.map { it.data.size }
                 r.facts["plan"] = plan?.let { "dropped=${it.droppedCount}/${it.totalCount} keptBytes=${it.keptBytes} elidedBytes=${it.elidedBytes}" }
-                Expect.ok("the request budget dropped something", plan != null)
+                // [T-image-stubs] the last user turn ("Compare them all") carries no image,
+                // so all six noise PNGs become text stubs before the 25 MB budget runs:
+                // there is nothing left for the request budget to drop.
+                Expect.ok("the request budget has nothing to drop: ImageStubs stubbed all six", plan == null)
                 for (ph in r.phases) for (p in ALL) {
-                    Expect.eq("${ph.name}/${p.id} images + placeholders = 6", 6, ph.images(p).size + ph.placeholders(p).size)
-                    Expect.eq("${ph.name}/${p.id} placeholders = planned drops", ph.ctx.diagnostics.budget?.droppedCount ?: 0, ph.placeholders(p).size)
+                    Expect.eq("${ph.name}/${p.id} images", 0, ph.images(p).size)
+                    Expect.eq("${ph.name}/${p.id} image stubs = 6", 6, stubPaths(ph, p).size)
                 }
-                r.facts["placeholderPaths"] = r.live.placeholders(A).map { it.substringAfter("Original at ").substringBefore(" —") }
+                r.facts["placeholderPaths"] = stubPaths(r.live, A).map { it.substringAfterLast("/") }
             },
-            desired = listOf(CtxDesired("only planned drops; each placeholder names its own file", CtxDesired.Kind.HOLDS) { r ->
-                val paths = r.live.placeholders(A).map { it.substringAfter("Original at ").substringBefore(" —") }
-                paths.size == (r.live.ctx.diagnostics.budget?.droppedCount ?: -1) && paths.toSet().size == paths.size
+            desired = listOf(CtxDesired("six old images become six stubs, each naming its own file", CtxDesired.Kind.HOLDS) { r ->
+                val paths = stubPaths(r.live, A)
+                paths.size == 6 && paths.toSet().size == 6
             }),
         ),
 
@@ -725,18 +736,25 @@ object CtxScenarios {
                 s.queue(CtxSession.Prompt("queued", listOf(CtxKit.image("a.jpg", CtxKit.jpeg(1500, 1000), "image/jpeg"), CtxKit.image("g.gif", CtxKit.gif(2400, 1800), "image/gif"))))
             },
             current = { r ->
+                // [T-image-stubs] only the queued (last) user turn sends pixels; the normal
+                // turn's JPEG + GIF become text stubs naming their files.
                 for (ph in r.phases) for (p in ALL) {
                     val users = ph.view(p).filter { m -> m.parts.any { it.image != null } }
-                    Expect.eq("${ph.name}/${p.id} two image turns", 2, users.size)
-                    Expect.eq("${ph.name}/${p.id} same image bytes normal vs queued", users[0].parts.mapNotNull { it.image?.sha256 }, users[1].parts.mapNotNull { it.image?.sha256 })
-                    Expect.eq("${ph.name}/${p.id} same mimes", users[0].parts.mapNotNull { it.image?.mime }, users[1].parts.mapNotNull { it.image?.mime })
+                    Expect.eq("${ph.name}/${p.id} one image turn on the wire", 1, users.size)
+                    Expect.eq("${ph.name}/${p.id} queued image dims", listOf("1500x1000", "2000x1500"), users[0].parts.mapNotNull { it.image?.let { im -> "${im.w}x${im.h}" } })
+                    Expect.eq("${ph.name}/${p.id} queued mimes", listOf("image/jpeg", "image/jpeg"), users[0].parts.mapNotNull { it.image?.mime })
+                    Expect.eq("${ph.name}/${p.id} normal turn stubbed", 2, stubPaths(ph, p).size)
                 }
                 val live = r.live.history
                 r.facts["normal.dbMessageId"] = live[0].dbMessageId
                 r.facts["queued.dbMessageId"] = live[2].dbMessageId
             },
-            desired = listOf(CtxDesired("queued and normal sends produce the same parts", CtxDesired.Kind.HOLDS) { r ->
-                ALL.all { p -> r.live.view(p).filter { m -> m.parts.any { it.image != null } }.map { m -> m.parts.mapNotNull { it.image?.sha256 } }.toSet().size == 1 }
+            desired = listOf(CtxDesired("normal and queued sends store the same image bytes; only the latest turn reaches the wire (ImageStubs)", CtxDesired.Kind.HOLDS) { r ->
+                val hist = r.live.history.filter { it.imageParts.isNotEmpty() }
+                hist.size == 2 &&
+                    hist[0].imageParts.map { it.data.toList() } == hist[1].imageParts.map { it.data.toList() } &&
+                    hist[0].imageParts.map { it.mimeType } == hist[1].imageParts.map { it.mimeType } &&
+                    ALL.all { p -> r.live.images(p).size == 2 }
             }),
         ),
 
@@ -764,9 +782,19 @@ object CtxScenarios {
                 s.user("Thanks, now what?")
             },
             current = { r ->
-                Expect.dims(r.live, "900x2000"); Expect.noImages(r.restarted!!); Expect.adjacencyOk(r.restarted)
+                // [T-image-stubs] the tool-result image is older than the last user turn
+                // ("Thanks, now what?") → stubbed live; after restart it is not persisted (#412).
+                Expect.noImages(r.live); Expect.eq("live tool image stubbed", 1, stubPaths(r.live, A).size)
+                Expect.noImages(r.restarted!!); Expect.adjacencyOk(r.restarted)
             },
-            desired = listOf(CtxDesired("the tool image is still in history after a restart", CtxDesired.Kind.GAP, "#412 / P-a2") { liveEqualsRestartDims(it) }),
+            desired = listOf(
+                CtxDesired("the live tool image is replaced by a read_image stub, not silently dropped", CtxDesired.Kind.HOLDS) { r ->
+                    stubPaths(r.live, A).singleOrNull()?.contains("browser") == true
+                },
+                CtxDesired("the tool image is still in history after a restart", CtxDesired.Kind.GAP, "#412 / P-a2") { r ->
+                    r.restarted!!.images(A).isNotEmpty() && liveEqualsRestartDims(r)
+                },
+            ),
         ),
 
         CtxScenario(

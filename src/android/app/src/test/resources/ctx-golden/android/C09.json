@@ -12,34 +12,16 @@
             "text": "[attached image: /var/minis/attachments/uploads/logo512.png]"
           },
           {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/logo3000.png]"
           },
           {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo3000.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo3000.png to view again)"
           },
           {
             "kind": "text",
@@ -108,34 +90,16 @@
             "text": "[attached image: /var/minis/attachments/uploads/logo512.png]"
           },
           {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/logo3000.png]"
           },
           {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo3000.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo3000.png to view again)"
           },
           {
             "kind": "text",
@@ -197,49 +161,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Logos"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/logo512.png]"
-          },
-          {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/logo3000.png]"
-          },
-          {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 3000×3000 px, shown here at 2000×2000 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/logo3000.png.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/logo512.png\" url=\"minis://attachments/uploads/logo512.png\" size=\"98825\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/a\u2026[352 chars sha256:dfd2a1ccc4ec]"
+            "text": "Logos[attached image: /var/minis/attachments/uploads/logo512.png][image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png\u2026[1001 chars sha256:669b088c93ae]"
           }
         ],
         "role": "user"
@@ -293,49 +215,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Logos"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/logo512.png]"
-          },
-          {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/logo3000.png]"
-          },
-          {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 3000×3000 px, shown here at 2000×2000 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/logo3000.png.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/logo512.png\" url=\"minis://attachments/uploads/logo512.png\" size=\"98825\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/a\u2026[352 chars sha256:dfd2a1ccc4ec]"
+            "text": "Logos[attached image: /var/minis/attachments/uploads/logo512.png][image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png\u2026[1001 chars sha256:669b088c93ae]"
           }
         ],
         "role": "user"
@@ -394,30 +274,12 @@
             "text": "Logos"
           },
           {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)"
           },
           {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo3000.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo3000.png to view again)"
           },
           {
             "kind": "text",
@@ -478,30 +340,12 @@
             "text": "Logos"
           },
           {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)"
           },
           {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/logo3000.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo3000.png to view again)"
           },
           {
             "kind": "text",
@@ -559,41 +403,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Logos"
-          },
-          {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 3000×3000 px, shown here at 2000×2000 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/logo3000.png.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/logo512.png\" url=\"minis://attachments/uploads/logo512.png\" size=\"98825\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/a\u2026[352 chars sha256:dfd2a1ccc4ec]"
+            "text": "Logos[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)[image: /var/minis/attachments/uploads/logo30\u2026[880 chars sha256:800c6349f4d7]"
           }
         ],
         "role": "user"
@@ -643,41 +453,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Logos"
-          },
-          {
-            "image": {
-              "base64Len": 131768,
-              "bytes": 98825,
-              "decodable": true,
-              "h": 512,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "d93a0137913286c2",
-              "w": 512
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 582256,
-              "bytes": 436691,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/png",
-              "mime": "image/png",
-              "sha256": "9c26ced429f4800e",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 3000×3000 px, shown here at 2000×2000 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/logo3000.png.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/logo512.png\" url=\"minis://attachments/uploads/logo512.png\" size=\"98825\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/a\u2026[352 chars sha256:dfd2a1ccc4ec]"
+            "text": "Logos[image: /var/minis/attachments/uploads/logo512.png] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/logo512.png to view again)[image: /var/minis/attachments/uploads/logo30\u2026[880 chars sha256:800c6349f4d7]"
           }
         ],
         "role": "user"

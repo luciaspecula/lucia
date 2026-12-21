@@ -62,9 +62,15 @@ class RoboScenarioTest {
      * cannot be evidence for this; Robolectric's Skia shows it.
      */
     @Test fun `C09 a transparent image re-encoded for size comes out black where it was transparent`() {
-        val sc = CtxScenarios.all.single { it.id == "C09" }
-        CtxSession("robo-c09bg", sc.window).use { s ->
-            sc.build(s)
+        // [T-image-stubs] only the current (last) user turn sends pixels, so the three
+        // images from C09's two turns are attached to one turn here: the 512 PNG, the
+        // downscaled 3000 PNG and the detailed NOISE PNG that the size budget re-encodes.
+        CtxSession("robo-c09bg", 200_000).use { s ->
+            s.user("Logos", listOf(
+                CtxKit.image("logo512.png", CtxKit.png(512, 512, alpha = true), "image/png"),
+                CtxKit.image("logo3000.png", CtxKit.png(3000, 3000, alpha = true), "image/png"),
+                CtxKit.image("art3000.png", CtxKit.png(3000, 3000, alpha = true, content = CtxKit.Content.NOISE), "image/png"),
+            ))
             val imgs = com.openminis.app.imagerepro.ImageRealFixtures.wireImages(CtxSession.wire(CtxProvider.ANTHROPIC, s.request().messages))
             val jpeg = imgs[2].bytes
             val bmp = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)

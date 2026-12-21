@@ -25,21 +25,7 @@
           {
             "id": "call_shot1",
             "kind": "toolResult",
-            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg"
-          },
-          {
-            "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
-              "w": 900
-            },
-            "inResultOf": "call_shot1",
-            "kind": "image"
+            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg\n[image: /var/minis/browser/screenshot_1760000000.jpg] (pixels wer\u2026[289 chars sha256:d8e6fd191c07]"
           }
         ],
         "role": "user"
@@ -88,21 +74,7 @@
           {
             "id": "fn:browser_use",
             "kind": "toolResult",
-            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg"
-          },
-          {
-            "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
-              "w": 900
-            },
-            "inResultOf": "fn:browser_use",
-            "kind": "image"
+            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg\n[image: /var/minis/browser/screenshot_1760000000.jpg] (pixels wer\u2026[289 chars sha256:d8e6fd191c07]"
           }
         ],
         "role": "user"
@@ -151,32 +123,10 @@
           {
             "id": "call_shot1",
             "kind": "toolResult",
-            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg"
+            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg\n[image: /var/minis/browser/screenshot_1760000000.jpg] (pixels wer\u2026[289 chars sha256:d8e6fd191c07]"
           }
         ],
         "role": "tool"
-      },
-      {
-        "parts": [
-          {
-            "kind": "text",
-            "text": "[Image returned by browser_use (tool_call_id: call_shot1)]"
-          },
-          {
-            "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
-              "w": 900
-            },
-            "kind": "image"
-          }
-        ],
-        "role": "user"
       },
       {
         "parts": [
@@ -222,32 +172,10 @@
           {
             "id": "call_shot1",
             "kind": "toolResult",
-            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg"
+            "text": "Screenshot captured\nURL: https://example.com/page\nTitle: Example\nImage: 1080x2400\nminis_url: minis://browser/screenshot_1760000000.jpg\n[image: /var/minis/browser/screenshot_1760000000.jpg] (pixels wer\u2026[289 chars sha256:d8e6fd191c07]"
           }
         ],
         "role": "tool"
-      },
-      {
-        "parts": [
-          {
-            "kind": "text",
-            "text": "[Image returned by browser_use]"
-          },
-          {
-            "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
-              "decodable": true,
-              "h": 2000,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
-              "w": 900
-            },
-            "kind": "image"
-          }
-        ],
-        "role": "user"
       },
       {
         "parts": [

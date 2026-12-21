@@ -12,136 +12,64 @@
             "text": "[attached image: /var/minis/attachments/uploads/exif1.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif2.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif2.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif2.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif3.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif3.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif3.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif4.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif4.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif4.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif5.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif5.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif5.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif6.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif6.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif6.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif7.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif7.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif7.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif8.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif8.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif8.jpg to view again)"
           },
           {
             "kind": "text",
@@ -206,136 +134,64 @@
             "text": "[attached image: /var/minis/attachments/uploads/exif1.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif2.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif2.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif2.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif3.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif3.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif3.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif4.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif4.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif4.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif5.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif5.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif5.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif6.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif6.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif6.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif7.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif7.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif7.jpg to view again)"
           },
           {
             "kind": "text",
             "text": "[attached image: /var/minis/attachments/uploads/exif8.jpg]"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif8.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif8.jpg to view again)"
           },
           {
             "kind": "text",
@@ -393,147 +249,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Small ones"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif1.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif2.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif3.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif4.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif5.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif6.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif7.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif8.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/exif1.jpg\" url=\"minis://attachments/uploads/exif1.jpg\" size=\"30665\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/attac\u2026[1228 chars sha256:f59d1af292bb]"
+            "text": "Small ones[attached image: /var/minis/attachments/uploads/exif1.jpg][image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg \u2026[2870 chars sha256:498294902e18]"
           }
         ],
         "role": "user"
@@ -587,147 +303,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Small ones"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif1.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif2.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif3.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif4.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif5.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif6.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif7.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/exif8.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/exif1.jpg\" url=\"minis://attachments/uploads/exif1.jpg\" size=\"30665\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/attac\u2026[1228 chars sha256:f59d1af292bb]"
+            "text": "Small ones[attached image: /var/minis/attachments/uploads/exif1.jpg][image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg \u2026[2870 chars sha256:498294902e18]"
           }
         ],
         "role": "user"
@@ -786,108 +362,36 @@
             "text": "Small ones"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif2.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif2.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif3.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif3.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif4.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif4.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif5.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif5.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif6.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif6.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif7.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif7.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif8.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif8.jpg to view again)"
           },
           {
             "kind": "text",
@@ -944,108 +448,36 @@
             "text": "Small ones"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif2.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif2.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif3.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif3.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif4.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif4.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif5.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif5.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif6.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif6.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif7.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif7.jpg to view again)"
           },
           {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/exif8.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif8.jpg to view again)"
           },
           {
             "kind": "text",
@@ -1099,115 +531,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Small ones"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/exif1.jpg\" url=\"minis://attachments/uploads/exif1.jpg\" size=\"30665\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/attac\u2026[1228 chars sha256:f59d1af292bb]"
+            "text": "Small ones[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)[image: /var/minis/attachments/uploads/exif2\u2026[2406 chars sha256:a01297132956]"
           }
         ],
         "role": "user"
@@ -1257,115 +581,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Small ones"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "da727828d559cbf6",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "017962e9af1f11d7",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "9a8829abac1ed15b",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "5ee7a3e09e2c32c3",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "6cd97db8df72993f",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "3c720f5b2f174733",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "d6c154168fa269ea",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "image": {
-              "base64Len": 40888,
-              "bytes": 30665,
-              "decodable": true,
-              "h": 1200,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "c5485365bcf5f274",
-              "w": 1600
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/exif1.jpg\" url=\"minis://attachments/uploads/exif1.jpg\" size=\"30665\" modified=\"2025-10-09T08:53:20Z\" />\n  <file path=\"/var/minis/attac\u2026[1228 chars sha256:f59d1af292bb]"
+            "text": "Small ones[image: /var/minis/attachments/uploads/exif1.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/exif1.jpg to view again)[image: /var/minis/attachments/uploads/exif2\u2026[2406 chars sha256:a01297132956]"
           }
         ],
         "role": "user"

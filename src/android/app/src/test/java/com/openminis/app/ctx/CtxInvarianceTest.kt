@@ -51,7 +51,12 @@ class CtxInvarianceTest {
         // anchor is a tool call, so the summary now follows the carrier's tool result
         // (was 426653b8fb6b40348bedb9e28c69bccf8dab15c554ac5c7cf4c314a8ef9cbfb0, summary first).
         "eah.v2.anchorToolCall.404" to "852c13ac5cb486fa68a1c7e68ffe74bf16582f7f63ddab43aa27204b044dab42",
-        "eah.v2.anchorLast" to "a91d3a40e3e7dca70538f95578b45d7b19f1f27854f89d8d1132c78d34e87e8c",
+        // [T-image-stubs] Changed on purpose by ImageStubs.apply in RequestContextBuilder.outbound
+        // (c1fa117): when the anchor is the last message, the V2 summary is a standalone USER
+        // message appended after it — ImageStubs takes it for the last user turn, so the anchor's
+        // tool-result image (r2) is replaced by a read_image stub.
+        // Was a91d3a40e3e7dca70538f95578b45d7b19f1f27854f89d8d1132c78d34e87e8c.
+        "eah.v2.anchorLast" to "ff272ada45af34099b4ce6e71fce70d01c6d4f9307f9f49fab3232b6b111c8f9",
         "eah.v2.anchorUnknown" to "07edc9f6a250f4c465ef70d98516d5e94f0baa70b7bd43a485e4915debefc398",
         "eah.v2.blankSummary" to "07edc9f6a250f4c465ef70d98516d5e94f0baa70b7bd43a485e4915debefc398",
         "eah.v2.firstUser" to "3414e73fcb67cfb43085267f27dd363e25220abe2f233268d3164a1342c732e7",

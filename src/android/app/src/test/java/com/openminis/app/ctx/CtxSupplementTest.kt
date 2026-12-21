@@ -2,6 +2,8 @@ package com.openminis.app.ctx
 
 import com.openminis.app.ctx.CtxKit.Preset
 import com.openminis.app.data.ContextSizeMeter
+import com.openminis.app.data.model.AgentContentPart
+import com.openminis.app.data.model.LLMMessage
 import com.openminis.app.imagerepro.ImageRealFixtures
 import com.openminis.app.imagerepro.ImageRealJvmCodec
 import com.openminis.app.provider.ImageBudget
@@ -140,11 +142,21 @@ class CtxSupplementTest {
     @Test fun `P-a5 the request budget measures what the format gate sends - six BMPs all go out`() {
         ImageRealJvmCodec.with { _ ->
             CtxSession("pa5").use { s ->
-                for (i in 1..6) {
-                    s.user("bmp $i", listOf(CtxKit.image("b$i.bmp", CtxKit.bmp(1100, 1100), "image/bmp")))
-                    s.assistant("ok $i")
+                // [T-image-stubs] pixels travel only for the current turn (the last user
+                // message), so all six BMPs live in that one message. The history is built
+                // directly (not through the ingest path): the compose-time budget caps ONE
+                // message at 25 MB of base64 and would drop the sixth BMP before the request
+                // budget ever saw it — this test is about the request-level budget.
+                val bmps = (1..6).map { i ->
+                    LLMMessage.ImagePart(CtxKit.bmp(1100, 1100), "image/bmp", linuxPath = "/var/minis/attachments/uploads/b$i.bmp")
                 }
-                s.user("compare")
+                s.history += LLMMessage(
+                    LLMMessage.Role.USER,
+                    "compare",
+                    imageParts = bmps,
+                    contentParts = listOf(AgentContentPart.Text("compare")) +
+                        bmps.map { AgentContentPart.ImageData(it.data, it.mimeType, linuxPath = it.linuxPath) },
+                )
                 val ctx = s.request()
                 val raw = s.history.flatMap { it.imageParts }.sumOf { ImageBudget.estimatedBase64Length(it.data.size) }
                 for (p in CtxProvider.entries) {

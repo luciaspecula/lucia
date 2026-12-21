@@ -34,13 +34,13 @@
           },
           {
             "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
+              "base64Len": 394104,
+              "bytes": 295576,
               "decodable": true,
               "h": 2000,
               "magic": "image/jpeg",
               "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
+              "sha256": "ae4fa7f37653a477",
               "w": 900
             },
             "inResultOf": "call_a",
@@ -103,13 +103,13 @@
           },
           {
             "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
+              "base64Len": 394104,
+              "bytes": 295576,
               "decodable": true,
               "h": 2000,
               "magic": "image/jpeg",
               "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
+              "sha256": "ae4fa7f37653a477",
               "w": 900
             },
             "inResultOf": "fn:browser_use",
@@ -191,13 +191,13 @@
           },
           {
             "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
+              "base64Len": 394104,
+              "bytes": 295576,
               "decodable": true,
               "h": 2000,
               "magic": "image/jpeg",
               "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
+              "sha256": "ae4fa7f37653a477",
               "w": 900
             },
             "kind": "image"
@@ -286,13 +286,13 @@
           },
           {
             "image": {
-              "base64Len": 381700,
-              "bytes": 286273,
+              "base64Len": 394104,
+              "bytes": 295576,
               "decodable": true,
               "h": 2000,
               "magic": "image/jpeg",
               "mime": "image/jpeg",
-              "sha256": "5331e4580e0282e3",
+              "sha256": "ae4fa7f37653a477",
               "w": 900
             },
             "kind": "image"
