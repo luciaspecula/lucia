@@ -9,18 +9,10 @@ Lucia — Android-приложение (Kotlin, Jetpack Compose) — автон�
 Тот же код собирается двумя flavor'ами; основной для сборки — `github`, `debug`.
 
 ## Раскладка
-- `src/android/app/src/main/java/com/openminis/app/` — весь код
-  - `ui/` — Compose-экраны (`ui/chat`, `ui/settings`, `ui/navigation`)
-  - `agent/` — цикл агента, инструменты (`AgentTools.kt`), Поток (`agent/potok`)
-  - `data/` — хранилища (diary, memory, ErrorArchive, backup)
-  - `files/` — индексация и поиск
-  - `speech/` — голос (система, Piper, ONNX)
-- `src/android/app/src/test/java/com/openminis/app/` — JVM-тесты
-- `docs/` — проектное планирование (`docs/minis-plus/plan.md`)
-  - `docs/potok-cmf.md` — Поток 4.1 (System One на cmf-decision): сборка cortiq, обучение
-    навыков, раздача модели по tailnet, проверка — как развернуть с нуля
-  - `docs/internal-downloads.md` — единый модуль закачек `FileDownload` (кто им пользуется,
-    контракт, грабли 416/sha256, как добавить загрузчик)
+Код — `src/android/app/src/main/java/com/openminis/app/` (`ui/` — экраны, `agent/` — цикл и
+инструменты, `agent/potok` — Поток, `data/` — хранилища, `files/` — поиск, `speech/` — голос);
+JVM-тесты — `src/android/app/src/test/java/com/openminis/app/`; проектные доки — `docs/`
+(`potok-cmf.md` — Поток 4.1, `internal-downloads.md` — загрузчик `FileDownload`).
 
 ## Сборка
 Сборка идёт на Mac (Tailscale `<mac-tailnet-ip>`, `<mac-user>`), не на телефоне:
@@ -34,17 +26,12 @@ export PATH=$JAVA_HOME/bin:$PATH
 APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`.
 
 ## Тесты
-```bash
-./gradlew :app:testDebugUnitTest --no-daemon
-```
-Baseline (снят 11.12.2026): **76 падений, все предсуществующие** — CtxFixJWireShaTest 33,
-CtxScenarioTest 32, ImageRealFactsTest 4, CtxSupplementTest 3, RoboScenarioTest 2,
-ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исходником), NewLimitsTest 1.
-Исправлены 13.12 (устаревшие проверки текста исходников после чужих правок):
-`ScheduledActiveSessionTest` — искал `rescheduleNext(taskId)`, а в коде появился второй аргумент `slot`;
-`FgsStartGuardTest` — между `serviceWanted = true` и `dispatchStart` встал код коалесинга обновлений.
-Новое покрытие — 83 теста в 7 классах, зелёные. Регрессом считать только то, чего не было
-в этом списке.
+На Маке: `cd ~/lyusya-workspace/lucia/src/android && export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && export PATH=$JAVA_HOME/bin:$PATH && ./gradlew :app:testGithubDebugUnitTest --no-daemon`
+(полный прогон ~3,5–4 мин, 6329 тестов). На 21.12: 0 failed, 26 skipped — baseline пуст.
+Перед «готово» — пилот: `python3 /var/minis/skills/pilot-preflight/preflight.py` (kt_parse
+изменённых + все тесты на Маке + md5 APK) и `assessor.py`; трейс —
+`/var/minis/shared/lyusya/pilot/trace.jsonl`; известные красные (если появятся) —
+`/var/minis/skills/pilot-preflight/baseline-failures.txt`.
 
 ## Правила
 1. **Документация → код → сверка сходимости** (правило Дениса, 11.12). Сначала фиксируем,
@@ -61,24 +48,21 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
    лог попыток — `/var/minis/shared/lyusya/guard.log`.
 
 ## Грабли
-- **FGS с типом microphone из фона** (Android 14+, nubia NX721J, падения 12.12 и 13.12,
-  `AgentForegroundService.onStartCommand`): `RECORD_AUDIO` выдан, но приложение не в
-  «eligible state» → `startForeground` с типом microphone кидает `SecurityException`, и
-  процесс умирал. Правило: любой `startForeground` в сервисе идёт через
-  `promoteToForeground()` — при отказе повторить базовым типом (specialUse/mediaPlayback),
-  microphone/camera — только когда платформа их принимает.
+- **FGS с типом microphone из фона** (`AgentForegroundService.onStartCommand`): `RECORD_AUDIO`
+  выдан, но приложение не в «eligible state» → `startForeground` с типом microphone кидает
+  `SecurityException`. Правило: любой `startForeground` — через `promoteToForeground()` (при
+  отказе — базовый тип specialUse/mediaPlayback; microphone/camera — только когда платформа их
+  принимает).
 - **Тесты провайдеров**: `provider-customization.properties` на машине сборки нужен (untracked);
-  пустой `ANTHROPIC_OAUTH_IDENTIFIER_PROMPT` не должен ломать запросы по API-ключу.
-  `takeRequest()` в тестах — только с таймаутом: иначе раннее исключение вешает весь прогон.
-- `kt_parse.py` (tree-sitter) даёт ложные срабатывания: `ChatViewModel` (~106, switch-model),
-  `CameraOffloadHandler` (~267), `BackupRunController:483`, `PromptBoostScreen:1/101`.
+  пустой `ANTHROPIC_OAUTH_IDENTIFIER_PROMPT` не должен ломать запросы по API-ключу;
+  `takeRequest()` — только с таймаутом, иначе раннее исключение вешает весь прогон.
+- `kt_parse.py` (tree-sitter) даёт ложные срабатывания на крупных файлах
+  (`ChatViewModel` и др.) — финальный судья компилятор.
 - Имена JVM-методов не могут содержать `.` — backtick-имена тестов с «0..1» не компилируются.
-- `androidx.test.core` (ApplicationProvider) в этом проекте недоступен в тестах —
-  использовать `org.robolectric.RuntimeEnvironment.getApplication()`.
+- `androidx.test.core` (ApplicationProvider) в тестах недоступен — `RuntimeEnvironment.getApplication()`.
 - Robolectric без `includeAndroidResources` не видит строковые ресурсы flavor'а `github`.
 - `PotokPrefs` держит статический кэш конфига — в тестах сбрасывать в `@Before/@After`.
-- Tailscale до Mac нестабилен: ssh/scp с `ConnectTimeout=20 -o ServerAliveInterval=15` и
-  ретраями в цикле.
+- Tailscale до Mac нестабилен: ssh/scp с `ConnectTimeout=20 -o ServerAliveInterval=15` и ретраями.
 
 ## Версия сборки
 Единственный источник — `version.properties` в корне репо (`build=N`).
