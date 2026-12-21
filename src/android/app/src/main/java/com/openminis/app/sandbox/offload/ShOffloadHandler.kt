@@ -46,7 +46,8 @@ class ShOffloadHandler(private val context: Context) : NativeOffloadHandler {
             pb.environment().remove("GITHUB_TOKEN")
 
             val started = System.currentTimeMillis()
-            val proc = pb.start()
+            // [T-shell-stall-yes-head] SIGPIPE unblocked in the child; see SpawnSignalMask.
+            val proc = com.openminis.app.sandbox.SpawnSignalMask.start(pb)
             val output = StringBuilder()
             val reader = proc.inputStream.bufferedReader()
             val pump = Thread {

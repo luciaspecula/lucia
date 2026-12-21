@@ -155,6 +155,8 @@ class NetworkCoverageTest {
         }
         assertHas("browser/BrowserTabPool.kt", "NetworkScope.BROWSER.tag, url,")
         assertHas("agent/shell/OnDemandBash.kt", "NetworkScope.SHELL.tag, APK_PROBE_URL, \"HEAD\"")
+        // [T-internal-downloads] Internal model downloads go through the same route.
+        assertHas("download/FileDownload.kt", "NetworkHttp.client(spec.tag, base)")
     }
 
     /** [FEAT-261021-18] G8 / G4b / G5: what the diagnostics now check and say. */
@@ -196,6 +198,9 @@ class NetworkCoverageTest {
             "provider/openai/CodexModelsApi.kt", "provider/openai/OpenAIModelsApi.kt", "provider/openai/OpenAIProvider.kt",
             "provider/openrouter/OpenRouterModelsApi.kt", "provider/voice/VoiceProvider.kt", "quota/QuotaAdapters.kt",
             "mcp/oauth/MCPOAuthDiscovery.kt",
+            // [T-internal-downloads] The one module behind the CMF / embedding /
+            // voice model downloads; each fetch reads the route tag from its Spec.
+            "download/FileDownload.kt",
             // MCPOAuthController's own default client is unused in the app: the
             // screen injects mcpOAuthHttp (NetworkHttp.following, NetworkFollowingClientTest).
             "mcp/oauth/MCPOAuthController.kt", "ui/settings/MCPIntegrationsScreen.kt",

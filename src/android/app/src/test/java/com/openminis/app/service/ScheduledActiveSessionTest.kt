@@ -91,7 +91,13 @@ class ScheduledActiveSessionTest {
         assertTrue(screen.contains("viewModel.currentSessionId in processingSessions"))
         val list = ProductionSources.read("ui/sessions/SessionListScreen.kt")
         assertEquals(2, list.split("SessionActivityTracker.processingSessions.collectAsState()").size - 1)
-        assertTrue("swipe-away keep-alive", service.contains("SessionActivityTracker.scheduledSessions.value.isEmpty()\n        ) {"))
+        // [T-potok-daemon-fgs] (debug-88) onTaskRemoved now asks the same one
+        // question as shouldRunService(): active, scheduled OR the Поток daemon.
+        // A swipe from recents must not put the daemon's tray capsule out.
+        val removal = service.substringAfter("override fun onTaskRemoved(").substringBefore("\n    }\n")
+        assertTrue("swipe-away keep-alive goes through shouldRunServiceNow()",
+            removal.contains("val keepAlive = SessionActivityTracker.shouldRunServiceNow()"))
+        assertTrue("and stops only when that says no", removal.contains("if (!keepAlive) {"))
         assertTrue(ProductionSources.read("debug/ChatDebugMethods.kt").contains("put(\"isRunning\", SessionActivityTracker.isProcessing(session.id))"))
     }
 
