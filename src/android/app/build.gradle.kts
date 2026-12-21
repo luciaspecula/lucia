@@ -202,6 +202,9 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // ImageRealPipelineTest S5 decodes a 2760x21891 PNG (~240 MB ARGB):
+        // the Gradle default 512m heap passes it alone but OOMs in a full run.
+        unitTests.all { it.maxHeapSize = "1536m" }
     }
 
     // [T-android-downgrade-compat] MigrationTestHelper loads the exported
