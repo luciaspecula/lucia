@@ -28,7 +28,15 @@ object CmfDecision {
      * раздаётся с Mac mini в tailnet (tools/potok-say/serve_model.py).
      * Приложение качает её через локальный entry (NetworkHttp), см. загрузчик.
      */
-    const val MODEL_URL = "http://100.112.0.81:8765/cortiq-potok-g.cmf"
+    const val MODEL_URL = "http://<mac-tailnet-ip>:8765/cortiq-potok-g.cmf"
+    /** Необязательный override адреса модели (Settings → Environment): POTOK_MODEL_URL. */
+    const val MODEL_URL_ENV = "POTOK_MODEL_URL"
+
+    fun modelUrl(context: Context): String =
+        runCatching {
+            com.openminis.app.data.repository.EnvVarRepository(context.applicationContext)
+                .allAsDict()[MODEL_URL_ENV]
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: MODEL_URL
 
     /** Ответ System One: метка, её уверенность и действие гейта. */
     data class Verdict(

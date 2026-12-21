@@ -2,7 +2,7 @@
 """Раздача файла модели по HTTP с Range (докачка) — на Mac mini в tailnet.
 
   python3 serve_model.py --file ~/potok-model/cortiq-potok-g.cmf \
-      --bind 100.112.0.81 --port 8765
+      --bind 127.0.0.1 --port 8765
 
 Слушаем только tailscale-интерфейс: из Wi-Fi/LAN не видно.
 """

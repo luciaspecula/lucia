@@ -89,9 +89,9 @@ cortiq decide ~/cortiq-potok-g.cmf --skill potok-say -p '…' --json
 
 ## Раздача модели телефону (tailnet)
 
-Телефон ходит до Mac mini по tailnet (`100.112.0.81`). На Mac mini `tailscaled` запущен
+Телефон ходит до Mac mini по tailnet (`<mac-tailnet-ip>`). На Mac mini `tailscaled` запущен
 в userspace-режиме (`--tun=userspace-networking`) — системного интерфейса 100.x нет,
-поэтому `bind` на `100.112.0.81` падает с `EADDRNOTAVAIL`, а `tailscale serve --http`
+поэтому `bind` на `<mac-tailnet-ip>` падает с `EADDRNOTAVAIL`, а `tailscale serve --http`
 мэтчит по `Host` (запрос по IP получает 404). Поэтому — HTTP-сервер на loopback +
 `tailscale serve --tcp`:
 
@@ -100,7 +100,7 @@ cd ~/potok-model   # там лежит cortiq-potok-g.cmf и serve_model.py
 python3 serve_model.py --file cortiq-potok-g.cmf --bind 127.0.0.1 --port 8765 &
 tailscale --socket=/tmp/tailscaled.sock serve --bg --tcp=8765 tcp://127.0.0.1:8765
 # проверить с телефона:
-curl -r 0-99 -o /dev/null -w '%{http_code} %{size_download}\n' http://100.112.0.81:8765/cortiq-potok-g.cmf
+curl -r 0-99 -o /dev/null -w '%{http_code} %{size_download}\n' http://<mac-tailnet-ip>:8765/cortiq-potok-g.cmf
 # -> 206 100
 ```
 

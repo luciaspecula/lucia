@@ -312,5 +312,5 @@ private fun buildFeedbackMailto(): String {
     """.trimIndent()
     val subject = java.net.URLEncoder.encode("Lucia Feedback", "UTF-8")
     val encodedBody = java.net.URLEncoder.encode(body, "UTF-8")
-    return "mailto:carlsonchik@gmail.com?subject=$subject&body=$encodedBody"
+    return "mailto:support@example.com?subject=$subject&body=$encodedBody"
 }

@@ -23,7 +23,7 @@ Lucia — Android-приложение (Kotlin, Jetpack Compose) — автон�
     контракт, грабли 416/sha256, как добавить загрузчик)
 
 ## Сборка
-Сборка идёт на Mac (Tailscale `100.112.0.81`, `lucid`), не на телефоне:
+Сборка идёт на Mac (Tailscale `<mac-tailnet-ip>`, `<mac-user>`), не на телефоне:
 
 ```bash
 cd ~/lyusya-workspace/lucia/src/android

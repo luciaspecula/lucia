@@ -1,6 +1,6 @@
 # /3 — Шпаргалка протокола «Треть» v1.3.2
 
-> Источник: github.com/carlsonchik/third · Статус: Third/1.3.2 (full)
+> Источник: github.com/example/third · Статус: Third/1.3.2 (full)
 > Обновлено: 06.08.2026
 
 ## Формат

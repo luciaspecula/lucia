@@ -77,7 +77,7 @@ entry-прокси, если включён tailnet / прокси / маршр�
   обрыв = исключение, а не склейка дублей; `416` и перебор размера ведут к сбросу `.part`;
   sha256 не даёт принять склеенный файл за готовый.
 - `NetworkHttp` — иначе `HttpURLConnection`/`OkHttpClient` ходит мимо локального entry, и
-  tailnet-адреса (Mac mini `100.112.0.81:8765`) недоступны.
+  tailnet-адреса (Mac mini `<mac-tailnet-ip>:8765`) недоступны.
 - Временный файл всегда `<dest>.part` — по одному имени на цель, никаких «tmpModel» и
   «tmpArchive» рядом с моделью; имена `.part` у трёх загрузчиков совпадают с прежними
   (`rubert-tiny2.onnx.part`, `piper-<voiceId>.tar.bz2.part`, `cortiq-decision.cmf.part`).

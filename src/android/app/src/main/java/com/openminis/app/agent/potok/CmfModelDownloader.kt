@@ -37,7 +37,7 @@ object CmfModelDownloader {
         }
         return FileDownload.fetch(
             FileDownload.Spec(
-                url = CmfDecision.MODEL_URL,
+                url = CmfDecision.modelUrl(context),
                 dest = target,
                 expectedBytes = MODEL_BYTES,
                 expectedSha256 = MODEL_SHA256,

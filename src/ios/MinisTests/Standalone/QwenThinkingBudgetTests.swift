@@ -175,7 +175,7 @@ do {
     checkEq("the reporter's self-hosted gateway → qwenRootOnly", qwenFormat(modelId: "qwen3.8-max", base: "https://tokenrhythm.studio/v1"), .rootOnly)
     checkEq("OpenRouter-hosted qwen → qwenRootOnly", qwenFormat(modelId: "qwen/qwen3-max", base: "https://openrouter.ai/api/v1"), .rootOnly)
     checkEq("nil base (official OpenAI) → qwenRootOnly", qwenFormat(modelId: "qwen3-max", base: nil), .rootOnly)
-    checkEq("a vLLM/SGLang self-host → qwenRootOnly", qwenFormat(modelId: "Qwen3-235B-A22B", base: "http://192.168.1.9:8000/v1"), .rootOnly)
+    checkEq("a vLLM/SGLang self-host → qwenRootOnly", qwenFormat(modelId: "Qwen3-235B-A22B", base: "http://10.0.0.1:8000/v1"), .rootOnly)
     checkEq("DASHSCOPE uppercase in the URL still matches", qwenFormat(modelId: "qwen3-max", base: "https://DASHSCOPE.aliyuncs.com/v1"), .dual)
     checkEq("a non-qwen model on DashScope is not claimed by this rule", qwenFormat(modelId: "deepseek-v4-flash", base: dashscope), .notQwen)
 
