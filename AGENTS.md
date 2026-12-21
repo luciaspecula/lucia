@@ -46,6 +46,10 @@ APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`.
    `checkout --`/`.`, `restore`, `clean -f*`, `stash drop/clear`, `branch -D`,
    `filter-branch`. Правда нужно (Денис подтвердил) — `GIT_GUARD_ALLOW=1 git …`;
    лог попыток — `/var/minis/shared/lyusya/guard.log`.
+7. **Перед сдачей — свежее ревью** (`REVIEW.md`): `goldfish-review` (10 ролей, свежий
+   контекст) или `model-consilium` на мелком. Потолок 5 раундов, «сошлось» = 2 чистых
+   раунда; что Blocker/Major, что nit — в `REVIEW.md`; находки разбирать
+   PROPOSE FIX / CONTEST / ESCALATE / DECLINE.
 
 ## Грабли
 - **FGS с типом microphone из фона** (`AgentForegroundService.onStartCommand`): `RECORD_AUDIO`
