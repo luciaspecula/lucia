@@ -257,16 +257,16 @@ class ImageReproGateTest {
                 budget.contains("(bitmap as Bitmap).compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, quality, out)"))
     }
 
-    /** (A) P-a7: ReadImageTool and resizeJpegToMaxEdge decode at full size; downscaleForModel samples. */
-    @Test fun `P-a7 read_image and browser resize decode the full image, no inSampleSize`() {
+    /** (A) P-a7: read_image now samples (bounds → inSampleSize → decode); resizeJpegToMaxEdge still decodes at full size; downscaleForModel samples. */
+    @Test fun `P-a7 read_image decodes sampled, resizeJpegToMaxEdge still full, downscaleForModel samples`() {
         val tool = ProductionSources.read("tools/ReadImageTool.kt")
-        assertTrue("read_image decodes the full file through the codec seam", tool.contains("codec.decodeFile(file.absolutePath)"))
-        assertFalse(tool.contains("inSampleSize"))
+        assertTrue("read_image bounds first", tool.contains("codec.bounds(input)"))
+        assertTrue("read_image decodes sampled through the codec", tool.contains("codec.decode(input, inSampleSize)"))
         assertTrue("catches Exception, not OutOfMemoryError", tool.contains("} catch (e: Exception) {") && !tool.contains("OutOfMemoryError") && !tool.contains("Throwable"))
         val budget = ProductionSources.read("provider/ImageBudget.kt")
         val resize = budget.substringAfter("fun resizeJpegToMaxEdge(").substringBefore("\n    }\n")
         assertTrue("resize decodes the full image through the codec seam", resize.contains("codec.decode(data)") && !resize.contains("codec.decode(data,"))
-        assertFalse(resize.contains("inSampleSize"))
+        assertFalse("known gap: resizeJpegToMaxEdge still decodes full", resize.contains("inSampleSize"))
         assertTrue("downscaleForModel decodes sampled through the codec",
             budget.contains("codec.decode(input, sample)") && budget.contains("this.inSampleSize = inSampleSize"))
     }
@@ -278,9 +278,8 @@ class ImageReproGateTest {
         assertTrue(src.contains("ImageDecoder") || src.contains("ExifInterface"))
     }
 
-    /** (B) P-a7: tool-side decodes are sampled to the target size. */
-    @Ignore("known gap P-a7: ReadImageTool.decodeFile and resizeJpegToMaxEdge decode at full size")
-    @Test fun `desired - read_image and browser resize decode sampled`() {
+    /** (B) P-a7: tool-side read_image decode is sampled to the target size (resizeJpegToMaxEdge still a gap). */
+    @Test fun `desired - read_image decodes sampled`() {
         assertTrue(ProductionSources.read("tools/ReadImageTool.kt").contains("inSampleSize"))
     }
 

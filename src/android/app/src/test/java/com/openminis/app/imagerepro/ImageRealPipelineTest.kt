@@ -245,7 +245,8 @@ class ImageRealPipelineTest {
         val file = java.io.File(files, "long.png").apply { writeBytes(F.png(2760, 21891)) }
         val first = ReadImageTool.imageResult(file, "/var/minis/workspace/long.png", "View")
         println("[REAL] S5 read_image codec ${codec.log}")
-        assertEquals("P-a7: decodeFile with no sampling", "decodeFile(full)", codec.log.first())
+        assertEquals("P-a7: bounds first, then sampled decode, then floor-fit scale",
+            listOf("bounds -> 2760x21891", "decode(sample=8)", "scale -> 252x2000"), codec.log.take(3))
         assertEquals("[/var/minis/workspace/long.png | 2760x21891 | ${file.length()} bytes]", first.output)
         assertEquals(ImageRealFixtures.Dim("jpeg", 252, 2000), F.dims(first.imageData!!))
         assertEquals("image/jpeg", first.imageMimeType)
@@ -380,10 +381,11 @@ class ImageRealPipelineTest {
         assertNull(ImageBudget.applyRequestBudget(history) { files }.plan)
     }
 
-    @Ignore("known gap P-a7: ReadImageTool decodes the whole file (decodeFile with no inSampleSize)")
     @Test fun `desired - read_image decodes sampled`() = ImageRealJvmCodec.with { codec ->
         val file = java.io.File(files, "long.png").apply { writeBytes(F.png(2760, 21891)) }
         ReadImageTool.imageResult(file, "/x", "t")
-        assertTrue(codec.log.first().startsWith("decode(sample="))
+        assertTrue("bounds first", codec.log.first().startsWith("bounds -> "))
+        assertTrue("sampled decode (not full)", codec.log.any { it.startsWith("decode(sample=") })
+        assertFalse("no full-file decode", codec.log.any { it == "decodeFile(full)" })
     }
 }

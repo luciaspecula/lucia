@@ -109,14 +109,25 @@ object ReadImageTool {
      */
     internal fun imageResult(file: java.io.File, path: String, toolTitle: String): ToolExecutionResult {
             val codec = ImageBudget.codec
-            val original = codec.decodeFile(file.absolutePath)
+            val input = file.readBytes()
+            // [P-a7] bounds first (no bitmap allocated), then a sampled decode:
+            // a 2760x21891 PNG as a full ARGB bitmap is ~240 MB — enough to OOM
+            // the phone. inSampleSize is the smallest power of two that keeps
+            // the decoded long edge within 2x of the 2000 px target.
+            val (w0, h0) = codec.bounds(input)
+            if (w0 <= 0 || h0 <= 0) {
+                return ToolExecutionResult(failureText(path, resolved = true, file = file), false, toolTitle = toolTitle)
+            }
+            val maxEdge = 2000
+            var inSampleSize = 1
+            while (maxOf(w0, h0) / inSampleSize > maxEdge * 2) inSampleSize *= 2
+            val original = codec.decode(input, inSampleSize)
                 ?: return ToolExecutionResult(failureText(path, resolved = true, file = file), false, toolTitle = toolTitle)
 
-            val maxEdge = 2000
-            val scaled = if (codec.width(original) > maxEdge || codec.height(original) > maxEdge) {
-                val scale = maxEdge.toFloat() / maxOf(codec.width(original), codec.height(original))
-                val w = (codec.width(original) * scale).toInt()
-                val h = (codec.height(original) * scale).toInt()
+            val scaled = if (w0 > maxEdge || h0 > maxEdge) {
+                val scale = maxEdge.toFloat() / maxOf(w0, h0)
+                val w = (w0 * scale).toInt().coerceAtLeast(1)
+                val h = (h0 * scale).toInt().coerceAtLeast(1)
                 codec.scale(original, w, h)
             } else {
                 original
@@ -129,7 +140,7 @@ object ReadImageTool {
             if (scaled !== original) codec.recycle(scaled)
             codec.recycle(original)
 
-            val metadata = "[$path | ${codec.width(original)}x${codec.height(original)} | ${file.length()} bytes]"
+            val metadata = "[$path | ${w0}x${h0} | ${file.length()} bytes]"
             return ToolExecutionResult(
                 output = metadata,
                 success = true,
