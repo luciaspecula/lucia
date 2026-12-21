@@ -50,6 +50,9 @@ APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`.
    контекст) или `model-consilium` на мелком. Потолок 5 раундов, «сошлось» = 2 чистых
    раунда; что Blocker/Major, что nit — в `REVIEW.md`; находки разбирать
    PROPOSE FIX / CONTEST / ESCALATE / DECLINE.
+8. **После установки APK — живой `verify`** (скилл `verify`): `debug.appInfo` = `build` N,
+   нет новых ошибок в `debug.logs.read`, сессия отвечает (`debug.llmRequests`), FGS-уведомление
+   на месте. Тесты зелёные ≠ сборка работает.
 
 ## Грабли
 - **FGS с типом microphone из фона** (`AgentForegroundService.onStartCommand`): `RECORD_AUDIO`
