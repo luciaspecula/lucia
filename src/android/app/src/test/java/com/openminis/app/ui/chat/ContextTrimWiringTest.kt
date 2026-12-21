@@ -268,7 +268,11 @@ class ContextTrimWiringTest {
     fun `collapse is tried before a compaction that could not pay for itself, and never undone later`() {
         val check = body("private suspend fun inLoopContextCheck(", "private fun settleWithoutCompacting(")
         val first = check.indexOf("if (summaryWouldFreeLittle(tokens)) {")
-        assertTrue(first > 0 && first < check.indexOf("val ok = awaitCompaction()"))
+        assertTrue(first > 0)
+        // The model-requested compaction branch above also calls awaitCompaction();
+        // compare against the compaction in the NEEDS_COMPACT branch that follows.
+        val compact = check.indexOf("val ok = awaitCompaction()", first)
+        assertTrue("collapse-first is tried before the compaction it may replace", compact > first)
         assertTrue(check.contains("replanTrim(\"collapse-first\", allowCollapse = true)"))
         assertTrue("compaction still follows when collapse is not enough",
             check.contains("if (m2.measured > 0 && policy.check(m2.measured, window) == ContextPolicy.CheckResult.OK) {"))

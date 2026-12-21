@@ -221,9 +221,16 @@ class UsageTapBandTest {
         for ((screen, owner) in listOf("ui/chat/ChatScreen.kt" to "viewModel", "ui/chat/HelperUi.kt" to "vm")) {
             val src = ProductionSources.read(screen)
             assertTrue(screen, src.contains("LocalUsageTapBandRegistry provides remember($owner) { UsageTapBandRegistry() }"))
-            val md = src.substringAfter("is FlatChatItem.AssistantMarkdownBlock -> ").let {
-                if (screen.endsWith("ChatScreen.kt")) src.substringAfter("is FlatChatItem.AssistantMarkdownBlock -> BoundsTrackedBlock(") else it
-            }.take(900)
+            // [T-wave-d2-alloc] ChatScreen memoizes the block's slot/guard keys and shard id
+            // between `->` and BoundsTrackedBlock(, so read the whole AssistantMarkdownBlock
+            // branch (up to the next FlatChatItem branch) instead of a 900-char window.
+            val md = if (screen.endsWith("ChatScreen.kt")) {
+                val branch = src.substringAfter("is FlatChatItem.AssistantMarkdownBlock -> {")
+                val end = branch.indexOf("is FlatChatItem.AssistantThinking")
+                branch.substring(0, if (end > 0) end else branch.length)
+            } else {
+                src.substringAfter("is FlatChatItem.AssistantMarkdownBlock -> ").take(900)
+            }
             assertTrue(screen, md.contains("UsageTapBandRowScope("))
             assertTrue(screen, md.contains("inFinalTextBlock = item.inFinalTextBlock,"))
             assertTrue(screen, md.contains("isLastRow = item.isLastBlockOfMessage,"))

@@ -25,7 +25,7 @@ class CompletedNotificationCopyTest {
     @Test
     fun `the service picks the line by count and passes the right arguments`() {
         val svc = ProductionSources.read("service/AgentForegroundService.kt")
-        val branch = svc.substringAfter("AgentPhase.COMPLETED -> if (sessionCount > 0) {").substringBefore("\n            }\n")
+        val branch = svc.substringAfter("AgentPhase.COMPLETED -> titleText + \" · \" + if (sessionCount > 0) {").substringBefore("\n            }\n")
         assertTrue(branch.contains("getString(completedTextResFor(sessionCount), sessionLabel, timeString)"))
         assertTrue(branch.contains("getString(completedTextResFor(sessionCount), timeString)"))
     }

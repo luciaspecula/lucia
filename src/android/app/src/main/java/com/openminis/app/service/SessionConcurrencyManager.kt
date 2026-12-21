@@ -114,9 +114,14 @@ object SessionConcurrencyManager {
         // to the caller's Job (SupervisorJob child: caller cancellation kills
         // it at once, a watchdog failure cannot kill the turn), and bound the
         // heartbeat so even a leaked slot stops waking the CPU after 30 min.
+        // [A2-leaks] The SupervisorJob is a CHILD of the caller's Job: cancelling only the
+        // launched coroutine (`watchdog.cancel()`) left that SupervisorJob active, so the
+        // caller's Job stayed in `Completing` forever (a turn waiting for a slot never
+        // completed even after it was admitted — `join()` hung). Cancel the supervisor itself.
         val callerJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        val watchdogScope = kotlinx.coroutines.SupervisorJob(callerJob)
         val watchdog = kotlinx.coroutines.CoroutineScope(
-            kotlinx.coroutines.Dispatchers.IO + kotlinx.coroutines.SupervisorJob(callerJob),
+            kotlinx.coroutines.Dispatchers.IO + watchdogScope,
         ).launch {
             var waited = 0L
             var ticks = 0
@@ -167,7 +172,7 @@ object SessionConcurrencyManager {
                 }
             }
         } finally {
-            watchdog.cancel()
+            watchdogScope.cancel()
             println(
                 "[T-STALL-DIAG] slot WAIT-END sid=$sessionId " +
                     "waitedMs=${android.os.SystemClock.elapsedRealtime() - waitStartMs}",
