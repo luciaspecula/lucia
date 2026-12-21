@@ -21,7 +21,7 @@ class MemoryRepository(private val memoryDir: File) {
     companion object {
         private const val TAG = "MemoryRepository"
         private const val GLOBAL_FILE = "GLOBAL.md"
-        private const val MAX_INJECT_LINES = 200
+        private const val MAX_INJECT_LINES = 120
         // memory_get full-dump (no keywords): cap at 500 lines — matches iOS
         // `maxTotalLines = 500` in AIChatViewModel+MemoryTools.swift.
         private const val MAX_DUMP_LINES = 500
@@ -31,7 +31,7 @@ class MemoryRepository(private val memoryDir: File) {
         // and align on the 60 magnitude as the line budget.
         private const val MAX_SEARCH_LINES = 60
         private const val MAX_LOOKBACK_DAYS = 30
-        private const val MAX_RECENT_FILES = 3
+        private const val MAX_RECENT_FILES = 2
 
         /**
          * [XSessionDiag] Vocabulary that suggests an injected daily log describes
