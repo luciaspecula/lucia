@@ -54,6 +54,11 @@ ImageRealPipelineTest 2, UserAskCoreTest 1 (расхождение с iOS-исх
 3. Не пушить сломанную сборку.
 4. Прод-код не менять ради теста: расхождение разбирать — чинить код или тест осознанно.
 5. Секреты не логировать; в архиве ошибок маскирование обязательно (PEM — первым правилом).
+6. **Необратимое в git — только осознанно.** Шим `/usr/local/bin/git` (`tools/git-guard.py`)
+   блокирует `push --force/-f/--force-with-lease/--delete/+refspec`, `reset --hard`,
+   `checkout --`/`.`, `restore`, `clean -f*`, `stash drop/clear`, `branch -D`,
+   `filter-branch`. Правда нужно (Денис подтвердил) — `GIT_GUARD_ALLOW=1 git …`;
+   лог попыток — `/var/minis/shared/lyusya/guard.log`.
 
 ## Грабли
 - **FGS с типом microphone из фона** (Android 14+, nubia NX721J, падения 12.12 и 13.12,
