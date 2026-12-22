@@ -177,7 +177,7 @@ object PotokDream {
     ): String = buildString {
         append("=== Поток перед сном ===\n")
         append("настроение: ")
-        append(FEEDBACK_CHANNELS.joinToString(" ") { (key, ch) ->
+        append(MOOD_CHANNELS.joinToString(" ") { (key, ch) ->
             "%s=%.2f".format(Locale.US, key, drives[ch] ?: 0.0)
         })
         append(" fatigue=%.2f".format(Locale.US, fatigue))
