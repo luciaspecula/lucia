@@ -219,7 +219,9 @@ object DreamPass {
                 trace(app, "пропуск", "нет файла памяти за $day")
                 return@withContext
             }
-            val prompt = buildPrompt(src, day)
+            val cfg = loadDreamConfig(app)
+            val heart = PotokHeart(app)
+            val prompt = buildPrompt(src, day, cfg, heart, readJournal(app, day))
             val wanted = modelId(app)
             // [T-dream-world-path] Видно в тех-логе, подставился ли блок «Внешнее».
             trace(
