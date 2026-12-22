@@ -153,7 +153,11 @@ object PotokInitiative {
         if (!isEnabled(app)) {
             // The ritual is off: no arbitrate, no delivery, no last-check stamp.
             PotokTechLog.line(app, "выключено", driveLine(heart))
-            PotokJournal.note(app, Q_SAY, topDrive(heart), limiter = "disabled", action = "nothing")
+            // [E-kalibrovka-22-12] Ветка без probe: pSay нет — p=null, сырое влечение в out.
+            PotokJournal.note(
+                app, Q_SAY, null, limiter = "disabled", action = "nothing",
+                outcome = "top=%.2f".format(Locale.US, topDrive(heart)),
+            )
             return
         }
         val now = System.currentTimeMillis()
@@ -163,7 +167,13 @@ object PotokInitiative {
             val winner = heart.arbitrate()
             if (winner == null) {
                 PotokTechLog.line(app, "пусто", drives)
-                PotokJournal.note(app, Q_SAY, topDrive(heart), action = "nothing")
+                // [E-kalibrovka-22-12] Арбитраж никого не выбрал → probe не звался,
+                // pSay нет. Раньше сюда писался topDrive, и p-калибровка путалась
+                // (topDrive ≠ pSay). Теперь p=null, сырое влечение — в out.
+                PotokJournal.note(
+                    app, Q_SAY, null, action = "nothing",
+                    outcome = "top=%.2f".format(Locale.US, topDrive(heart)),
+                )
                 return
             }
             PotokTechLog.line(app, "сработало:${winner.name}", drives)

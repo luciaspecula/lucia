@@ -272,4 +272,39 @@ class PotokHeartBehaviourTest {
         heart.nudge(PotokHeart.Channel.CURIOSITY, 0.40) // 0.70 > trip 0.58
         assertEquals(PotokHeart.Channel.CURIOSITY, heart.arbitrate())
     }
+
+    // ── калибровка 22.12: оживлённые каналы ───────────────────────────────
+
+    @Test
+    fun `anxiety rises during a long silence and cools after contact`() {
+        val now = 1_000_000L
+        heart.noteContact(nowMs = now)
+        heart.tick(nowMs = now)                    // first tick only records the time
+        heart.tick(nowMs = now + 25L * hour)       // сутки без вестей: добавка +0.5
+        assertTrue(
+            "anxiety ${drive(PotokHeart.Channel.ANXIETY)} >= trip ${heart.tripOf(PotokHeart.Channel.ANXIETY)}",
+            drive(PotokHeart.Channel.ANXIETY) >= heart.tripOf(PotokHeart.Channel.ANXIETY),
+        )
+
+        heart.noteContact(nowMs = now + 25L * hour) // Денис написал — часы тишины сброшены
+        heart.tick(nowMs = now + 27L * hour)        // 2 ч: тревога остывает (tau 1.5 ч)
+        assertTrue(
+            "after contact anxiety falls below trip",
+            drive(PotokHeart.Channel.ANXIETY) < heart.tripOf(PotokHeart.Channel.ANXIETY),
+        )
+    }
+
+    @Test
+    fun `unfinished regrows from noteFinished and its trip is now reachable`() {
+        val trip = heart.tripOf(PotokHeart.Channel.UNFINISHED)
+        assertTrue("unfinished trip $trip must be reachable from base 0.30", trip < 0.30)
+
+        heart.drives[PotokHeart.Channel.UNFINISHED] = 0.05   // noteFinished
+        heart.tick(nowMs = 1_000_000L)
+        heart.tick(nowMs = 1_000_000L + 7 * hour)            // ~6,4 ч до порога
+        assertTrue(
+            "unfinished ${drive(PotokHeart.Channel.UNFINISHED)} >= trip $trip",
+            drive(PotokHeart.Channel.UNFINISHED) >= trip,
+        )
+    }
 }

@@ -35,7 +35,12 @@ class PotokHeart(private val context: Context) {
         // should not always lose to him (05.12).
         Channel.ANXIETY to Rule(0.60, 0.42, 1.15),
         Channel.SOCIAL to Rule(0.55, 0.38, 1.00),
-        Channel.UNFINISHED to Rule(0.62, 0.40, 1.20),
+        // [E-kalibrovka-22-12] Был 0.62 при базе 0.10 — канал не срабатывал никогда
+        // (68 срабатываний за 7 дней: только curiosity/social). База 0.30, порог
+        // 0.25: после noteFinished (0.05) недоделанное растёт ~6,4 ч (tau 4 ч) до
+        // порога и мягко напоминает; остывает до release 0.20, перевзвод — после
+        // следующего noteFinished.
+        Channel.UNFINISHED to Rule(0.25, 0.20, 1.20),
     )
 
     private val fatigueVeto = 0.82
@@ -72,6 +77,9 @@ class PotokHeart(private val context: Context) {
     /** [T-lucia-potok-rearm] Highest value since the channel last fired. */
     private val peak = mutableMapOf<Channel, Double>()
 
+    /** [E-kalibrovka-22-12] When the owner last spoke; 0 = ещё не было контакта. */
+    private var lastContactAt: Long = 0L
+
     /** [T-lucia-potok-rearm] How far under the trip line a channel counts as released. */
     private val RE_ARM_GAP = 0.08
 
@@ -106,7 +114,7 @@ class PotokHeart(private val context: Context) {
         val cfg = PotokPrefs.get(context)
         val target = mapOf(
             Channel.CURIOSITY to (cfg.baseCuriosity + 0.34 * energy).coerceIn(0.0, 1.0),
-            Channel.ANXIETY to cfg.baseAnxiety,
+            Channel.ANXIETY to (cfg.baseAnxiety + silenceRise(nowMs)).coerceIn(0.0, 1.0),
             Channel.SOCIAL to cfg.baseSocial,
             Channel.UNFINISHED to cfg.baseUnfinished,
         )
@@ -135,10 +143,26 @@ class PotokHeart(private val context: Context) {
     }
 
     /** What the owner did — resets the social clock, as a real conversation would. */
-    fun noteContact() {
+    fun noteContact(nowMs: Long = System.currentTimeMillis()) {
         drives[Channel.SOCIAL] = 0.0
         armed[Channel.SOCIAL] = false // must fall below release first
+        lastContactAt = nowMs
         save()
+    }
+
+    /**
+     * [E-kalibrovka-22-12] Тревога была постоянной (0.12 при пороге 0.60) и не
+     * срабатывала никогда. Теперь она растёт с тишиной: после [ANXIETY_SILENCE_START_H]
+     * часов без контакта (noteContact) добавка линейно идёт к +0.5, и к ~24 ч
+     * цель 0.62 переходит порог 0.60. Контакт сбрасывает часы — тревога остывает
+     * сама (tauAnxiety 1.5 ч) и канал снова взводится под порогом.
+     */
+    private fun silenceRise(nowMs: Long): Double {
+        if (lastContactAt <= 0L) return 0.0
+        val hours = (nowMs - lastContactAt) / 3_600_000.0
+        if (hours <= ANXIETY_SILENCE_START_H) return 0.0
+        val span = ANXIETY_SILENCE_FULL_H - ANXIETY_SILENCE_START_H
+        return ANXIETY_SILENCE_GAIN * ((hours - ANXIETY_SILENCE_START_H) / span).coerceIn(0.0, 1.0)
     }
 
     /** [T-potok-dream] Обратное влияние сна: сдвиг влечения на delta (clamp 0..1) + save().
@@ -258,6 +282,7 @@ class PotokHeart(private val context: Context) {
             .put("unfinished", drives[Channel.UNFINISHED])
             .put("fatigue", fatigue)
             .put("lastTick", lastTickMs)
+            .put("lastContact", lastContactAt)
         prefs.edit().putString("state", obj.toString()).apply()
         savedDrives = drives.toMap()
         savedFatigue = fatigue
@@ -274,12 +299,20 @@ class PotokHeart(private val context: Context) {
             drives[Channel.UNFINISHED] = o.optDouble("unfinished", drives[Channel.UNFINISHED] ?: 0.1)
             fatigue = o.optDouble("fatigue", 0.22)
             lastTickMs = o.optLong("lastTick", 0L)
+            lastContactAt = o.optLong("lastContact", 0L)
         }
     }
 
     companion object {
         /** Prefs file shared by the model state, the settings and the initiative ritual. */
         const val PREFS = "lucia_potok"
+
+        /** [E-kalibrovka-22-12] Часов тишины до начала роста тревоги. */
+        const val ANXIETY_SILENCE_START_H = 6.0
+        /** [E-kalibrovka-22-12] К этому времени добавка достигает максимума. */
+        const val ANXIETY_SILENCE_FULL_H = 24.0
+        /** [E-kalibrovka-22-12] Добавка к базе (0.12 + 0.50 = 0.62 > порога 0.60). */
+        const val ANXIETY_SILENCE_GAIN = 0.50
 
         @Volatile
         private var instance: PotokHeart? = null
@@ -326,7 +359,7 @@ object PotokPrefs {
         val baseCuriosity: Double = 0.36,
         val baseAnxiety: Double = 0.12,
         val baseSocial: Double = 0.60,
-        val baseUnfinished: Double = 0.10,
+        val baseUnfinished: Double = 0.30,
         val baseFatigue: Double = 0.12,
         val tauCuriosity: Double = 3.0,
         val tauAnxiety: Double = 1.5,
@@ -355,7 +388,7 @@ object PotokPrefs {
             baseCuriosity = p.getFloat(KEY_BASE_CURIOSITY, 0.36f).toDouble(),
             baseAnxiety = p.getFloat(KEY_BASE_ANXIETY, 0.12f).toDouble(),
             baseSocial = p.getFloat(KEY_BASE_SOCIAL, 0.60f).toDouble(),
-            baseUnfinished = p.getFloat(KEY_BASE_UNFINISHED, 0.10f).toDouble(),
+            baseUnfinished = p.getFloat(KEY_BASE_UNFINISHED, 0.30f).toDouble(),
             baseFatigue = p.getFloat(KEY_BASE_FATIGUE, 0.12f).toDouble(),
             tauCuriosity = p.getFloat(KEY_TAU_CURIOSITY, 3.0f).toDouble(),
             tauAnxiety = p.getFloat(KEY_TAU_ANXIETY, 1.5f).toDouble(),
