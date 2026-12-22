@@ -141,6 +141,14 @@ class PotokHeart(private val context: Context) {
         save()
     }
 
+    /** [T-potok-dream] Обратное влияние сна: сдвиг влечения на delta (clamp 0..1) + save().
+     *  armed не трогаем — Шмитт-триггер сам решит, готов ли канал сработать. */
+    fun nudge(channel: Channel, delta: Double) {
+        if (delta.isNaN() || delta == 0.0) return
+        drives[channel] = ((drives[channel] ?: 0.0) + delta).coerceIn(0.0, 1.0)
+        save()
+    }
+
     fun noteFinished() {
         drives[Channel.UNFINISHED] = (drives[Channel.UNFINISHED] ?: 0.0).coerceAtMost(0.05)
         save()

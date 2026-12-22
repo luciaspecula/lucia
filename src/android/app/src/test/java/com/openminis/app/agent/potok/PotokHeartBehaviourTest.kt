@@ -246,4 +246,30 @@ class PotokHeartBehaviourTest {
         assertTrue(heart.fatigue > fresh)
         assertFalse(heart.fatigue > 1.0)
     }
+    // ── [T-potok-dream] nudge: обратное влияние сна ───────────────────────
+
+    @Test
+    fun `nudge moves a drive, clamps to 0..1 and persists to a fresh heart`() {
+        drive(PotokHeart.Channel.CURIOSITY).let { assertEquals(0.40, it, 1e-9) }
+        heart.nudge(PotokHeart.Channel.CURIOSITY, 0.16)
+        assertEquals(0.56, drive(PotokHeart.Channel.CURIOSITY), 1e-9)
+        heart.nudge(PotokHeart.Channel.SOCIAL, -5.0)
+        assertEquals(0.0, drive(PotokHeart.Channel.SOCIAL), 1e-9)
+        heart.nudge(PotokHeart.Channel.ANXIETY, 5.0)
+        assertEquals(1.0, drive(PotokHeart.Channel.ANXIETY), 1e-9)
+        heart.nudge(PotokHeart.Channel.UNFINISHED, Double.NaN)
+        assertEquals(0.10, drive(PotokHeart.Channel.UNFINISHED), 1e-9)
+
+        val fresh = PotokHeart(RuntimeEnvironment.getApplication())
+        assertEquals(0.56, fresh.drives[PotokHeart.Channel.CURIOSITY]!!, 1e-9)
+        assertEquals(0.0, fresh.drives[PotokHeart.Channel.SOCIAL]!!, 1e-9)
+    }
+
+    @Test
+    fun `after nudge a channel above its trip fires as usual`() {
+        heart.drives[PotokHeart.Channel.CURIOSITY] = 0.30
+        assertNull(heart.arbitrate())
+        heart.nudge(PotokHeart.Channel.CURIOSITY, 0.40) // 0.70 > trip 0.58
+        assertEquals(PotokHeart.Channel.CURIOSITY, heart.arbitrate())
+    }
 }

@@ -249,6 +249,11 @@ object DreamPass {
                 source = tag(nowMs),
             )
             mirrorDream(app, body, id)
+            val before = driveLine(heart)
+            val fb = applyFeedback(heart, cfg)
+            val detail = "сон записан id $id, ${body.length} символов" + fb
+            PotokTechLog.line(app, "сон", before, detail)
+            trace(app, "сон", detail)
             trace(app, "записан", "id $id, ${body.length} символов")
         } catch (e: TimeoutCancellationException) {
             onAttemptFailed(app, "таймаут ${MAX_CALL_MS / 1000}с", nowMs)
@@ -307,13 +312,69 @@ object DreamPass {
         return if (text.length > limit) "…\n" + text.takeLast(limit) else text
     }
 
-    private fun buildPrompt(src: Source, day: String): String = buildString {
+    private fun buildPrompt(
+        src: Source,
+        day: String,
+        cfg: PotokDream.Config = PotokDream.Config(),
+        heart: PotokHeart? = null,
+        journal: List<PotokDream.JournalLine> = emptyList(),
+    ): String = buildString {
         append("Сверни вчерашний день в СОН-ОБРАЗ от первого лица Люси: 3–6 строк, образы, чувства, ")
         append("без отчёта, без перечисления задач. Не упоминай память/файлы/механику. ")
         append("Выведи только текст сна, без заголовка и кавычек.\n\n")
         append("=== День за ").append(day).append(" ===\n").append(src.raw)
         if (src.essence != null) append("\n\n=== Суть последних дней ===\n").append(src.essence)
         if (src.world != null) append("\n\n=== Внешнее за ").append(day).append(" ===\n").append(src.world)
+        // [T-potok-dream] Поток перед сном: настроение, доминанта дня, несказанное.
+        if (cfg.enabled && cfg.promptBlock && heart != null) {
+            val peak = PotokDream.peakOfDay(journal)
+            val fallback = heart.drives.maxByOrNull { it.value }?.key ?: peak?.channel
+            val block = PotokDream.promptBlock(
+                drives = heart.drives,
+                fatigue = heart.fatigue,
+                peak = peak,
+                peakEnabled = cfg.peak,
+                unspoken = PotokDream.unspokenOfDay(journal),
+                unspokenEnabled = cfg.unspoken,
+                fallbackChannel = fallback,
+            )
+            append("\n\n").append(block)
+            append("\n").append(PotokDream.PROMPT_BACKGROUND_LINE)
+        }
+    }
+
+    // ---- Поток ↔ сон -----------------------------------------------------------
+
+    /** «/var/minis/.../dream-config.json» → [PotokDream.Config]; нет файла/битый → дефолт. */
+    private fun loadDreamConfig(app: Context): PotokDream.Config = runCatching {
+        val f = MinisHostPaths.resolve(app, PotokDream.CONFIG_PATH)
+        PotokDream.parseConfig(if (f.isFile) f.readText() else null)
+    }.getOrDefault(PotokDream.Config())
+
+    /** Журнал Потока за day (JSONL); нет файла/битые строки → пусто. */
+    private fun readJournal(app: Context, day: String): List<PotokDream.JournalLine> = runCatching {
+        val f = File(MinisHostPaths.resolve(app, PotokDream.JOURNAL_DIR), PotokJournal.fileName(day))
+        if (!f.isFile) emptyList() else PotokDream.parseJournal(f.readText())
+    }.getOrDefault(emptyList())
+
+    /**
+     * Обратное влияние сна: дельты из конфига (clamp по модулю maxFeedback)
+     * сдвигают влечения и сохраняются в prefs. Возвращает хвост для тех-лога:
+     * « -> feedback применён: social-0.06 curiosity+0.05» или « -> feedback: без изменений».
+     */
+    private fun applyFeedback(heart: PotokHeart, cfg: PotokDream.Config): String {
+        val deltas = PotokDream.feedbackDeltas(cfg)
+        if (deltas.isEmpty()) return " -> feedback: без изменений"
+        for ((ch, d) in deltas) heart.nudge(ch, d)
+        return " -> feedback применён: " + PotokDream.feedbackText(deltas)
+    }
+
+    /** Строка влечений в формате тех-лога Потока (как в PotokInitiative.driveLine). */
+    private fun driveLine(heart: PotokHeart): String {
+        val drives = heart.drives
+        return PotokDream.FEEDBACK_CHANNELS.joinToString(" ") { (key, ch) ->
+            "%s=%.2f".format(Locale.US, key, drives[ch] ?: 0.0)
+        } + " fatigue=%.2f".format(Locale.US, heart.fatigue)
     }
 
     // ---- Модель ---------------------------------------------------------------
