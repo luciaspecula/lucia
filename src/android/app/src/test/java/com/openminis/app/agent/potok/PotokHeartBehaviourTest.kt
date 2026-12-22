@@ -249,7 +249,7 @@ class PotokHeartBehaviourTest {
     // ── [T-potok-dream] nudge: обратное влияние сна ───────────────────────
 
     @Test
-    fun `nudge moves a drive, clamps to 0..1 and persists to a fresh heart`() {
+    fun `nudge moves a drive, clamps to zero and one and persists to a fresh heart`() {
         drive(PotokHeart.Channel.CURIOSITY).let { assertEquals(0.40, it, 1e-9) }
         heart.nudge(PotokHeart.Channel.CURIOSITY, 0.16)
         assertEquals(0.56, drive(PotokHeart.Channel.CURIOSITY), 1e-9)
