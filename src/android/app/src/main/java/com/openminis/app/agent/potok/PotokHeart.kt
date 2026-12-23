@@ -283,6 +283,14 @@ class PotokHeart(private val context: Context) {
             .put("fatigue", fatigue)
             .put("lastTick", lastTickMs)
             .put("lastContact", lastContactAt)
+        // [E-kalibrovka-23-12] armed/peak тоже на диск: раньше они жили только
+        // в памяти процесса, и каждый перезапуск приложения заново взводил все
+        // каналы — curiosity (почти всегда выше порога) стрелял сразу на старте.
+        val armedObj = JSONObject()
+        for (ch in Channel.entries) armedObj.put(ch.name, armed[ch] ?: true)
+        val peakObj = JSONObject()
+        for (ch in Channel.entries) peakObj.put(ch.name, peak[ch] ?: 0.0)
+        obj.put("armed", armedObj).put("peak", peakObj)
         prefs.edit().putString("state", obj.toString()).apply()
         savedDrives = drives.toMap()
         savedFatigue = fatigue
@@ -300,6 +308,16 @@ class PotokHeart(private val context: Context) {
             fatigue = o.optDouble("fatigue", 0.22)
             lastTickMs = o.optLong("lastTick", 0L)
             lastContactAt = o.optLong("lastContact", 0L)
+            o.optJSONObject("armed")?.let { a ->
+                for (ch in Channel.entries) {
+                    if (a.has(ch.name)) armed[ch] = a.optBoolean(ch.name, true)
+                }
+            }
+            o.optJSONObject("peak")?.let { pk ->
+                for (ch in Channel.entries) {
+                    if (pk.has(ch.name)) peak[ch] = pk.optDouble(ch.name, 0.0)
+                }
+            }
         }
     }
 

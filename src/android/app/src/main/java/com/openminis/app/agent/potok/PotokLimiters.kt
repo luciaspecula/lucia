@@ -13,7 +13,7 @@ import java.util.Locale
  * Порядок проверок (первый сработавший и решает):
  *   1. quiet_hours — тихие часы 23:30–08:00, по умолчанию.
  *   2. unanswered  — последней писала я, а Денис не ответил: жду его реплики.
- *   3. budget      — исчерпан дневной счётчик исходящих (по умолчанию 4).
+ *   3. budget      — исчерпан дневной счётчик исходящих (по умолчанию 3; калибровка 23.12).
  *   4. no_repeat   — тот же канал не чаще раза в 30 минут (короткое окно:
  *      если писали только что — не частим; дальше правило не держит).
  *
@@ -31,7 +31,8 @@ object PotokLimiters {
 
     const val QUIET_START_MIN = 23 * 60 + 30
     const val QUIET_END_MIN = 8 * 60
-    const val DAILY_BUDGET = 4
+    /** [E-kalibrovka-23-12] Было 4 — за 7 дней лимитер не сработал ни разу; 3 мягко режет болтливые дни. */
+    const val DAILY_BUDGET = 3
     const val NO_REPEAT_MS = 30L * 60_000L
 
     private const val PREFS = "lucia_potok_limiters"

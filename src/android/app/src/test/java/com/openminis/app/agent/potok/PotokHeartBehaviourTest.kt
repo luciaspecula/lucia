@@ -295,6 +295,15 @@ class PotokHeartBehaviourTest {
     }
 
     @Test
+    fun `armed and peak survive a restart so a fired channel does not fire again`() {
+        heart.drives[PotokHeart.Channel.CURIOSITY] = 0.95
+        assertEquals(PotokHeart.Channel.CURIOSITY, heart.arbitrate())
+
+        val reloaded = PotokHeart(RuntimeEnvironment.getApplication())
+        assertNull("fired channel stays disarmed after reload", reloaded.arbitrate())
+    }
+
+    @Test
     fun `unfinished regrows from noteFinished and its trip is now reachable`() {
         val trip = heart.tripOf(PotokHeart.Channel.UNFINISHED)
         assertTrue("unfinished trip $trip must be reachable from base 0.30", trip < 0.30)

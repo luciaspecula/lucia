@@ -11,7 +11,7 @@ class PotokLimitersTest {
     private fun facts(
         nowMinutes: Int = noon,
         outgoingToday: Int = 0,
-        budget: Int = 4,
+        budget: Int = PotokLimiters.DAILY_BUDGET,
         lastOutgoingAt: Long? = null,
         replied: Boolean = true,
         lastChannel: String? = null,
@@ -40,9 +40,9 @@ class PotokLimitersTest {
     }
 
     @Test
-    fun `daily budget is four outgoing by default`() {
-        assertEquals("budget", PotokLimiters.decide(facts(outgoingToday = 4)))
-        assertEquals("none", PotokLimiters.decide(facts(outgoingToday = 3)))
+    fun `daily budget is three outgoing by default`() {
+        assertEquals("budget", PotokLimiters.decide(facts(outgoingToday = 3)))
+        assertEquals("none", PotokLimiters.decide(facts(outgoingToday = 2)))
     }
 
     @Test
