@@ -620,6 +620,8 @@ fun SessionListScreen(
     onRootfsClick: () -> Unit = {},
     // [T-android-scheduled-tasks-design] Entry to the scheduled-tasks list.
     onScheduledTasksClick: () -> Unit = {},
+    /** [E-tasks-ui] Задачи Люси — трекер (tasks.json). */
+    onTasksClick: () -> Unit = {},
     /** [FEAT-261021-07] A network pill under the title: opens that Settings > Network page (a route). */
     onNetworkPageClick: (String) -> Unit = {},
     /**
@@ -1094,6 +1096,13 @@ fun SessionListScreen(
                             Icon(
                                 Icons.Outlined.Schedule,
                                 contentDescription = stringResource(R.string.sessionlist_scheduled_tasks),
+                            )
+                        }
+                        // [E-tasks-ui] Задачи Люси (трекер) — слева от шедулера.
+                        IconButton(onClick = onTasksClick) {
+                            Icon(
+                                Icons.Outlined.ChecklistRtl,
+                                contentDescription = stringResource(R.string.sessionlist_tasks),
                             )
                         }
                         // Shell menu (matching iOS trailing shell button: Terminal, Rootfs, Browser)

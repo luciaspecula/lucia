@@ -2163,6 +2163,10 @@
     <!-- [T-android-scheduled-tasks-design] Scheduled tasks UI -->
     <string name="ok">OK</string>
     <string name="sessionlist_scheduled_tasks">Scheduled tasks</string>
+    <string name="sessionlist_tasks">Tasks</string>
+    <string name="tasks_title">Tasks</string>
+    <string name="tasks_empty">No active tasks</string>
+    <string name="tasks_done_count">Done: %1$d</string>
     <string name="scheduled_tasks_title">Scheduled Tasks</string>
     <string name="scheduled_tasks_show_home_badge">Show count badge on Home</string>
     <string name="scheduled_tasks_empty">No scheduled tasks yet. Tap + to schedule a prompt that runs automatically at a chosen time.</string>

@@ -1837,6 +1837,10 @@
     <string name="shortcut_camera_chat_long">Чат с камерой</string>
     <string name="ok">ОК</string>
     <string name="sessionlist_scheduled_tasks">Запланированные задачи</string>
+    <string name="sessionlist_tasks">Задачи</string>
+    <string name="tasks_title">Задачи</string>
+    <string name="tasks_empty">Активных задач нет</string>
+    <string name="tasks_done_count">Сделано: %1$d</string>
     <string name="scheduled_tasks_title">Запланированные задачи</string>
     <string name="scheduled_tasks_show_home_badge">Показывать счётчик на главном экране</string>
     <string name="scheduled_tasks_empty">Запланированных задач пока нет. Нажмите +, чтобы запланировать запрос, который будет автоматически выполняться в выбранное время.</string>
