@@ -661,6 +661,12 @@ class AgentForegroundService : Service() {
                     extendWakeLock()
                 }
                 runCatching { heart.tick() }
+                // [E-potok-events] Событийный вход: inbox.jsonl → сдвиги влечений → check.
+                runCatching {
+                    com.openminis.app.agent.potok.PotokInitiative.consumeEvents(
+                        this@AgentForegroundService, heart,
+                    )
+                }
                 // [T-lucia-potok-techlog] Initiative check lives here now, not
                 // in a 30-min scheduled chat (54eb71a9, deleted): the trace of
                 // every check goes to the daily tech log, and only a fired

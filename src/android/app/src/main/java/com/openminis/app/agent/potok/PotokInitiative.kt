@@ -1,11 +1,13 @@
 package com.openminis.app.agent.potok
 
 import android.content.Context
+import com.openminis.app.util.MinisHostPaths
 import com.openminis.app.scheduled.ScheduledRepeatMode
 import com.openminis.app.scheduled.ScheduledTargetMode
 import com.openminis.app.scheduled.ScheduledTask
 import com.openminis.app.scheduled.ScheduledTaskManager
 import com.openminis.app.scheduled.ScheduledTriggerKind
+import java.io.File
 import java.util.Calendar
 import java.util.Locale
 
@@ -214,6 +216,29 @@ object PotokInitiative {
             PotokTechLog.line(app, "ошибка", drives, t.javaClass.simpleName + ": " + (t.message ?: ""))
             PotokJournal.note(app, Q_SAY, null, action = "nothing", outcome = "error")
         }
+    }
+
+    /**
+     * [E-potok-events] Событийный вход: читает `potok/events/inbox.jsonl`,
+     * двигает влечения по таблице [PotokEvents.EFFECTS], пишет тех-лог и сразу
+     * зовёт [check] — «сказать или промолчать» решают арбитраж и лимитеры.
+     * Обработанный файл очищается (пустой файл = событий нет).
+     * Возвращает число обработанных событий.
+     */
+    suspend fun consumeEvents(app: Context, heart: PotokHeart): Int {
+        val file = File(MinisHostPaths.resolve(app.applicationContext, PotokEvents.DIR), PotokEvents.INBOX)
+        if (!file.isFile) return 0
+        val text = runCatching { file.readText() }.getOrNull() ?: return 0
+        if (text.isBlank()) return 0
+        val events = PotokEvents.parse(text)
+        runCatching { file.writeText("") }
+        if (events.isEmpty()) return 0
+        for (e in events) {
+            for (eff in PotokEvents.effectsOf(e)) heart.nudge(eff.channel, eff.delta)
+            PotokTechLog.line(app, "событие", driveLine(heart), PotokEvents.techLine(e))
+        }
+        check(app, heart)
+        return events.size
     }
 
     /** Raw model values, no snapshot(): snapshot() re-ticks and would recurse. */
