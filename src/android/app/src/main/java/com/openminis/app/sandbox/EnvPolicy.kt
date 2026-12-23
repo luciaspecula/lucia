@@ -32,4 +32,36 @@ object EnvPolicy {
         if (!subagent) return env
         return env.filterKeys { it in SUBAGENT_ALLOWED }
     }
+
+    // ---- фидбек субагента: «мне не хватает X» ---------------------------------
+
+    private val VAR_REF = Regex("""\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?""")
+
+    /** Имена переменных, на которые ссылается команда: $X, ${X}. */
+    fun referencedNames(command: String): Set<String> =
+        VAR_REF.findAll(command).map { it.groupValues[1] }.toSet()
+
+    /**
+     * Скрытые политикой переменные, на которые ссылается команда субагента:
+     * они есть в env, но не в [SUBAGENT_ALLOWED]. Для главного агента — пусто.
+     */
+    fun hiddenRefs(command: String, env: Map<String, String>, subagent: Boolean): List<String> {
+        if (!subagent) return emptyList()
+        return referencedNames(command).filter { it in env && it !in SUBAGENT_ALLOWED }.sorted()
+    }
+
+    /** Файл-запрос субагента (shared, read only для него — пишет echo). */
+    const val REQUESTS_FILE = "/var/minis/shared/lyusya/pilot/subagent-requests.jsonl"
+
+    /**
+     * Подсказка субагенту, если команда просит скрытую переменную: что скрыто
+     * и как оставить запрос (одна строка JSON в [REQUESTS_FILE]).
+     */
+    fun hiddenRefsNote(names: List<String>): String =
+        "<system-reminder>Эта сессия — субагент: env-переменные " +
+            names.joinToString(", ") + " скрыты политикой (субагенту видны только " +
+            SUBAGENT_ALLOWED.joinToString(", ") + "). Если без них нельзя продолжить — " +
+            "запиши запрос одной строкой: " +
+            "echo '{\"need\":\"<ИМЯ>\",\"why\":\"зачем\"}' >> " + REQUESTS_FILE +
+            " и упомяни это в отчёте.</system-reminder>"
 }

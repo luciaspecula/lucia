@@ -44,4 +44,27 @@ class EnvPolicyTest {
         val got = EnvPolicy.forSession(mapOf("OPENCODE_GO_KEY" to "x", "PATH" to "/bin"), subagent = true)
         assertTrue(got.isEmpty())
     }
+
+    @Test
+    fun `referenced var names are extracted from a command`() {
+        assertEquals(
+            setOf("OPENCODE_GO_KEY", "FOO"),
+            EnvPolicy.referencedNames("echo \$OPENCODE_GO_KEY \${FOO} \$? \$1"),
+        )
+    }
+
+    @Test
+    fun `hidden refs lists only blocked names and only for a subagent`() {
+        val cmd = "curl -H \"Authorization: Bearer \$OPENCODE_GO_KEY\" && sshpass -p \"\$MAC_SSH_PASSWORD\" ssh x"
+        assertEquals(listOf("OPENCODE_GO_KEY"), EnvPolicy.hiddenRefs(cmd, env, subagent = true))
+        assertTrue(EnvPolicy.hiddenRefs(cmd, env, subagent = false).isEmpty())
+    }
+
+    @Test
+    fun `hidden refs note names the var and the requests file`() {
+        val n = EnvPolicy.hiddenRefsNote(listOf("OPENCODE_GO_KEY"))
+        assertTrue(n.contains("OPENCODE_GO_KEY"))
+        assertTrue(n.contains("subagent-requests.jsonl"))
+        assertTrue(n.contains("system-reminder"))
+    }
 }

@@ -15871,10 +15871,21 @@ class ChatViewModel(
             // contain a secret that escaped masking. The user-visible streamed
             // content (toolBlocks above) is intentionally left unmasked.
             val finalOutput = withExit
-            val (redactedOut, redactHits) = com.openminis.app.data.EnvVarRedactor.redactIfEnabled(finalOutput)
+            val (redactedRaw, redactHits) = com.openminis.app.data.EnvVarRedactor.redactIfEnabled(finalOutput)
             if (redactHits > 0) {
                 android.util.Log.i("EnvVarRedact", "shell_execute: masked $redactHits env-var value(s) in tool result")
             }
+            // [E-credential-separation-feedback] субагент сослался на скрытую env-переменную —
+            // сказать, что она скрыта политикой, и как оставить запрос (subagent-requests.jsonl).
+            val hiddenNote = if (isSubagentSession) {
+                val allEnv = runCatching {
+                    com.openminis.app.data.repository.EnvVarRepository(context.applicationContext).allAsDict()
+                }.getOrDefault(emptyMap())
+                com.openminis.app.sandbox.EnvPolicy.hiddenRefs(originalCommand, allEnv, true)
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { com.openminis.app.sandbox.EnvPolicy.hiddenRefsNote(it) }
+            } else null
+            val redactedOut = if (hiddenNote != null) "$redactedRaw\n\n$hiddenNote" else redactedRaw
 
             // [T-bash-on-demand] M5 self-heal: bash disappeared (user apk del'd)
             // → re-probe next time.
