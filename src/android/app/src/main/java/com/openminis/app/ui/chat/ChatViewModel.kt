@@ -15731,6 +15731,11 @@ class ChatViewModel(
             // fresh value after the Stop and run). The check right after closes
             // the gap since the countdown's last check.
             val stopEpoch = ExecutionCoordinator.stopEpoch(dispatchSessionId)
+            // [E-credential-separation] субагентская сессия (у неё есть родитель) —
+            // env для неё фильтруется белым списком (EnvPolicy.SUBAGENT_ALLOWED).
+            val isSubagentSession = runCatching {
+                chatRepository.getSession(dispatchSessionId)?.parentSessionId != null
+            }.getOrDefault(false)
             if (foregroundTools.isInterrupted(toolId)) {
                 return stoppedBeforeStart(toolBlocks, toolId, toolTitle, "before it started")
             }
@@ -15753,7 +15758,7 @@ class ChatViewModel(
             var bashScript: String? = null   // set when we bash-wrapped; enables M5 self-heal retry
             if (bashism.needsBash) {
                 val executor = OnDemandBash.Executor { c, t ->
-                    ExecutionCoordinator.execute(sessionId = dispatchSessionId, command = c, timeout = t, fsSessionId = fsSessionId, stopEpoch = stopEpoch).exitCode
+                    ExecutionCoordinator.execute(sessionId = dispatchSessionId, command = c, timeout = t, fsSessionId = fsSessionId, stopEpoch = stopEpoch, subagent = isSubagentSession).exitCode
                 }
                 when (val outcome = OnDemandBash.ensureBash(context, executor)) {
                     is OnDemandBash.Outcome.Available -> {
@@ -15782,6 +15787,7 @@ class ChatViewModel(
                 sessionId = dispatchSessionId,
                 stopEpoch = stopEpoch,
                 fsSessionId = fsSessionId,
+                subagent = isSubagentSession,
                 command = command,
                 timeout = timeoutSec * 1000L,
                 lineCallback = lc@{ rawLine ->
@@ -15834,13 +15840,13 @@ class ChatViewModel(
                     result.exitCode == (BASH_MISSING_SENTINEL shl 8)) && bashScript != null) {
                 OnDemandBash.markDisappeared()
                 val executor = OnDemandBash.Executor { c, t ->
-                    ExecutionCoordinator.execute(sessionId = dispatchSessionId, command = c, timeout = t, fsSessionId = fsSessionId, stopEpoch = stopEpoch).exitCode
+                    ExecutionCoordinator.execute(sessionId = dispatchSessionId, command = c, timeout = t, fsSessionId = fsSessionId, stopEpoch = stopEpoch, subagent = isSubagentSession).exitCode
                 }
                 val healed = OnDemandBash.ensureBash(context, executor)
                 command = if (healed is OnDemandBash.Outcome.Available) wrapForBash(bashScript!!) else bashScript!!
                 result = ExecutionCoordinator.execute(
                     sessionId = dispatchSessionId, command = command, timeout = timeoutSec * 1000L, fsSessionId = fsSessionId,
-                    stopEpoch = stopEpoch)
+                    stopEpoch = stopEpoch, subagent = isSubagentSession)
             }
 
             // Also scrub markers from the aggregated one-shot output and

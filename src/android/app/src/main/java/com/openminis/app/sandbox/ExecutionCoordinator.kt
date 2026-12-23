@@ -72,10 +72,12 @@ object ExecutionCoordinator {
         fsSessionId: String?,
         stopEpoch: Long,
         spawned: java.util.concurrent.atomic.AtomicBoolean,
+        subagent: Boolean = false,
     ): CommandResult {
         val startTime = System.currentTimeMillis()
         val bindMounts = buildSessionBindMounts(fsSessionId ?: sessionId)
-        val envVars = envVarRepository?.allAsDict() ?: emptyMap()
+        // [E-credential-separation] субагент видит только белый список env
+        val envVars = EnvPolicy.forSession(envVarRepository?.allAsDict() ?: emptyMap(), subagent)
 
         suspend fun attempt(noSeccomp: Boolean): Pair<String, Int> {
             val shell = FreshProcessShell(
@@ -252,6 +254,8 @@ object ExecutionCoordinator {
          * Null = taken here.
          */
         stopEpoch: Long? = null,
+        /** [E-credential-separation] Субагентская сессия: env фильтруется (EnvPolicy). */
+        subagent: Boolean = false,
     ): CommandResult {
         val epoch = stopEpoch ?: stopEpoch(sessionId)
         if (stoppedSince(sessionId, epoch)) return notStarted(sessionId, "before it was queued")
@@ -345,10 +349,10 @@ object ExecutionCoordinator {
                         if (stoppedSince(sessionId, epoch)) {
                             CommandResult(output = NOT_STARTED_OUTPUT, exitCode = FreshProcessShell.CANCELLED_EXIT, durationMs = 0L)
                         } else if (executionStrategy == ShellExecutionStrategy.FRESH_PROCESS) {
-                            executeFresh(sessionId, command, timeout, lineCallback, fsSessionId, epoch, spawned)
+                            executeFresh(sessionId, command, timeout, lineCallback, fsSessionId, epoch, spawned, subagent)
                         } else {
                             spawned.set(true)
-                            executeWarm(sessionId, command, timeout, lineCallback, fsSessionId)
+                            executeWarm(sessionId, command, timeout, lineCallback, fsSessionId, subagent)
                         }
                     }
                 }
@@ -423,6 +427,7 @@ object ExecutionCoordinator {
         timeout: Long,
         lineCallback: ((String) -> Unit)?,
         fsSessionId: String?,
+        subagent: Boolean = false,
     ): CommandResult {
         val lease = acquireShellLease(sessionId, fsSessionId ?: sessionId)
 
@@ -451,7 +456,8 @@ object ExecutionCoordinator {
             // command. Before that, a cold-start shell death between here and
             // executeCommand silently dropped the whole environment and the
             // user's first tool call ran bare.
-            val envVars = envVarRepository?.allAsDict() ?: emptyMap()
+            // [E-credential-separation] субагент видит только белый список env
+            val envVars = EnvPolicy.forSession(envVarRepository?.allAsDict() ?: emptyMap(), subagent)
             val previousKeys = lastInjectedKeys[lease.key] ?: emptySet()
             if (envVars.isNotEmpty() || previousKeys.isNotEmpty()) {
                 shell.applyEnvironment(envVars, previousKeys = previousKeys)
