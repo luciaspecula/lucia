@@ -1,6 +1,7 @@
 package com.openminis.app.agent.potok
 
 import com.openminis.app.agent.potok.PotokHeart.Channel
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -47,6 +48,24 @@ object PotokDream {
         "anxiety" to 0.0,
     )
 
+    /** [E-dream-unconscious] настройки личного бессознательного (остатки). */
+    data class UnconsciousCfg(
+        val enabled: Boolean = true,
+        val dir: String = PotokUnconscious.DIR,
+        /** Сколько остатков берём в сон: [min, max]. */
+        val pull: List<Int> = listOf(1, 3),
+        val decayPerDay: Double = PotokUnconscious.DECAY_PER_DAY,
+        val minWeight: Double = PotokUnconscious.MIN_WEIGHT,
+    )
+
+    /** [E-dream-collective] настройки коллективного слоя (архетипы/мотивы). */
+    data class CollectiveCfg(
+        val enabled: Boolean = true,
+        val dir: String = PotokCollective.DIR,
+        val maxPull: Int = 1,
+        val linkThreshold: Double = PotokCollective.THRESHOLD,
+    )
+
     data class Config(
         val enabled: Boolean = true,
         val promptBlock: Boolean = true,
@@ -55,6 +74,9 @@ object PotokDream {
         val feedbackEnabled: Boolean = true,
         val feedback: Map<String, Double> = DEFAULT_FEEDBACK,
         val maxFeedback: Double = 0.15,
+        val sourceMasking: Boolean = true,
+        val unconscious: UnconsciousCfg = UnconsciousCfg(),
+        val collective: CollectiveCfg = CollectiveCfg(),
     )
 
     /** Строка журнала Потока (см. [PotokJournal.Entry]). */
@@ -89,6 +111,28 @@ object PotokDream {
                     }
                 }
             }
+            val un = o.optJSONObject("unconscious")
+            val unCfg = def.unconscious.let { d ->
+                if (un == null) d else d.copy(
+                    enabled = un.optBoolean("enabled", d.enabled),
+                    dir = un.optString("dir", d.dir).ifBlank { d.dir },
+                    pull = intList(un.optJSONArray("pull"), d.pull),
+                    decayPerDay = un.optDouble("decayPerDay", d.decayPerDay)
+                        .let { if (it.isNaN()) d.decayPerDay else it },
+                    minWeight = un.optDouble("minWeight", d.minWeight)
+                        .let { if (it.isNaN()) d.minWeight else it },
+                )
+            }
+            val co = o.optJSONObject("collective")
+            val coCfg = def.collective.let { d ->
+                if (co == null) d else d.copy(
+                    enabled = co.optBoolean("enabled", d.enabled),
+                    dir = co.optString("dir", d.dir).ifBlank { d.dir },
+                    maxPull = co.optInt("maxPull", d.maxPull),
+                    linkThreshold = co.optDouble("linkThreshold", d.linkThreshold)
+                        .let { if (it.isNaN()) d.linkThreshold else it },
+                )
+            }
             def.copy(
                 enabled = o.optBoolean("enabled", def.enabled),
                 promptBlock = o.optBoolean("promptBlock", def.promptBlock),
@@ -99,8 +143,24 @@ object PotokDream {
                 maxFeedback = o.optDouble("maxFeedback", def.maxFeedback).let {
                     if (it.isNaN()) def.maxFeedback else kotlin.math.abs(it)
                 },
+                sourceMasking = o.optBoolean("sourceMasking", def.sourceMasking),
+                unconscious = unCfg,
+                collective = coCfg,
             )
         }.getOrDefault(def)
+    }
+
+    /** [1,3] из JSON-массива; мусор/пусто → дефолт; min ≤ max, не меньше 1. */
+    private fun intList(arr: JSONArray?, def: List<Int>): List<Int> {
+        if (arr == null || arr.length() == 0) return def
+        val nums = (0 until arr.length()).mapNotNull { i ->
+            val v = arr.optInt(i, -1)
+            if (v >= 0) v else null
+        }
+        if (nums.isEmpty()) return def
+        val lo = nums.first().coerceAtLeast(1)
+        val hi = nums.getOrElse(1) { lo }.coerceAtLeast(lo)
+        return listOf(lo, hi)
     }
 
     // ---- Журнал ---------------------------------------------------------------

@@ -221,7 +221,8 @@ object DreamPass {
             }
             val cfg = loadDreamConfig(app)
             val heart = PotokHeart(app)
-            val prompt = buildPrompt(src, day, cfg, heart, readJournal(app, day))
+            val night = prepareNight(app, cfg, day)
+            val prompt = buildPrompt(src, day, cfg, heart, readJournal(app, day), night)
             val wanted = modelId(app)
             // [T-dream-world-path] Видно в тех-логе, подставился ли блок «Внешнее».
             trace(
@@ -256,6 +257,7 @@ object DreamPass {
             val detail = "сон записан id $id, ${body.length} символов" + fb
             PotokTechLog.line(app, "сон", before, detail)
             trace(app, "сон", detail)
+            finishNight(app, night, day)?.let { comp -> trace(app, "состав", comp) }
             trace(app, "записан", "id $id, ${body.length} символов")
         } catch (e: TimeoutCancellationException) {
             onAttemptFailed(app, "таймаут ${MAX_CALL_MS / 1000}с", nowMs)
@@ -320,6 +322,7 @@ object DreamPass {
         cfg: PotokDream.Config = PotokDream.Config(),
         heart: PotokHeart? = null,
         journal: List<PotokDream.JournalLine> = emptyList(),
+        night: Night = Night(),
     ): String = buildString {
         append("Сверни вчерашний день в СОН-ОБРАЗ от первого лица Люси: 3–6 строк, образы, чувства, ")
         append("без отчёта, без перечисления задач. Не упоминай память/файлы/механику. ")
@@ -342,6 +345,18 @@ object DreamPass {
             )
             append("\n\n").append(block)
             append("\n").append(PotokDream.PROMPT_BACKGROUND_LINE)
+        }
+        // [E-dream-unconscious] личные остатки + форма коллективного (если связана).
+        if (night.residuals.isNotEmpty()) {
+            append("\n\n=== Бессознательное ===\n")
+            append("Остатки дня — сырые, не пересказывать: сгущение (два разных остатка в один образ), ")
+            append("смещение (чувство одного — на предмет другого). Источник в тексте сна не подписывай, ")
+            append("слов «бессознательное», «архетип», «мотив» не произноси.\n")
+            for (r in night.residuals) append("- ").append(r.text).append('\n')
+            val form = night.collective
+            if (form != null) {
+                append("Форма этой ночи (задаёт сюжет, имени не называй): «").append(form.image).append("»\n")
+            }
         }
     }
 
@@ -455,6 +470,96 @@ object DreamPass {
             f.writeText("# Сон $day\n\n$stamp · id $id · ${body.length} знаков\n\n$body\n")
         }
     }
+
+    // ---- Бессознательное: остатки + коллективное (архитектура §9–11) ---------
+
+    /** Что этой ночью взято из бессознательного: остатки, форма, связь. */
+    data class Night(
+        val residuals: List<PotokUnconscious.Residual> = emptyList(),
+        val collective: PotokCollective.Item? = null,
+        val link: Double = 0.0,
+        val pool: PotokUnconscious.Pool? = null,
+        val dir: String? = null,
+    )
+
+    /**
+     * Подготовить ночь: прочитать дневные остатки в пул, применить забывание и
+     * авто-pin, выбрать 1–3 остатка (∝ вес × |valence|) и — только если связь по
+     * тегам ≥ порога — одну форму из коллективного.
+     */
+    private fun prepareNight(app: Context, cfg: PotokDream.Config, day: String): Night {
+        if (!cfg.enabled || !cfg.unconscious.enabled) return Night()
+        return runCatching {
+            val uc = cfg.unconscious
+            val dir = MinisHostPaths.resolve(app, uc.dir)
+            val poolFile = File(dir, PotokUnconscious.POOL_FILE)
+            val pool = PotokUnconscious.parsePool(if (poolFile.isFile) poolFile.readText() else null)
+            val days = dir.listFiles { f -> f.isFile && DATE_RE.matches(f.nameWithoutExtension) }
+                ?.sortedBy { it.name }
+                ?.associate { it.nameWithoutExtension to it.readText() }
+                ?: emptyMap()
+            PotokUnconscious.ingest(pool, days, day)
+            PotokUnconscious.decay(pool, day)
+            PotokUnconscious.autoPin(pool, day)
+            val pullMax = uc.pull.getOrElse(1) { 3 }.coerceAtLeast(1)
+            val picked = PotokUnconscious.select(pool, day, max = pullMax)
+            var form: PotokCollective.Item? = null
+            var link = 0.0
+            if (cfg.collective.enabled && cfg.collective.maxPull > 0 && picked.isNotEmpty()) {
+                val items = loadCollective(app, cfg.collective.dir)
+                for (r in picked) {
+                    val b = PotokCollective.best(r, items, cfg.collective.linkThreshold) ?: continue
+                    if (b.second > link) {
+                        link = b.second
+                        form = b.first
+                    }
+                }
+            }
+            dir.mkdirs()
+            poolFile.writeText(PotokUnconscious.poolJson(pool))
+            Night(picked, form, link, pool, uc.dir)
+        }.getOrElse {
+            trace(app, "бессознательное", "ошибка: " + describe(it))
+            Night()
+        }
+    }
+
+    /**
+     * После сна: реафирмация выбранных остатков (вес +0.5, лестница
+     * 1→3→7→14→30), запись пула. Возвращает строку состава для dream-tech:
+     * id остатка, вес до/после, следующий интервал, id мотива, мера связи —
+     * без текста остатков и сна.
+     */
+    private fun finishNight(app: Context, night: Night, day: String): String? {
+        val pool = night.pool ?: return null
+        if (night.residuals.isEmpty()) return null
+        val parts = mutableListOf<String>()
+        for (r in night.residuals) {
+            val before = r.weight
+            PotokUnconscious.reaffirm(r, day)
+            parts.add(PotokUnconscious.techLine(r.id, before, r.weight, PotokUnconscious.nextInterval(r)))
+        }
+        parts.add(
+            night.collective?.let { "мотив ${it.id} связь %.2f".format(Locale.US, night.link) }
+                ?: "мотива нет",
+        )
+        runCatching {
+            val dir = MinisHostPaths.resolve(app, night.dir ?: PotokUnconscious.DIR)
+            File(dir, PotokUnconscious.POOL_FILE).writeText(PotokUnconscious.poolJson(pool))
+        }
+        return parts.joinToString("; ")
+    }
+
+    /** Библиотека коллективного: 12 архетипов + 20 мотивов (файлы рядом). */
+    private fun loadCollective(app: Context, dir: String): List<PotokCollective.Item> = runCatching {
+        val d = MinisHostPaths.resolve(app, dir)
+        val out = mutableListOf<PotokCollective.Item>()
+        val arch = File(d, PotokCollective.ARCHETYPES_FILE)
+        if (arch.isFile) out.addAll(PotokCollective.parse(arch.readText(), PotokCollective.ARCHETYPE))
+        val mot = File(d, PotokCollective.MOTIVES_FILE)
+        if (mot.isFile) out.addAll(PotokCollective.parse(mot.readText(), PotokCollective.MOTIVE))
+        out
+    }.getOrDefault(emptyList())
 
     /** Одна строка в тех-лог Потока (AppLogger + файл). Текст сна сюда не попадает. */
     private fun trace(app: Context, event: String, detail: String?) {
