@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -612,6 +613,19 @@ class AgentForegroundService : Service() {
     // time-based (dtHours), so event-driven ticks stay accurate; a catch-up tick
     // on the busy→idle edge settles elapsed time. Idle = no wake lock, no ticker;
     // the process stays alive for presence and is woken by alarms/WorkManager.
+    /**
+     * [E-hvosty-potoka] energy 0..1: заряд батареи (на зарядке — 1.0).
+     * Раньше tick() всегда получал 0.5 — «энергия» была фиктивной.
+     */
+    private fun batteryEnergy(): Double = runCatching {
+        val bm = getSystemService(BatteryManager::class.java)
+        if (bm == null) 0.5
+        else if (bm.isCharging) 1.0
+        else bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).let { pct ->
+            if (pct in 0..100) pct / 100.0 else 0.5
+        }
+    }.getOrDefault(0.5)
+
     private fun startSessionPowerObserver() {
         sessionPowerJob?.cancel()
         sessionPowerJob = potokScope.launch {
@@ -621,7 +635,7 @@ class AgentForegroundService : Service() {
                     potokJob?.cancel()
                     runCatching {
                         val heart = com.openminis.app.agent.potok.PotokHeart.get(this@AgentForegroundService)
-                        heart.tick()
+                        heart.tick(energy = batteryEnergy())
                         // [T-lucia-potok-techlog] Catch-up edge: drives just
                         // settled elapsed idle time — one last initiative
                         // check before the ticker sleeps (gated by due()).
@@ -660,7 +674,7 @@ class AgentForegroundService : Service() {
                     // of a session that runs for hours.
                     extendWakeLock()
                 }
-                runCatching { heart.tick() }
+                runCatching { heart.tick(energy = batteryEnergy()) }
                 // [E-potok-events] Событийный вход: inbox.jsonl → сдвиги влечений → check.
                 runCatching {
                     com.openminis.app.agent.potok.PotokInitiative.consumeEvents(

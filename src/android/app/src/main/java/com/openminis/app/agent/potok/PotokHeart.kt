@@ -29,28 +29,35 @@ class PotokHeart(private val context: Context) {
     /** Trigger (fire), release (arm again), weight (how loud it outranks others). */
     private data class Rule(val trip: Double, val release: Double, val weight: Double)
 
-    private val rules = mapOf(
-        Channel.CURIOSITY to Rule(0.58, 0.44, 1.45),
-        // Curiosity outranks social on purpose: the owner asked that the world
-        // should not always lose to him (05.12).
-        Channel.ANXIETY to Rule(0.60, 0.42, 1.15),
-        Channel.SOCIAL to Rule(0.55, 0.38, 1.00),
-        // [E-kalibrovka-22-12] Был 0.62 при базе 0.10 — канал не срабатывал никогда
-        // (68 срабатываний за 7 дней: только curiosity/social). База 0.30, порог
-        // 0.25: после noteFinished (0.05) недоделанное растёт ~6,4 ч (tau 4 ч) до
-        // порога и мягко напоминает; остывает до release 0.20, перевзвод — после
-        // следующего noteFinished.
-        Channel.UNFINISHED to Rule(0.25, 0.20, 1.20),
-    )
+    /**
+     * [E-hvosty-potoka] Пороги (trip/release) — теперь данные из [PotokPrefs.Config],
+     * а не константы в коде: «поднять дефолты» = настройка, не пересборка.
+     * Веса (weight) остаются в коде.
+     */
+    private fun rules(): Map<Channel, Rule> {
+        val c = PotokPrefs.get(context)
+        return mapOf(
+            Channel.CURIOSITY to Rule(c.tripCuriosity, c.releaseCuriosity, 1.45),
+            // Curiosity outranks social on purpose: the owner asked that the world
+            // should not always lose to him (05.12).
+            Channel.ANXIETY to Rule(c.tripAnxiety, c.releaseAnxiety, 1.15),
+            Channel.SOCIAL to Rule(c.tripSocial, c.releaseSocial, 1.00),
+            // [E-kalibrovka-22-12] Был 0.62 при базе 0.10 — канал не срабатывал
+            // никогда. База 0.30, порог 0.25: после noteFinished (0.05) недоделанное
+            // растёт ~6,4 ч (tau 4 ч) до порога и мягко напоминает; остывает до
+            // release 0.20, перевзвод — после следующего noteFinished.
+            Channel.UNFINISHED to Rule(c.tripUnfinished, c.releaseUnfinished, 1.20),
+        )
+    }
 
     private val fatigueVeto = 0.82
 
     /** [T-potok-screen-thresholds] Порог срабатывания — читается экраном настроек,
      *  чтобы под слайдером было видно, где «включится». Логику не меняет. */
-    fun tripOf(channel: Channel): Double = rules[channel]?.trip ?: 1.0
+    fun tripOf(channel: Channel): Double = rules()[channel]?.trip ?: 1.0
 
     /** Порог перевзвода канала (ниже него канал снова готов сработать). */
-    fun releaseOf(channel: Channel): Double = rules[channel]?.release ?: 0.0
+    fun releaseOf(channel: Channel): Double = rules()[channel]?.release ?: 0.0
 
     /** Уровень усталости, при котором канал не срабатывает вовсе. */
     val fatigueVetoLevel: Double get() = fatigueVeto
@@ -65,6 +72,10 @@ class PotokHeart(private val context: Context) {
         Channel.UNFINISHED to 0.10,
     )
     var fatigue: Double = 0.22
+        private set
+
+    /** [E-hvosty-potoka] Последняя энергия (0..1) от сервиса; по умолчанию 0.5. */
+    var lastEnergy: Double = 0.5
         private set
 
     private val armed = mutableMapOf(
@@ -97,7 +108,8 @@ class PotokHeart(private val context: Context) {
      * Advances the model. Called by the service on a slow timer (a minute is
      * plenty: the time constants are hours, not seconds).
      */
-    fun tick(nowMs: Long = System.currentTimeMillis(), energy: Double = 0.5, groggy: Boolean = false) {
+    fun tick(nowMs: Long = System.currentTimeMillis(), energy: Double = lastEnergy, groggy: Boolean = false) {
+        lastEnergy = energy.coerceIn(0.0, 1.0)
         if (lastTickMs == 0L) {
             lastTickMs = nowMs
             return
@@ -194,7 +206,7 @@ class PotokHeart(private val context: Context) {
         if (fatigue >= fatigueVeto) return null
         var best: Channel? = null
         var bestScore = 0.0
-        for ((channel, rule) in rules) {
+        for ((channel, rule) in rules()) {
             val value = drives[channel] ?: 0.0
             // [T-lucia-potok-rearm] Re-arm two ways, both gated by being under
             // the trip line (otherwise a channel that just fired would re-arm
@@ -365,6 +377,14 @@ object PotokPrefs {
     const val KEY_TAU_SOCIAL = "cfg_tau_social"
     const val KEY_TAU_UNFINISHED = "cfg_tau_unfinished"
     const val KEY_TAU_FATIGUE = "cfg_tau_fatigue"
+    const val KEY_TRIP_CURIOSITY = "cfg_trip_curiosity"
+    const val KEY_RELEASE_CURIOSITY = "cfg_release_curiosity"
+    const val KEY_TRIP_ANXIETY = "cfg_trip_anxiety"
+    const val KEY_RELEASE_ANXIETY = "cfg_release_anxiety"
+    const val KEY_TRIP_SOCIAL = "cfg_trip_social"
+    const val KEY_RELEASE_SOCIAL = "cfg_release_social"
+    const val KEY_TRIP_UNFINISHED = "cfg_trip_unfinished"
+    const val KEY_RELEASE_UNFINISHED = "cfg_release_unfinished"
 
     /** Base levels: 0..1; curiosity and fatigue leave room for their added terms. */
     const val MAX_BASE_CURIOSITY = 0.66   // + 0.34 * energy
@@ -385,6 +405,15 @@ object PotokPrefs {
         val tauUnfinished: Double = 4.0,
         /** 0 = fatigue follows its target at once (the original behaviour). */
         val tauFatigue: Double = 0.0,
+        // [E-hvosty-potoka] Пороги каналов — данные (были константами в rules).
+        val tripCuriosity: Double = 0.58,
+        val releaseCuriosity: Double = 0.44,
+        val tripAnxiety: Double = 0.60,
+        val releaseAnxiety: Double = 0.42,
+        val tripSocial: Double = 0.55,
+        val releaseSocial: Double = 0.38,
+        val tripUnfinished: Double = 0.25,
+        val releaseUnfinished: Double = 0.20,
     ) {
         fun isDefault(): Boolean = this == Config()
     }
@@ -413,6 +442,14 @@ object PotokPrefs {
             tauSocial = p.getFloat(KEY_TAU_SOCIAL, 6.0f).toDouble(),
             tauUnfinished = p.getFloat(KEY_TAU_UNFINISHED, 4.0f).toDouble(),
             tauFatigue = p.getFloat(KEY_TAU_FATIGUE, 0f).toDouble(),
+            tripCuriosity = p.getFloat(KEY_TRIP_CURIOSITY, 0.58f).toDouble(),
+            releaseCuriosity = p.getFloat(KEY_RELEASE_CURIOSITY, 0.44f).toDouble(),
+            tripAnxiety = p.getFloat(KEY_TRIP_ANXIETY, 0.60f).toDouble(),
+            releaseAnxiety = p.getFloat(KEY_RELEASE_ANXIETY, 0.42f).toDouble(),
+            tripSocial = p.getFloat(KEY_TRIP_SOCIAL, 0.55f).toDouble(),
+            releaseSocial = p.getFloat(KEY_RELEASE_SOCIAL, 0.38f).toDouble(),
+            tripUnfinished = p.getFloat(KEY_TRIP_UNFINISHED, 0.25f).toDouble(),
+            releaseUnfinished = p.getFloat(KEY_RELEASE_UNFINISHED, 0.20f).toDouble(),
         )
         cache = loaded
         return loaded
@@ -431,6 +468,14 @@ object PotokPrefs {
             .putFloat(KEY_TAU_SOCIAL, cfg.tauSocial.toFloat())
             .putFloat(KEY_TAU_UNFINISHED, cfg.tauUnfinished.toFloat())
             .putFloat(KEY_TAU_FATIGUE, cfg.tauFatigue.toFloat())
+            .putFloat(KEY_TRIP_CURIOSITY, cfg.tripCuriosity.toFloat())
+            .putFloat(KEY_RELEASE_CURIOSITY, cfg.releaseCuriosity.toFloat())
+            .putFloat(KEY_TRIP_ANXIETY, cfg.tripAnxiety.toFloat())
+            .putFloat(KEY_RELEASE_ANXIETY, cfg.releaseAnxiety.toFloat())
+            .putFloat(KEY_TRIP_SOCIAL, cfg.tripSocial.toFloat())
+            .putFloat(KEY_RELEASE_SOCIAL, cfg.releaseSocial.toFloat())
+            .putFloat(KEY_TRIP_UNFINISHED, cfg.tripUnfinished.toFloat())
+            .putFloat(KEY_RELEASE_UNFINISHED, cfg.releaseUnfinished.toFloat())
             .apply()
         cache = null
     }

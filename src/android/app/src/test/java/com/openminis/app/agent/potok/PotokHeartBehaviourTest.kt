@@ -316,4 +316,22 @@ class PotokHeartBehaviourTest {
             drive(PotokHeart.Channel.UNFINISHED) >= trip,
         )
     }
+
+    @Test
+    fun `trip thresholds come from the config, not the code`() {
+        assertEquals(0.58, heart.tripOf(PotokHeart.Channel.CURIOSITY), 1e-6)
+        PotokPrefs.save(RuntimeEnvironment.getApplication(), PotokPrefs.Config().copy(tripSocial = 0.90))
+        assertEquals(0.90, heart.tripOf(PotokHeart.Channel.SOCIAL), 1e-6)
+    }
+
+    @Test
+    fun `tick remembers the last energy and defaults to it`() {
+        heart.tick(nowMs = 1_000_000L)
+        assertEquals(0.5, heart.lastEnergy, 1e-9)
+        heart.tick(nowMs = 1_000_000L + hour, energy = 1.0)
+        assertEquals(1.0, heart.lastEnergy, 1e-9)
+        // следующий тик без аргумента берёт последнюю энергию, а не 0.5
+        heart.tick(nowMs = 1_000_000L + 2 * hour)
+        assertEquals(1.0, heart.lastEnergy, 1e-9)
+    }
 }
