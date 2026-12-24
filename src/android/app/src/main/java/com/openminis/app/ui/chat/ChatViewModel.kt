@@ -13118,6 +13118,12 @@ class ChatViewModel(
                         "[silent] isMarker=true turnLen=${turnText.length} accLen=${accumulatedText.length} " +
                             "blocks=${allToolBlocks.size} toolUse=${allToolBlocks.count { it.kind == "tool_use" }}",
                     )
+                    // [A2-no-reply-block] Текст хода лежит ещё и в блоках kind="text":
+                    // лента рисует block.content, поэтому одного content="" мало —
+                    // NO_REPLY оставался видимым в баббле после тихого хода.
+                    allToolBlocks.removeAll { b ->
+                        b.kind == "text" && com.openminis.app.agent.SilentTurn.isMarker(b.content)
+                    }
                     val priorText = accumulatedText.removeSuffix(turnText)
                     withContext(Dispatchers.Main) {
                         if (priorText.isBlank() && allToolBlocks.none { it.kind == "tool_use" }) {
