@@ -55,7 +55,7 @@ object DreamPass {
     /** Пауза между попытками: 10 минут, чтобы не долбить модель подряд. */
     private const val RETRY_COOLDOWN_MS = 10L * 60_000L
     private const val DEFAULT_TIME = "04:30"
-    private const val DEFAULT_MODEL = "598730c2-d419-4f36-9742-047d1d60fbc1/glm-5.4"
+    private const val DEFAULT_MODEL = "598730c2-d419-4f36-9742-047d1d60fbc1/qwen4-max"
     private const val SOURCE_PREFIX = "dream-"
     private const val MAX_CALL_MS = 60_000L
     private const val MAX_SOURCE_CHARS = 9_000
@@ -414,7 +414,7 @@ object DreamPass {
             provider.streamMessage(
                 messages = listOf(LLMMessage(LLMMessage.Role.USER, prompt)),
                 systemPrompt = SYSTEM_PROMPT,
-                maxTokens = 600,
+                maxTokens = 1600,
                 temperature = null,
                 imageParts = emptyList(),
                 tools = emptyList(),
