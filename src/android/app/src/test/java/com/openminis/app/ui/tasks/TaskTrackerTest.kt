@@ -2,10 +2,12 @@ package com.openminis.app.ui.tasks
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** [E-tasks-ui] читалка трекера задач: разбор tasks.json и сортировка. */
+/** [E-tasks-ui] трекер задач: разбор tasks.json, сортировка и правки как CLI. */
 class TaskTrackerTest {
 
     private val json = """
@@ -64,5 +66,65 @@ class TaskTrackerTest {
         assertEquals("·", TaskTracker.statusMark("backlog"))
         assertEquals("✓", TaskTracker.statusMark("done"))
         assertEquals("✗", TaskTracker.statusMark("dropped"))
+    }
+
+    // ---- правки JSON ---------------------------------------------------------
+
+    @Test
+    fun `add appends a task with the next id and bumps next_id`() {
+        val out = TaskTracker.add(json, "Изолированные чаты", 2, "2026-12-31", listOf("ui", "идея"), "подумать", "2026-12-24")
+        assertNotNull(out)
+        val list = TaskTracker.parse(out)
+        assertEquals(5, list.size)
+        val t5 = list.first { it.id == "t5" }
+        assertEquals("Изолированные чаты", t5.title)
+        assertEquals("backlog", t5.status)
+        assertEquals(2, t5.prio)
+        assertEquals("2026-12-31", t5.due)
+        assertEquals(listOf("ui", "идея"), t5.tags)
+        assertEquals("подумать", t5.note)
+        assertEquals(6, org.json.JSONObject(out!!).getInt("next_id"))
+    }
+
+    @Test
+    fun `add rejects an empty title and keeps the old json`() {
+        assertNull(TaskTracker.add(json, "   ", 1, "", emptyList(), "", "2026-12-24"))
+        assertNull(TaskTracker.add("не json", "x", 1, "", emptyList(), "", "2026-12-24"))
+    }
+
+    @Test
+    fun `setStatus marks done and clears done_at when leaving done`() {
+        val done = TaskTracker.setStatus(json, "t2", "done", "2026-12-24")
+        assertNotNull(done)
+        val t2 = TaskTracker.parse(done).first { it.id == "t2" }
+        assertEquals("done", t2.status)
+        assertEquals("2026-12-24", org.json.JSONObject(done!!).getJSONArray("tasks").getJSONObject(1).getString("done_at"))
+
+        val reopened = TaskTracker.setStatus(done, "t2", "backlog", "2026-12-25")
+        val t2again = org.json.JSONObject(reopened!!).getJSONArray("tasks").getJSONObject(1)
+        assertEquals("backlog", t2again.getString("status"))
+        assertFalse("done_at уходит при reopen", t2again.has("done_at"))
+    }
+
+    @Test
+    fun `setStatus rejects unknown id, unknown status and broken json`() {
+        assertNull(TaskTracker.setStatus(json, "t99", "done", "2026-12-24"))
+        assertNull(TaskTracker.setStatus(json, "t1", "maybe", "2026-12-24"))
+        assertNull(TaskTracker.setStatus("не json", "t1", "done", "2026-12-24"))
+    }
+
+    @Test
+    fun `remove drops only the given task`() {
+        val out = TaskTracker.remove(json, "t2")
+        assertNotNull(out)
+        val ids = TaskTracker.parse(out).map { it.id }
+        assertEquals(listOf("t1", "t3", "t4"), ids)
+        assertNull(TaskTracker.remove(json, "t99"))
+    }
+
+    @Test
+    fun `chat prompt carries id, prio, due and title`() {
+        val t = TaskTracker.parse(json).first { it.id == "t1" }
+        assertEquals("Задача t1 (P1, срок 2026-12-24): Диплом: письмо куратору", TaskTracker.chatPrompt(t))
     }
 }

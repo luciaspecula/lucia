@@ -1706,10 +1706,25 @@ fun AppNavigation(
             )
         }
 
-        // [E-tasks-ui] Задачи Люси — читалка трекера (tasks.json).
+        // [E-tasks-ui] Задачи Люси — трекер (tasks.json).
         composable(Routes.TASKS) {
             com.openminis.app.ui.tasks.TasksScreen(
                 onBack = { navController.safePopBackStack() },
+                onOpenChat = { prompt ->
+                    // «Открыть в чате»: новый черновик + текст в поле ввода
+                    // (тем же путём, что «Переместить в…» — stash → ChatScreen).
+                    val draft = newDraftSessionId()
+                    com.openminis.app.ui.chat.ChatViewModelStore.stashPendingTransfer(
+                        com.openminis.app.ui.chat.ChatViewModelStore.PendingTransfer(
+                            inputText = prompt,
+                            attachments = emptyList(),
+                            targetId = draft,
+                        ),
+                    )
+                    navController.navigate(Routes.chat(draft)) {
+                        popUpTo(Routes.SESSION_LIST) { inclusive = false }
+                    }
+                },
             )
         }
         // [T-android-scheduled-tasks-design] Scheduled tasks list + editor.
