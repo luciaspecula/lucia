@@ -101,8 +101,14 @@ object TaskTracker {
     ): String? {
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return null
+        // Пустого/отсутствующего файла достаточно, чтобы завести трекер:
+        // первая задача создаёт {"version":1,"next_id":…,"tasks":[…]}.
+        val root = if (json.isNullOrBlank()) {
+            JSONObject().put("version", 1).put("next_id", 1).put("tasks", JSONArray())
+        } else {
+            runCatching { JSONObject(json) }.getOrNull() ?: return null
+        }
         return runCatching {
-            val root = JSONObject(json.orEmpty())
             val tasks = root.optJSONArray("tasks") ?: JSONArray()
             val n = maxOf(
                 root.optInt("next_id", 1),

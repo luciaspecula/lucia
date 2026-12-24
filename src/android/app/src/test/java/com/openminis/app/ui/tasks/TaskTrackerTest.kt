@@ -87,9 +87,22 @@ class TaskTrackerTest {
     }
 
     @Test
-    fun `add rejects an empty title and keeps the old json`() {
+    fun `add rejects an empty title and broken json`() {
         assertNull(TaskTracker.add(json, "   ", 1, "", emptyList(), "", "2026-12-24"))
         assertNull(TaskTracker.add("не json", "x", 1, "", emptyList(), "", "2026-12-24"))
+    }
+
+    @Test
+    fun `add starts a fresh tracker when the file is empty or missing`() {
+        for (empty in listOf(null, "")) {
+            val out = TaskTracker.add(empty, "Первая", 1, "", emptyList(), "", "2026-12-24")
+            assertNotNull(out)
+            val list = TaskTracker.parse(out)
+            assertEquals(1, list.size)
+            assertEquals("t1", list[0].id)
+            assertEquals(1, org.json.JSONObject(out!!).getInt("version"))
+            assertEquals(2, org.json.JSONObject(out).getInt("next_id"))
+        }
     }
 
     @Test
