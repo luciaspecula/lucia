@@ -13113,6 +13113,11 @@ class ChatViewModel(
                 // NO_REPLY ВНУТРИ текста не затрагиваются: isMarker — только про
                 // весь текст целиком.
                 if (com.openminis.app.agent.SilentTurn.isMarker(turnText)) {
+                    AppLogger.info(
+                        TAG_STREAM,
+                        "[silent] isMarker=true turnLen=${turnText.length} accLen=${accumulatedText.length} " +
+                            "blocks=${allToolBlocks.size} toolUse=${allToolBlocks.count { it.kind == "tool_use" }}",
+                    )
                     val priorText = accumulatedText.removeSuffix(turnText)
                     withContext(Dispatchers.Main) {
                         if (priorText.isBlank() && allToolBlocks.none { it.kind == "tool_use" }) {
@@ -13124,6 +13129,13 @@ class ChatViewModel(
                         }
                     }
                 } else {
+                    if (turnText.contains("NO_REPLY", ignoreCase = true) || turnText.contains("no_reply", ignoreCase = true)) {
+                        AppLogger.warning(
+                            TAG_STREAM,
+                            "[silent] turnText mentions NO_REPLY but isMarker=false: len=${turnText.length} " +
+                                "tail=${turnText.takeLast(60).replace('\n', ' ')}",
+                        )
+                    }
                     withContext(Dispatchers.Main) {
                         updateAssistantMessage(assistantId, accumulatedText, false, allToolBlocks)
                     }
