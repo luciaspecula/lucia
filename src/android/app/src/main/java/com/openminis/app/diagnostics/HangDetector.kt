@@ -52,6 +52,9 @@ object HangDetector {
     /** Heartbeat cadence — how often the watchdog pings the main thread. */
     private const val HEARTBEAT_INTERVAL_MS = 1_000L
 
+    /** [T-HANG-DIAG] How often the watchdog prints its one-line liveness ping. */
+    private const val TICK_PING_INTERVAL_MS = 5 * 60_000L
+
     /** A hang fires once the main thread has missed a heartbeat for this long. */
     private const val HANG_THRESHOLD_MS = 3_000L
 
@@ -399,6 +402,8 @@ object HangDetector {
         // [T-hang-background-freeze review] When the watchdog last ran, and
         // when it last came back from being suspended (see judgedGapMs).
         var lastTickAt = SystemClock.uptimeMillis()
+        // [T-HANG-DIAG] When the liveness ping last printed (see TICK_PING_INTERVAL_MS).
+        var lastPingAt = SystemClock.uptimeMillis()
         var resumedAt = 0L
         // [T-android-battery-d3b] How long the previous tick asked to sleep.
         var lastSleepMs = ACTIVE_WATCH_SLEEP_MS
@@ -433,10 +438,11 @@ object HangDetector {
                 }
             }
             val since = judgedGapMs(now, lastHeartbeatAt.get(), resumedAt, hangActive)
-            // [T-HANG-DIAG] every 30 ticks (~15s) emit a liveness ping so we
-            // can confirm the watchdog is alive even when nothing hangs.
-            // Volume is intentionally tiny (~4 lines / minute).
-            if (ticks % 30L == 0L) {
+            // [T-HANG-DIAG] one liveness ping every 5 minutes of wall time
+            // (not every 30 ticks): enough to confirm the watchdog is alive
+            // even when nothing hangs, without ~4 lines/min on every device.
+            if (now - lastPingAt >= TICK_PING_INTERVAL_MS) {
+                lastPingAt = now
                 println("[T-HANG-DIAG] HangDetector tick=$ticks sinceHeartbeat=${since}ms")
             }
             if (since < HANG_THRESHOLD_MS) {

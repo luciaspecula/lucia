@@ -375,12 +375,15 @@ object AppLogger {
     fun isDebugMuted(category: String): Boolean = category in mutedDebugCategories
 
     /**
-     * [T-android-log-hotpath] True when a per-event diagnostic has a reader:
-     * a debug build (adb logcat), or Verbose logging on (the only level at
-     * which DEBUG lines reach the log file).
+     * [T-android-log-hotpath] True only when Verbose logging is on — the only
+     * level at which DEBUG lines reach the log file. A debug build alone no
+     * longer opens this gate: the per-event stream diagnostics (SSE delta,
+     * RAW SSE) fired on every chunk and cost a string build + logcat write in
+     * our daily debug APK even with Verbose off. Need them?
+     * Settings → Logging → Detail Level → Verbose.
      */
     val traceEnabled: Boolean
-        get() = com.openminis.app.BuildConfig.DEBUG || (enabled && verbose)
+        get() = enabled && verbose
 
     /**
      * [T-android-log-hotpath] For diagnostics that fire per streamed event /

@@ -1284,7 +1284,7 @@ class OpenAIProvider private constructor(
                     )
                     continue
                 }
-                // [T-android-vm-store-leak] Gated on DEBUG. This dumps the ENTIRE
+                // [T-android-vm-store-leak] Gated on Verbose logging (AppLogger.traceEnabled). This dumps the ENTIRE
                 // raw SSE payload for every event — ~8.5k lines and 1.4 MB in a
                 // 3-hour device log, 20% of the whole file. The `$payload`
                 // interpolation builds that string BEFORE logcat decides whether
@@ -1298,7 +1298,7 @@ class OpenAIProvider private constructor(
                 // shows the heaviest SSE hour had ZERO of the blocking GCs), but
                 // it is real per-token overhead on the hot streaming path and
                 // does not belong in a shipped build.
-                if (com.openminis.app.BuildConfig.DEBUG) {
+                if (com.openminis.app.logging.AppLogger.traceEnabled) {
                     android.util.Log.d("ToolChain[Provider]", "RAW SSE: $payload")
                 }
                 sseEventCount++

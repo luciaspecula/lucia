@@ -60,7 +60,7 @@ object JankDiag {
     private const val STACK_EVERY_MS = 10_000L
     private const val TRANSITION_MS = 1_500L
     private const val WATCH_MS = 50L
-    private const val BACKGROUND_RES_EVERY = 10 // heartbeats: 5 min
+    private const val BACKGROUND_RES_EVERY = 60 // heartbeats: 30 min (was 5 min — one line per 5 min was 65 of ~200 JankDiag lines in a 5 h tail)
 
     private val thread = HandlerThread("JankDiag", Process.THREAD_PRIORITY_BACKGROUND)
     private lateinit var bg: Handler
