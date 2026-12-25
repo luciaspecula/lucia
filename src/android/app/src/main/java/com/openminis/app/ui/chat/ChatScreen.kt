@@ -3973,10 +3973,28 @@ fun ChatScreen(
                 // is fed from, so the reserve and the bar change in the same
                 // frame; a toggle
                 // re-pins through LaunchedEffect(bottomReserve) below.
+                // [T-listen-gutter-vs-capsule] The floating read-replies
+                // capsule rests in the bottom-end corner — the same column the
+                // per-message Listen button lives in (right gutter). With the
+                // base 20dp reserve a long last message put its gutter speaker
+                // right against the round capsule (reported 25.12: two speaker
+                // icons stacked). Keep the capsule's strip clear the same way
+                // the floating tool bar keeps its own: capsule = 12dp bottom
+                // inset + 40dp circle + 8dp breathing room. The capsule lifts
+                // above the tool bar by the same amount the bar's own reserve
+                // grows, so the strip adds up cleanly in both branches.
+                val capsuleEnabled by
+                    com.openminis.app.speech.VoiceOutputState.isEnabled.collectAsState()
+                val capsuleSpeaking by
+                    com.openminis.app.speech.VoiceOutputState.isSpeaking.collectAsState()
+                val capsuleSynthesizing by
+                    com.openminis.app.speech.VoiceOutputState.isSynthesizing.collectAsState()
+                val capsuleOnScreen = capsuleEnabled || capsuleSpeaking || capsuleSynthesizing
+                val capsuleReserve = if (capsuleOnScreen) 60.dp else 0.dp
                 val bottomReserve =
-                    if (hasFloatingTools) {
+                    (if (hasFloatingTools) {
                         FloatingToolBarMetrics.visibleTop(toolPreviewEnabled) + FloatingToolBarMetrics.ROW_GAP
-                    } else 20.dp
+                    } else 20.dp) + capsuleReserve
                 // [T-android-reserve-anchor] The reserve is the reversed list's
                 // bottom contentPadding, which sits BEFORE every item: when it
                 // grows (the floating tool bar appears with a turn's first
