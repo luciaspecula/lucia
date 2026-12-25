@@ -706,7 +706,10 @@ fun ModelGroupDetailScreen(
  */
 private const val CONTEXT_LIMIT_UNLIMITED_SENTINEL: Int = Int.MAX_VALUE
 
-private val CONTEXT_LIMIT_PRESETS = (100_000..1_000_000 step 100_000).toList()
+// 64K is offered below the 100K..1M ladder on purpose: below it the fixed
+// system prompt + tool schemas eat too much of the window to be useful
+// (Denis, 25.12: «64 да, 48 нет, это уже совсем мало»).
+private val CONTEXT_LIMIT_PRESETS = listOf(64_000) + (100_000..1_000_000 step 100_000).toList()
 
 private fun formatPresetLabel(tokens: Int): String =
     if (tokens >= 1_000_000) "${tokens / 1_000_000}M" else "${tokens / 1_000}K"
