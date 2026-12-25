@@ -20131,9 +20131,10 @@ internal object RequestContextBuilder {
     /** Stages 1+2 (was ChatViewModel.effectiveAgentHistory). */
     fun outbound(input: Input, compactionTrace: CompactionTrace? = null, orphanTrace: OrphanTrace? = null): List<LLMMessage> =
         // [T-image-stubs] Этап 3: картинки старше последнего хода пользователя
-        // → текстовая ссылка + описание вместо пикселей (до бюджета 25 МБ:
-        // он режет только то, что осталось). Метр контекста и оценка запроса
-        // теперь видят то же, что реально уйдёт.
+        // → текстовая ссылка + описание вместо пикселей; внутри текущего хода
+        // пиксели остаются только до первого ответа модели (T-image-stubs-once).
+        // До бюджета 25 МБ: он режет только то, что осталось. Метр контекста и
+        // оценка запроса теперь видят то же, что реально уйдёт.
         ImageStubs.apply(
             dropOrphanedToolParts(input.trim(compacted(input.history, input.compaction, input.keepRecentUserTurns, compactionTrace)), input.sessionId, orphanTrace),
             input.imageDescription,

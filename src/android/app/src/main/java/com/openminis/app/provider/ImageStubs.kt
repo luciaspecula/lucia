@@ -14,6 +14,12 @@ import com.openminis.app.data.model.LLMMessage
  * файл + краткое описание (если известно). Захочу пересмотреть — read_image по
  * пути вернёт байты (файл на диске).
  *
+ * [T-image-stubs-once] Денис 25.12: и внутри текущего хода пиксели нужны
+ * только один раз — первый запрос хода. Как только в истории после картинки
+ * появился ответ модели (assistant), следующий запрос несёт уже заглушку с
+ * описанием, а не base64 (в ходу с инструментами LLM-вызовов бывает десятки,
+ * и картинка ехала в каждом).
+ *
  * Чистая логика без ввода-вывода: описание приходит через [describe], хранилище
  * и сеть — снаружи (ImageDescriptions / ChatViewModel).
  */
@@ -64,52 +70,67 @@ object ImageStubs {
         }
 
     /**
-     * Заменяет картинки старше последнего хода пользователя на текстовые
-     * заглушки. Возвращает исходный список, если менять нечего.
+     * Заменяет картинки на текстовые заглушки: старше последнего хода
+     * пользователя — всегда, а внутри текущего хода — как только после
+     * картинки в истории появился assistant-ответ (модель её уже видела).
+     * Возвращает исходный список, если менять нечего.
      */
     fun apply(
         messages: List<LLMMessage>,
         describe: (String?) -> String? = { null },
     ): List<LLMMessage> {
         val from = lastUserTurnIndex(messages)
-        if (from <= 0) return messages
+        if (from < 0) return messages
         var changed = false
         val out = messages.toMutableList()
-        for (i in 0 until from) {
+        // [T-image-stubs-once] Идём с конца: как только встретили assistant-ответ,
+        // всё, что левее него (в текущем ходу), модель уже видела — пиксели
+        // заменяем. Первый запрос хода assistant ещё не имеет, поэтому картинка
+        // уходит пикселями ровно один раз.
+        var assistantAfter = false
+        for (i in messages.lastIndex downTo 0) {
             val m = out[i]
-            if (!hasImages(m)) continue
-            val newParts = ArrayList<AgentContentPart>(m.contentParts.size + 1)
-            var stubbedInContent = false
-            for (p in m.contentParts) {
-                when (p) {
-                    is AgentContentPart.ImageData -> {
-                        newParts.add(AgentContentPart.Text(placeholder(p.linuxPath, describe(p.linuxPath))))
-                        stubbedInContent = true
-                        changed = true
-                    }
-                    is AgentContentPart.ToolResult -> {
-                        val img = p.imageData
-                        if (img != null) {
-                            val stub = placeholder(p.imageLinuxPath, describe(p.imageLinuxPath))
-                            val content = if (p.content.isEmpty()) stub else p.content + "\n" + stub
-                            newParts.add(p.copy(content = content, imageData = null, imageMimeType = null))
-                            stubbedInContent = true
-                            changed = true
-                        } else {
-                            newParts.add(p)
-                        }
-                    }
-                    else -> newParts.add(p)
+            if ((i < from || assistantAfter) && hasImages(m)) {
+                val stubbed = stubImages(m, describe)
+                if (stubbed !== m) {
+                    out[i] = stubbed
+                    changed = true
                 }
             }
-            // Картинки, лежавшие только в imageParts (без ImageData в contentParts).
-            if (m.imageParts.isNotEmpty() && !stubbedInContent) {
-                val first = m.imageParts.first()
-                newParts.add(AgentContentPart.Text(placeholder(first.linuxPath, describe(first.linuxPath))))
-                changed = true
-            }
-            out[i] = m.copy(contentParts = newParts, imageParts = emptyList())
+            if (m.role == LLMMessage.Role.ASSISTANT) assistantAfter = true
         }
         return if (changed) out else messages
+    }
+
+    /** Картинки одного сообщения → текстовые заглушки; без картинок возвращает [m] как есть. */
+    private fun stubImages(m: LLMMessage, describe: (String?) -> String?): LLMMessage {
+        val newParts = ArrayList<AgentContentPart>(m.contentParts.size + 1)
+        var stubbedInContent = false
+        for (p in m.contentParts) {
+            when (p) {
+                is AgentContentPart.ImageData -> {
+                    newParts.add(AgentContentPart.Text(placeholder(p.linuxPath, describe(p.linuxPath))))
+                    stubbedInContent = true
+                }
+                is AgentContentPart.ToolResult -> {
+                    val img = p.imageData
+                    if (img != null) {
+                        val stub = placeholder(p.imageLinuxPath, describe(p.imageLinuxPath))
+                        val content = if (p.content.isEmpty()) stub else p.content + "\n" + stub
+                        newParts.add(p.copy(content = content, imageData = null, imageMimeType = null))
+                        stubbedInContent = true
+                    } else {
+                        newParts.add(p)
+                    }
+                }
+                else -> newParts.add(p)
+            }
+        }
+        // Картинки, лежавшие только в imageParts (без ImageData в contentParts).
+        if (m.imageParts.isNotEmpty() && !stubbedInContent) {
+            val first = m.imageParts.first()
+            newParts.add(AgentContentPart.Text(placeholder(first.linuxPath, describe(first.linuxPath))))
+        }
+        return m.copy(contentParts = newParts, imageParts = emptyList())
     }
 }

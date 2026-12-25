@@ -60,7 +60,10 @@ class CtxInvarianceTest {
         "eah.v2.anchorUnknown" to "07edc9f6a250f4c465ef70d98516d5e94f0baa70b7bd43a485e4915debefc398",
         "eah.v2.blankSummary" to "07edc9f6a250f4c465ef70d98516d5e94f0baa70b7bd43a485e4915debefc398",
         "eah.v2.firstUser" to "3414e73fcb67cfb43085267f27dd363e25220abe2f233268d3164a1342c732e7",
-        "eah.v2.imageOnlyAfterAnchor" to "ab9169538555769120aa73a90f97a957f6df5313b78e49d4dae0b078041a9fcf",
+        // [T-image-stubs-once] Changed on purpose (25.12): the image-only user turn sits
+        // before an assistant call + tool result, so ImageStubs now stubs it — pixels
+        // ride only until the model's first reply. Was ab9169538555769120aa73a90f97a957f6df5313b78e49d4dae0b078041a9fcf.
+        "eah.v2.imageOnlyAfterAnchor" to "c30e74676d150afaed834951f7a440adfd718075257c1dba1692d2744919c917",
         "eah.v2.partlessAfterAnchor" to "adca90b81ba0b8ea8171757a28163d8a36caa3fcc49e8eca30379ea88f71501e",
         "eah.v2.walkBackCap" to "fea466d7304019d8c9049a0e4b671205d2c6c498b5e4dca56bb3aa60d6586bd9",
         "eah.v1.firstKept" to "9c7a36c21882334f76473ec0e0a774b6d4fb8864d6b6ce0294d326008a2d42d2",

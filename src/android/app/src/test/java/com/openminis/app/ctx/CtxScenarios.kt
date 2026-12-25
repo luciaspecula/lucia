@@ -698,8 +698,13 @@ object CtxScenarios {
                     val shas = ALL.map { p -> ph.images(p).map { it.sha256 } }
                     Expect.ok("${ph.name}: identical image bytes on every provider", shas.toSet().size == 1)
                 }
-                Expect.dims(r.live, "2000x1500", "900x2000")
-                Expect.dims(r.restarted!!, "2000x1500")
+                // [T-image-stubs-once] the user's photo is stubbed once the assistant has
+                // answered: the live request carries only the browser screenshot (its tool
+                // result is the tail, so it still rides as pixels this round). After a
+                // restart the photo is stubbed too and the tool image is not persisted (#412).
+                Expect.dims(r.live, "900x2000")
+                Expect.eq("live: the photo is a stub", listOf("/var/minis/attachments/uploads/cam.jpg"), stubPaths(r.live, A))
+                Expect.noImages(r.restarted!!)
             },
             desired = listOf(CtxDesired("image bytes identical across providers", CtxDesired.Kind.HOLDS) { r ->
                 r.phases.all { ph -> ALL.map { p -> ph.images(p).map { it.sha256 } }.toSet().size == 1 }

@@ -12,17 +12,8 @@
             "text": "[attached image: /var/minis/attachments/uploads/cam.jpg]"
           },
           {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)"
           },
           {
             "kind": "text",
@@ -86,17 +77,8 @@
             "text": "[attached image: /var/minis/attachments/uploads/cam.jpg]"
           },
           {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)"
           },
           {
             "kind": "text",
@@ -158,32 +140,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Photo and screenshot"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/cam.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 4032×3024 px, shown here at 2000×1500 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/cam.jpg.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/cam.jpg\" url=\"minis://attachments/uploads/cam.jpg\" size=\"242687\" modified=\"2025-10-09T08:53:20Z\" />\n<\/user-attached-files>"
+            "text": "Photo and screenshot[attached image: /var/minis/attachments/uploads/cam.jpg][image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.\u2026[623 chars sha256:748a2fa447d6]"
           }
         ],
         "role": "user"
@@ -245,32 +202,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Photo and screenshot"
-          },
-          {
-            "kind": "text",
-            "text": "[attached image: /var/minis/attachments/uploads/cam.jpg]"
-          },
-          {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 4032×3024 px, shown here at 2000×1500 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/cam.jpg.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/cam.jpg\" url=\"minis://attachments/uploads/cam.jpg\" size=\"242687\" modified=\"2025-10-09T08:53:20Z\" />\n<\/user-attached-files>"
+            "text": "Photo and screenshot[attached image: /var/minis/attachments/uploads/cam.jpg][image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.\u2026[623 chars sha256:748a2fa447d6]"
           }
         ],
         "role": "user"
@@ -337,17 +269,8 @@
             "text": "Photo and screenshot"
           },
           {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)"
           },
           {
             "kind": "text",
@@ -393,17 +316,8 @@
             "text": "Photo and screenshot"
           },
           {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
+            "kind": "text",
+            "text": "[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)"
           },
           {
             "kind": "text",
@@ -451,28 +365,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Photo and screenshot"
-          },
-          {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 4032×3024 px, shown here at 2000×1500 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/cam.jpg.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/cam.jpg\" url=\"minis://attachments/uploads/cam.jpg\" size=\"242687\" modified=\"2025-10-09T08:53:20Z\" />\n<\/user-attached-files>"
+            "text": "Photo and screenshot[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)[Image downscaled before sending: the \u2026[567 chars sha256:da302d4f4ad5]"
           }
         ],
         "role": "user"
@@ -512,28 +405,7 @@
         "parts": [
           {
             "kind": "text",
-            "text": "Photo and screenshot"
-          },
-          {
-            "image": {
-              "base64Len": 118344,
-              "bytes": 88756,
-              "decodable": true,
-              "h": 1500,
-              "magic": "image/jpeg",
-              "mime": "image/jpeg",
-              "sha256": "a8610119712fc705",
-              "w": 2000
-            },
-            "kind": "image"
-          },
-          {
-            "kind": "text",
-            "text": "[Image downscaled before sending: the original is 4032×3024 px, shown here at 2000×1500 px, so fine detail and small text may be unreadable. The full-size original is saved at /var/minis/attachments/uploads/cam.jpg.]"
-          },
-          {
-            "kind": "text",
-            "text": "<user-attached-files>\n  <file path=\"/var/minis/attachments/uploads/cam.jpg\" url=\"minis://attachments/uploads/cam.jpg\" size=\"242687\" modified=\"2025-10-09T08:53:20Z\" />\n<\/user-attached-files>"
+            "text": "Photo and screenshot[image: /var/minis/attachments/uploads/cam.jpg] (pixels were not re-sent; use read_image /var/minis/attachments/uploads/cam.jpg to view again)[Image downscaled before sending: the \u2026[567 chars sha256:da302d4f4ad5]"
           }
         ],
         "role": "user"

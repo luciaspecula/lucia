@@ -99,6 +99,49 @@ class ImageStubsTest {
     }
 
     @Test
+    fun `within the current turn the image is stubbed after the first assistant reply`() {
+        val cur = user("вот", img("/p/new.jpg"))
+        val toolResult = user("", AgentContentPart.ToolResult("t1", "shell_execute", "ok"))
+        val msgs = listOf(cur, assistant("ответ модели"), toolResult)
+        val out = ImageStubs.apply(msgs) { if (it == "/p/new.jpg") "Скриншот настроек" else null }
+        val parts = out[0].contentParts
+        assertTrue(parts.none { it is AgentContentPart.ImageData })
+        val stub = parts.filterIsInstance<AgentContentPart.Text>().single().text
+        assertTrue(stub.contains("/p/new.jpg") && stub.contains("Скриншот настроек") && stub.contains("read_image"))
+    }
+
+    @Test
+    fun `first request of the turn still carries pixels`() {
+        val cur = user("вот", img("/p/new.jpg"))
+        val reminder = user("<system-reminder>заметка</system-reminder>")
+        val msgs = listOf(cur, reminder)
+        val out = ImageStubs.apply(msgs) { "описание" }
+        assertSame(msgs, out)
+    }
+
+    @Test
+    fun `a screenshot arriving in a tool result rides as pixels once`() {
+        val shot = AgentContentPart.ToolResult(
+            "t2", "browser_use", "screenshot taken",
+            imageData = ByteArray(4), imageMimeType = "image/png", imageLinuxPath = "/p/shot.png",
+        )
+        val cur = user("сними", img("/p/new.jpg"))
+        val toolResult = user("", shot)
+        val msgs = listOf(cur, assistant("снимаю"), toolResult)
+        val out = ImageStubs.apply(msgs) { if (it == "/p/new.jpg") "исходник" else null }
+        assertTrue(out[0].contentParts.none { it is AgentContentPart.ImageData })
+        val tr = out[2].contentParts.single() as AgentContentPart.ToolResult
+        assertTrue("fresh tool screenshot still has pixels", tr.imageData != null)
+    }
+
+    @Test
+    fun `a turn that starts at index 0 is stubbed too once the model answered`() {
+        val msgs = listOf(user("вот", img("/p/a.jpg")), assistant("вижу"))
+        val out = ImageStubs.apply(msgs) { "описание" }
+        assertTrue(out[0].contentParts.none { it is AgentContentPart.ImageData })
+    }
+
+    @Test
     fun `nothing to stub returns the same list instance`() {
         val msgs = listOf(user("привет"), assistant("и тебе"))
         assertSame(msgs, ImageStubs.apply(msgs))
