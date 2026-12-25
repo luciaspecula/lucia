@@ -60,6 +60,15 @@ object UserAskNotifier {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var app: Context
 
+    /**
+     * [t19-session-notifications] Whether the chat a question belongs to has
+     * system notifications switched OFF. Wired by MinisApp to the DB-backed
+     * [com.openminis.app.data.repository.ChatRepository.isSessionNotificationsMuted];
+     * defaults to "not muted" so an unwired notifier behaves as before.
+     */
+    @Volatile
+    var sessionMuted: suspend (String) -> Boolean = { false }
+
     /** Tags posted per request, so a resolved or foregrounded ask clears exactly those. */
     private val posted = HashMap<String, Int>()
 
@@ -77,7 +86,7 @@ object UserAskNotifier {
         }
     }
 
-    private fun sync(asks: Map<String, PendingAsk>, appInForeground: Boolean) {
+    private suspend fun sync(asks: Map<String, PendingAsk>, appInForeground: Boolean) {
         // Resolved or forgotten: its notification goes.
         for (rid in posted.keys.toList()) {
             val a = asks[rid]
@@ -91,6 +100,17 @@ object UserAskNotifier {
         val enabled = UserAskSettings.notifyInBackground(app)
         val now = System.currentTimeMillis()
         for (a in asks.values) {
+            // [t19-session-notifications] A chat with system notifications OFF
+            // posts nothing for its questions either: drop any entry already
+            // in the shade, record the open question as notified (so a later
+            // trip to the background does not re-alert) and move on.
+            if (sessionMuted(a.sessionId)) {
+                cancelAll(a.requestId)
+                UserAskNotificationPlan.notifiedIndex(a)?.let { i ->
+                    if (i != a.notifiedIndex) UserAskCenter.markNotified(a.requestId, i)
+                }
+                continue
+            }
             val i = UserAskNotificationPlan.indexToPost(a, appInForeground = false, enabled = enabled, nowMs = now) ?: continue
             post(a, sound = UserAskNotificationPlan.alertsWithSound(a))
             // Marked even when nothing could be posted (permission off), so the

@@ -119,6 +119,23 @@ class ChatRepository(internal val dao: ChatDao) {
         dao.updateSessionCategory(id, category, System.currentTimeMillis())
     }
 
+    /**
+     * [t19-session-notifications] Flip a chat's system-notifications switch.
+     * Does not touch `updated_at` (the list's sort key) — see ChatDao.
+     * @return the new muted state (true = notifications OFF), or null if the
+     *   session does not exist.
+     */
+    suspend fun toggleSessionNotificationsMuted(id: String): Boolean? {
+        val current = dao.getSession(id) ?: return null
+        val nowMuted = current.notificationsMuted == 0
+        dao.updateNotificationsMuted(id, if (nowMuted) 1 else 0)
+        return nowMuted
+    }
+
+    /** [t19-session-notifications] True when this chat's system notifications are OFF. */
+    suspend fun isSessionNotificationsMuted(id: String): Boolean =
+        dao.getSession(id)?.notificationsMuted == 1
+
     suspend fun updateSessionModel(sessionId: String, modelId: String) {
         dao.updateSessionModel(sessionId, modelId)
     }

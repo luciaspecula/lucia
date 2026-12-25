@@ -603,6 +603,9 @@
     <string name="sessionlist_mark_unread">Отметить как непрочитанное</string>
     <string name="sessionlist_pin">Закрепить</string>
     <string name="sessionlist_unpin">Открепить</string>
+    <string name="sessionlist_notifications_disable">Отключить уведомления</string>
+    <string name="sessionlist_notifications_enable">Включить уведомления</string>
+    <string name="sessionlist_notifications_muted_badge">Уведомления отключены</string>
     <string name="sessionlist_export">Экспорт</string>
     <string name="sessionlist_export_json">JSON</string>
     <string name="sessionlist_export_plain">Обычный текст</string>

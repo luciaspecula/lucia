@@ -102,6 +102,17 @@ class BackgroundTaskNotifier(
                     )
                     return@launch
                 }
+                // [t19-session-notifications] The user switched this chat's
+                // system notifications OFF — post nothing for it. In-app
+                // unread dots are not affected (they are not posted from here).
+                if (session?.notificationsMuted == 1) {
+                    AppLogger.info(
+                        TAG,
+                        "skipping completion notification for muted session " +
+                            sessionId.take(8),
+                    )
+                    return@launch
+                }
                 val rawTitle = session?.title?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.notif_task_completed_default_title)
                 // [T-bgnotif-outcome] A run that did not finish is not "completed".

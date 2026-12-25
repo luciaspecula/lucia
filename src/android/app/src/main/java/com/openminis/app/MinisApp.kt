@@ -1015,6 +1015,10 @@ class MinisApp : Application(), ImageLoaderFactory {
         // [T-android-user-ask-notify] A user_ask question asked while the app is
         // away is posted as a notification, answerable from it (iOS parity).
         com.openminis.app.notification.UserAskNotifier.install(this)
+        // [t19-session-notifications] A question asked in a muted chat posts nothing.
+        com.openminis.app.notification.UserAskNotifier.sessionMuted = { sessionId ->
+            chatRepository.isSessionNotificationsMuted(sessionId)
+        }
 
         // Track foreground state via ActivityLifecycleCallbacks. Counting
         // started/stopped balances out around configuration changes (the

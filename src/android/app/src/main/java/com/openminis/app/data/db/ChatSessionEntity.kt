@@ -81,6 +81,14 @@ data class ChatSessionEntity(
     /** The parent's `delegate_task` tool_use id that spawned this child, or
      *  null for a child created by `minis-scheduled --target child-of-current`. */
     @ColumnInfo(name = "parent_tool_use_id") val parentToolUseId: String? = null,
+    /**
+     * [t19-session-notifications] Per-chat switch for system notifications
+     * (0 = notifications ON — the default for every existing and new chat,
+     * 1 = OFF). When OFF the chat posts no completion / user_ask notification;
+     * in-app unread dots and badges are unaffected. See
+     * docs/specs/session-notifications.md.
+     */
+    @ColumnInfo(name = "notifications_muted") val notificationsMuted: Int = 0,
 ) {
     val isChild: Boolean get() = parentSessionId != null
 }

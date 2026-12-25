@@ -916,6 +916,13 @@ class SessionListViewModel(
         }
     }
 
+    /** [t19-session-notifications] Переключатель системных уведомлений у чата. */
+    fun toggleSessionNotifications(id: String) {
+        viewModelScope.launch {
+            chatRepository.toggleSessionNotificationsMuted(id)
+        }
+    }
+
     fun updateTitleAndCategory(id: String, title: String, category: String?) {
         viewModelScope.launch {
             chatRepository.updateSessionTitleAndCategory(id, title, category)

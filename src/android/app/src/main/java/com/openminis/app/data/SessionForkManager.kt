@@ -87,6 +87,11 @@ class SessionForkManager(
         source.thinkingOverride?.let { override ->
             chatRepository.dao.updateThinkingOverride(new.id, override)
         }
+        // [t19-session-notifications] Carry over the per-chat notification
+        // switch: the copy of a muted chat stays muted, like memoryEnabled.
+        if (source.notificationsMuted == 1) {
+            chatRepository.dao.updateNotificationsMuted(new.id, 1)
+        }
         // [T-session-duplicate-compact-marker-android] Track old→new message id
         // and old→new sort_order so copied compact markers (which reference DB
         // message ids + legacy sort_orders) can be remapped onto the freshly

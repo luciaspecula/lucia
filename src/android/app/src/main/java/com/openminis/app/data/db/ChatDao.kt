@@ -437,6 +437,12 @@ interface ChatDao {
     @Query("UPDATE sessions SET memory_enabled = :enabled, updated_at = :updatedAt WHERE id = :id")
     suspend fun updateMemoryEnabled(id: String, enabled: Int, updatedAt: Long = System.currentTimeMillis())
 
+    // Session: notifications_muted [t19-session-notifications]. Deliberately
+    // does NOT touch updated_at — toggling a notification switch must not
+    // reorder the chat list (it sorts by updated_at DESC).
+    @Query("UPDATE sessions SET notifications_muted = :muted WHERE id = :id")
+    suspend fun updateNotificationsMuted(id: String, muted: Int)
+
     // Session: thinking_override (T239) — null clears the explicit choice and
     // falls back to the current model/group default; non-null is a
     // ThinkingLevel.name string ("OFF"/"LOW"/"MEDIUM"/"HIGH"/"XHIGH").

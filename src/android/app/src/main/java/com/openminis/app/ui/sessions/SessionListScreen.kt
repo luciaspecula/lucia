@@ -74,6 +74,8 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.MarkChatUnread
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Brush
@@ -1325,6 +1327,7 @@ fun SessionListScreen(
                                     onToggleSelect = { viewModel.toggleSelect(it) },
                                     onEnterSelect = { viewModel.enterSelection(it) },
                                     onPinToggle = { viewModel.togglePin(it) },
+                                    onNotificationsToggle = { viewModel.toggleSessionNotifications(it) },
                                     onMarkUnread = {
                                         SessionUnreadStore.markUnread(it)
                                     },
@@ -2383,6 +2386,8 @@ private fun SessionItemContent(
     // which only flips set membership while ALREADY selecting).
     onEnterSelect: (String) -> Unit,
     onPinToggle: (String) -> Unit,
+    /** [t19-session-notifications] Переключатель системных уведомлений у чата. */
+    onNotificationsToggle: (String) -> Unit,
     // [T-android-mark-unread] «Отметить как непрочитанное»: ставит точку
     // непрочитанного на строке, не открывая чат.
     onMarkUnread: (String) -> Unit,
@@ -2431,6 +2436,7 @@ private fun SessionItemContent(
             searchSnippet = searchSnippet,
             rowBackground = rowBackground,
             isFolderMember = isFolderMember,
+            onNotificationsToggle = {},
             leadingIcon = {
                 Icon(
                     imageVector = if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
@@ -2534,6 +2540,28 @@ private fun SessionItemContent(
                     leadingIcon = {
                         Icon(
                             if (isPinned) Icons.Default.Close else Icons.Default.PushPin,
+                            contentDescription = null,
+                        )
+                    },
+                )
+                // [t19-session-notifications] Уведомления по чату: вкл/выкл.
+                val isMuted = session.notificationsMuted == 1
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isMuted) R.string.sessionlist_notifications_enable
+                                else R.string.sessionlist_notifications_disable,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        showContextMenu = false
+                        onNotificationsToggle(session.id)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            if (isMuted) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
                             contentDescription = null,
                         )
                     },
@@ -3287,6 +3315,8 @@ private fun SessionRow(
      */
     isFolderMember: Boolean = false,
     scheduledBadge: (@Composable () -> Unit)? = null,
+    /** [t19-session-notifications] Flip this chat's system-notifications switch. */
+    onNotificationsToggle: (String) -> Unit = {},
 ) {
     val style = remember(session.category) { categoryStyle(session.category) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -3503,6 +3533,17 @@ private fun SessionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+
+        // [t19-session-notifications] Bell-off mark for a muted chat, so the
+        // state is visible without opening the menu.
+        if (session.notificationsMuted == 1) {
+            Icon(
+                imageVector = Icons.Outlined.NotificationsOff,
+                contentDescription = stringResource(R.string.sessionlist_notifications_muted_badge),
+                tint = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.size(16.dp),
+            )
         }
 
         // [T-sessionlist-scheduled-hint] Amber clock before the timestamp.
@@ -4230,4 +4271,3 @@ private fun exportSession(
         }
     }
 }
-

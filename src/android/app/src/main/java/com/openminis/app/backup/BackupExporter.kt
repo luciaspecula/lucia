@@ -852,6 +852,9 @@ class BackupExporter(
             // Android-only, preserved per §2.2 rule 4.
             put("editCount", JsonPrimitive(s.editCount))
             put("thinkingOverride", s.thinkingOverride?.let(::JsonPrimitive) ?: JsonNull)
+            // [t19-session-notifications] Android-only: per-chat switch for
+            // system notifications (true = OFF, matching notificationsMuted==1).
+            put("notificationsMuted", JsonPrimitive(s.notificationsMuted != 0))
         }
 
         /**

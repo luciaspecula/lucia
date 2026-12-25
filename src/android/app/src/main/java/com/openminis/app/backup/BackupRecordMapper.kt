@@ -73,6 +73,9 @@ internal object BackupRecordMapper {
                 folderId = s.str("folderId"),
                 parentSessionId = s.str("parentSessionId"),
                 parentToolUseId = s.str("parentToolUseId"),
+                // [t19-session-notifications] Android-only field; absent in
+                // older backups and iOS exports → false (notifications ON).
+                notificationsMuted = if (s.bool("notificationsMuted") == true) 1 else 0,
             ),
             isNew = existing == null,
         )
