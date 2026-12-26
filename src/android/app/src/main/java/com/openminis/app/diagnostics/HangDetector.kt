@@ -426,6 +426,9 @@ object HangDetector {
             // observeProcessLifecycle for the ordering this relies on.
             val bg = backgrounded
             val now = SystemClock.uptimeMillis()
+            // [T-android-mem-diag] раз в минуту — строка памяти в общий лог
+            // (java-heap, RSS, потоки, fd). Тот же watchLoop, что и liveness-пинг.
+            MemDiag.maybeLog(now)
             val tickGap = now - lastTickAt
             lastTickAt = now
             // [T-android-battery-d3b] An idle tick that came back on time is

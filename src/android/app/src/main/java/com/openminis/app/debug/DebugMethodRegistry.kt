@@ -163,6 +163,13 @@ object DebugMethodRegistry {
             example = JSONObject(),
         ),
         MethodSpec(
+            name = "debug.mem",
+            description = "Process memory snapshot: Java heap, RSS, peak RSS, threads, open fds (T-android-mem-diag).",
+            params = emptyList(),
+            returns = "{javaHeapMB, javaHeapMaxMB, rssMB, peakRssMB, vmSizeMB, nativeRawMB, threads, fds, line}",
+            example = JSONObject(),
+        ),
+        MethodSpec(
             name = "debug.screenshot",
             description = "Capture a live screenshot of the foreground Activity as PNG.",
             params = listOf(

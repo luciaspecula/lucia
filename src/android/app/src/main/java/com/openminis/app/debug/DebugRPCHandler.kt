@@ -74,6 +74,8 @@ class DebugRPCHandler(private val context: Context) {
         return when (method) {
             "rpc.discover" -> DebugMethodRegistry.discover()
             "debug.appInfo" -> handleAppInfo()
+            // [T-android-mem-diag] память процесса по запросу: heap, RSS, потоки, fd.
+            "debug.mem" -> handleMem()
             // [T-loadtest-limits] Load-test caps and process sampling (DEV_TOOLS).
             "debug.limits.get" -> LoadTestDebugMethods.limitsGet()
             "debug.limits.set" -> LoadTestDebugMethods.limitsSet(params)
@@ -258,6 +260,21 @@ class DebugRPCHandler(private val context: Context) {
     }
 
     // ── App Info ─────────────────────────────────────────────────────────────
+
+    private fun handleMem(): JSONObject {
+        val m = com.openminis.app.diagnostics.MemDiag.snapshot()
+        return JSONObject().apply {
+            put("javaHeapMB", m.javaHeapMB)
+            put("javaHeapMaxMB", m.javaHeapMaxMB)
+            put("rssMB", m.rssMB)
+            put("peakRssMB", m.peakRssMB)
+            put("vmSizeMB", m.vmSizeMB)
+            put("nativeRawMB", m.nativeRawMB)
+            put("threads", m.threads)
+            put("fds", m.fds)
+            put("line", m.toLogString())
+        }
+    }
 
     private fun handleAppInfo(): JSONObject {
         val filesDir = context.filesDir
