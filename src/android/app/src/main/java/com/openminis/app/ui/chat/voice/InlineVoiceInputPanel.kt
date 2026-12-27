@@ -473,7 +473,11 @@ internal fun InlineVoiceInputPanel(
     fun startCapture() {
         // Route the engine per the resolved choice (mirrors iOS provider resolve
         // on prepare/refresh).
-        val engineId = if (choice.isSystem) "system" else "provider"
+        val engineId = when {
+            !choice.isSystem -> "provider"
+            com.openminis.app.speech.TinyAsrEngine.isReady(panelContext) -> "tinyasr"
+            else -> "system"
+        }
         com.openminis.app.speech.VoicePipelineLog.event("panel.start", "engine" to engineId)
         SpeechRecognitionManager.selectEngine(engineId)
         (SpeechRecognitionManager.availableEngines()
