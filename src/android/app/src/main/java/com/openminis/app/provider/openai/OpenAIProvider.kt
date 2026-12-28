@@ -751,6 +751,20 @@ class OpenAIProvider private constructor(
     private val isMistral: Boolean = basePath.lowercase().contains("mistral.ai")
 
     /**
+     * [T-gigachat-legacy-functions] Sber GigaChat ignores the modern
+     * `tools` / `tool_calls` protocol (it answers plain text with
+     * `tool_calls: null`) and only implements the legacy OpenAI
+     * `functions` / `function_call` one: flat function objects in
+     * `functions`, assistant history with `function_call`, tool results as
+     * role:"function" (content must be valid JSON), and streamed deltas with
+     * `delta.function_call`. Host + model-id gated so no other provider
+     * changes its body.
+     */
+    private val isGigaChat: Boolean =
+        basePath.lowercase().contains("giga.chat") ||
+            model.id.lowercase().startsWith("gigachat")
+
+    /**
      * [T-android-cerebras-reasoning-400] Talking to Cerebras' inference API
      * (OpenMinis#361). Mirrors iOS OpenAIProvider.isCerebras.
      *
@@ -1741,6 +1755,36 @@ class OpenAIProvider private constructor(
                             }
                         }
 
+                        // [T-gigachat-legacy-functions] GigaChat streams the old
+                        // `delta.function_call` (id/name/arguments; arguments
+                        // arrive as a JSON object, not a string) instead of
+                        // `delta.tool_calls`.
+                        if (isGigaChat) {
+                            delta?.optJSONObject("function_call")?.let { fn ->
+                                val acc = toolCallAccumulators.getOrPut(-1) { ToolCallAccumulator() }
+                                fn.safeOptString("id", "").let { if (it.isNotEmpty()) acc.id = it }
+                                fn.safeOptString("name", "").let { if (it.isNotEmpty()) acc.name = it }
+                                when (val rawArgs = fn.opt("arguments")) {
+                                    null -> Unit
+                                    is JSONObject -> {
+                                        acc.args.setLength(0)
+                                        acc.args.append(rawArgs.toString())
+                                    }
+                                    else -> acc.args.append(rawArgs.toString())
+                                }
+                                if (acc.id.isEmpty()) {
+                                    acc.id = "call_gc_" + java.util.UUID.randomUUID().toString().take(8)
+                                }
+                                if (!acc.started && acc.name.isNotEmpty()) {
+                                    acc.started = true
+                                    send(LLMStreamChunk.ToolUseStart(acc.id, acc.name))
+                                }
+                                if (acc.name.isNotEmpty() && acc.args.isNotEmpty()) {
+                                    send(LLMStreamChunk.ToolInputDelta(acc.id, acc.args.toString()))
+                                }
+                            }
+                        }
+
                         // Finish reason
                         choice.safeOptString("finish_reason", "").let {
                             if (it.isNotEmpty()) {
@@ -2406,12 +2450,24 @@ class OpenAIProvider private constructor(
 
         // Tools
         if (tools.isNotEmpty()) {
-            val toolsArray = JSONArray()
-            for (tool in tools) {
-                toolsArray.put(tool.toOpenAIJson())
+            if (isGigaChat) {
+                // [T-gigachat-legacy-functions] Legacy `functions` protocol:
+                // flat {name, description, parameters} entries, no wrappers.
+                val functionsArray = JSONArray()
+                for (tool in tools) {
+                    val openAiTool = tool.toOpenAIJson()
+                    functionsArray.put(openAiTool.optJSONObject("function") ?: openAiTool)
+                }
+                body.put("functions", functionsArray)
+                body.put("function_call", "auto")
+            } else {
+                val toolsArray = JSONArray()
+                for (tool in tools) {
+                    toolsArray.put(tool.toOpenAIJson())
+                }
+                body.put("tools", toolsArray)
+                body.put("tool_choice", "auto")
             }
-            body.put("tools", toolsArray)
-            body.put("tool_choice", "auto")
         }
 
         // [B02] Wire tool ids of this request (wireToolId, at most 40 chars):
@@ -2473,6 +2529,12 @@ class OpenAIProvider private constructor(
         val placeholderAllowed = includeReasoning
 
         val lastUserIndex = messages.indexOfLast { it.role == LLMMessage.Role.USER }
+        // [T-gigachat-legacy-functions] History may hold parallel tool calls
+        // (from another model, or a resumed run). Legacy GigaChat carries one
+        // function_call per assistant message: the first stays on the real
+        // turn, the rest are replayed as synthetic assistant turns right
+        // before their function results.
+        val legacyExtraCalls = ArrayDeque<AgentContentPart.ToolUse>()
         for ((index, msg) in messages.withIndex()) {
             if (msg.contentParts.isNotEmpty()) {
                 // Structured content parts
@@ -2516,18 +2578,32 @@ class OpenAIProvider private constructor(
                             obj.put("content", textParts.joinToString("") { it.text })
                         }
                         if (toolUseParts.isNotEmpty()) {
-                            val toolCallsArr = JSONArray()
-                            for (tu in toolUseParts) {
-                                toolCallsArr.put(JSONObject().apply {
-                                    put("id", wireIds.idFor(tu.id))
-                                    put("type", "function")
-                                    put("function", JSONObject().apply {
-                                        put("name", tu.name)
-                                        put("arguments", tu.input.toString())
-                                    })
+                            if (isGigaChat) {
+                                // [T-gigachat-legacy-functions] One function_call
+                                // per assistant message; the rest are queued and
+                                // replayed just before their results below.
+                                val first = toolUseParts.first()
+                                obj.put("function_call", JSONObject().apply {
+                                    put("name", first.name)
+                                    put("arguments", first.input.toString())
                                 })
+                                for (extra in toolUseParts.drop(1)) {
+                                    legacyExtraCalls.addLast(extra)
+                                }
+                            } else {
+                                val toolCallsArr = JSONArray()
+                                for (tu in toolUseParts) {
+                                    toolCallsArr.put(JSONObject().apply {
+                                        put("id", wireIds.idFor(tu.id))
+                                        put("type", "function")
+                                        put("function", JSONObject().apply {
+                                            put("name", tu.name)
+                                            put("arguments", tu.input.toString())
+                                        })
+                                    })
+                                }
+                                obj.put("tool_calls", toolCallsArr)
                             }
-                            obj.put("tool_calls", toolCallsArr)
                         }
                         messagesArray.put(obj)
                     }
@@ -2567,11 +2643,33 @@ class OpenAIProvider private constructor(
                         // were made in parallel.
                         val imageCarriers = mutableListOf<JSONObject>()
                         for (tr in toolResults) {
+                            if (isGigaChat) {
+                                // [T-gigachat-legacy-functions] Legacy results go
+                                // as role:"function" + name; GigaChat 422s unless
+                                // the content is valid JSON.
+                                while (legacyExtraCalls.isNotEmpty() && legacyExtraCalls.first().id == tr.id) {
+                                    val extra = legacyExtraCalls.removeFirst()
+                                    messagesArray.put(JSONObject().apply {
+                                        put("role", "assistant")
+                                        put("content", "")
+                                        put("function_call", JSONObject().apply {
+                                            put("name", extra.name)
+                                            put("arguments", extra.input.toString())
+                                        })
+                                    })
+                                }
+                                messagesArray.put(JSONObject().apply {
+                                    put("role", "function")
+                                    put("name", tr.name)
+                                    put("content", gigachatFunctionResult(tr.content))
+                                })
+                            } else {
                             messagesArray.put(JSONObject().apply {
                                 put("role", "tool")
                                 put("tool_call_id", wireIds.idFor(tr.id))
                                 put("content", tr.content)
                             })
+                            }
                             // [T-android-toolresult-image-dropped] THE reported bug.
                             // read_image hands its pixels back on the ToolResult
                             // (ChatViewModel sets imageData on the part), but this
@@ -4389,4 +4487,25 @@ private class OkHttpNetTraceListener : EventListener() {
             "[${callTag(call)}] +${ms()}ms canceled"
         )
     }
+
 }
+
+    /**
+     * [T-gigachat-legacy-functions] GigaChat validates a role:"function"
+     * message's content as JSON (plain text → 422 "invalid function result").
+     * Tool output that already is a JSON value goes as-is; anything else is
+     * JSON-quoted as a string.
+     */
+    private fun gigachatFunctionResult(content: String): String {
+        val t = content.trim()
+        if (t.isNotEmpty()) {
+            try {
+                val tk = org.json.JSONTokener(t)
+                tk.nextValue()
+                if (!tk.more()) return t
+            } catch (_: Exception) {
+                // not JSON — fall through to quoting
+            }
+        }
+        return JSONObject.quote(content)
+    }
