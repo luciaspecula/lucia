@@ -74,8 +74,10 @@ object JankDiag {
     @Volatile private var overlayLabel: String? = null
     @Volatile private var streaming = false
     private val resumed = AtomicInteger(0)
-    @Volatile private var msgStartNs = 0L
-    private val msgSeq = AtomicLong(0)
+    // [T-android-jankdiag] Main-thread lag probe: the watchdog posts a ping to
+    // the main handler; how late it runs is how long the main thread was busy.
+    @Volatile private var pingPostedNs = 0L
+    private val pingSeq = AtomicLong(0)
     private val mainBusyNs = AtomicLong(0)
     @Volatile private var longestMsgNs = 0L
     private val streamChunks = AtomicInteger(0)
@@ -112,7 +114,6 @@ object JankDiag {
         app = application
         thread.start()
         bg = Handler(thread.looper)
-        installLooperMonitor()
         application.registerActivityLifecycleCallbacks(lifecycle)
         bg.post {
             banner()
@@ -215,47 +216,58 @@ object JankDiag {
         bg.post { pendingCancel = start to end }
     }
 
-    // ── main-thread message monitor ─────────────────────────────────────────
+    // ── main-thread lag monitor ─────────────────────────────────────────────
 
     /**
-     * Looper message timing through the looper's Printer: two string checks and a
-     * few stores per message. A message over [STALL_MS] is handed to the
-     * background thread; the watchdog samples the stack while it is still running.
+     * [T-android-jankdiag] Main-thread lag from a ping, not from a looper Printer.
+     *
+     * The old monitor called Looper.setMessageLogging: from then on the Looper
+     * itself built two log lines for every message (">>>> Dispatching to …",
+     * "<<<<< Finished to …") — a StringBuilder and a String per line, on the
+     * main thread, for every message ever dispatched. On 25.12 18:01:48 a 5.3 s
+     * mainStall was sampled inside exactly that string building
+     * (String.fillBytes <- StringBuilder.append <- Looper.loopOnce
+     * <- ActivityThread.main): the diagnostic was allocating on the thread it
+     * measured. Now nothing is installed on the looper. The watchdog posts a
+     * 50 ms ping to the main handler; how late it runs is the lag. Same signal
+     * (stall duration, sampled stack, busy total), no per-message allocation.
      */
-    private fun installLooperMonitor() {
-        Looper.getMainLooper().setMessageLogging { line ->
-            if (line.startsWith(">>>>>")) {
-                msgSeq.incrementAndGet()
-                msgStartNs = System.nanoTime()
-            } else if (line.startsWith("<<<<<")) {
-                val start = msgStartNs
-                msgStartNs = 0L
-                if (start != 0L) {
-                    val d = System.nanoTime() - start
-                    mainBusyNs.addAndGet(d)
-                    if (d > longestMsgNs) longestMsgNs = d
-                    if (d > STALL_MS * 1_000_000) {
-                        val seq = msgSeq.get()
-                        val label = screen
-                        val s = streaming
-                        bg.post { reportStall(seq, d, label, s) }
-                    }
-                }
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** Runs on the main thread: only stores timestamps and counters. */
+    private val ping = object : Runnable {
+        override fun run() {
+            val posted = pingPostedNs
+            pingPostedNs = 0L
+            if (posted == 0L) return
+            val lag = System.nanoTime() - posted
+            mainBusyNs.addAndGet(lag)
+            if (lag > longestMsgNs) longestMsgNs = lag
+            if (lag > STALL_MS * 1_000_000) {
+                val seq = pingSeq.get()
+                val label = screen
+                val s = streaming
+                bg.post { reportStall(seq, lag, label, s) }
             }
         }
     }
 
     private val watchdog = object : Runnable {
         override fun run() {
-            val start = msgStartNs
             val now = System.nanoTime()
-            val seq = msgSeq.get()
-            if (start != 0L && now - start > STALL_MS * 1_000_000 && seq != sampledSeq &&
+            val posted = pingPostedNs
+            if (posted == 0L) {
+                // No ping in flight: send one. It clears pingPostedNs as soon
+                // as the main handler gets to it.
+                pingSeq.incrementAndGet()
+                pingPostedNs = now
+                mainHandler.post(ping)
+            } else if (now - posted > STALL_MS * 1_000_000 && pingSeq.get() != sampledSeq &&
                 now - lastStackAtNs > STACK_EVERY_MS * 1_000_000
             ) {
-                sampledSeq = seq
+                sampledSeq = pingSeq.get()
                 lastStackAtNs = now
-                sampledStacks[seq] = jankStackLine(Looper.getMainLooper().thread.stackTrace)
+                sampledStacks[sampledSeq] = jankStackLine(Looper.getMainLooper().thread.stackTrace)
             }
             bg.postDelayed(this, if (resumed.get() > 0) WATCH_MS else WATCH_MS * 20)
         }

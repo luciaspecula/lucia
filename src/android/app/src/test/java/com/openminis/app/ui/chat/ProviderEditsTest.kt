@@ -16,6 +16,10 @@ class ProviderEditsTest {
         label = id,
         providerType = ProviderType.openAI,
         credentialType = ProviderCredential.apiKey,
+        // createdAt defaults to System.currentTimeMillis(), so two inst("a")
+        // calls straddling a millisecond boundary stop being equal and the
+        // test flakes under load. Pin it.
+        createdAt = 0L,
         useResponsesAPI = responses,
     )
 

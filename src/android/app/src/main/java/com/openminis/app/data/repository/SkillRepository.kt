@@ -281,6 +281,7 @@ class SkillRepository(private val context: Context) {
     fun delete(id: String) {
         db.execSQL("DELETE FROM skills WHERE id=?", arrayOf(id))
         db.execSQL("DELETE FROM session_skill_overrides WHERE skill_id=?", arrayOf(id))
+        invalidateSessionOverrides()
         val dir = File(skillsDir, id)
         dir.deleteRecursively()
         mutateSkills { list -> list.filter { it.id != id } }
@@ -296,14 +297,32 @@ class SkillRepository(private val context: Context) {
 
     // -- Session Overrides --
 
-    fun isEnabledForSession(skillId: String, sessionId: String): Boolean {
+    // [T-android-jankdiag] Session overrides cached in memory. The chat screen
+    // calls isEnabledForSession for every skill during composition; each call
+    // prepared + ran a SQLite query on the main thread (220 ms stall on 25.12:
+    // rawQuery <- isEnabledForSession <- filteredSlashCommands <- ChatScreen).
+    // Every write to session_skill_overrides drops the whole cache.
+    private val sessionOverridesCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, Boolean>>()
+
+    private fun invalidateSessionOverrides() {
+        sessionOverridesCache.clear()
+    }
+
+    private fun sessionOverrides(sessionId: String): Map<String, Boolean> {
+        sessionOverridesCache[sessionId]?.let { return it }
+        val map = HashMap<String, Boolean>()
         val cursor = db.rawQuery(
-            "SELECT is_enabled FROM session_skill_overrides WHERE session_id=? AND skill_id=?",
-            arrayOf(sessionId, skillId)
+            "SELECT skill_id, is_enabled FROM session_skill_overrides WHERE session_id=?",
+            arrayOf(sessionId)
         )
-        val override = if (cursor.moveToFirst()) cursor.getInt(0) == 1 else null
+        while (cursor.moveToNext()) map[cursor.getString(0)] = cursor.getInt(1) == 1
         cursor.close()
-        if (override != null) return override
+        sessionOverridesCache[sessionId] = map
+        return map
+    }
+
+    fun isEnabledForSession(skillId: String, sessionId: String): Boolean {
+        sessionOverrides(sessionId)[skillId]?.let { return it }
         return _skills.value.find { it.id == skillId }?.isEnabled ?: false
     }
 
@@ -322,14 +341,10 @@ class SkillRepository(private val context: Context) {
      */
     fun promptFragmentSignature(sessionId: String): String {
         val overrides = StringBuilder()
-        val cursor = db.rawQuery(
-            "SELECT skill_id, is_enabled FROM session_skill_overrides WHERE session_id=? ORDER BY skill_id",
-            arrayOf(sessionId)
-        )
-        while (cursor.moveToNext()) {
-            overrides.append(cursor.getString(0)).append('=').append(cursor.getInt(1)).append(',')
+        val map = sessionOverrides(sessionId)
+        for (id in map.keys.sorted()) {
+            overrides.append(id).append('=').append(if (map[id] == true) 1 else 0).append(',')
         }
-        cursor.close()
         val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
         return "${_skills.value.hashCode()}|$overrides|$day"
     }
@@ -339,10 +354,12 @@ class SkillRepository(private val context: Context) {
             "INSERT OR REPLACE INTO session_skill_overrides (session_id, skill_id, is_enabled) VALUES (?, ?, ?)",
             arrayOf<Any>(sessionId, skillId, if (enabled) 1 else 0)
         )
+        invalidateSessionOverrides()
     }
 
     fun clearSessionOverrides(sessionId: String) {
         db.execSQL("DELETE FROM session_skill_overrides WHERE session_id=?", arrayOf(sessionId))
+        invalidateSessionOverrides()
     }
 
     /**
@@ -361,6 +378,7 @@ class SkillRepository(private val context: Context) {
             "UPDATE OR REPLACE session_skill_overrides SET session_id=? WHERE session_id=?",
             arrayOf<Any>(toReal, fromDraft),
         )
+        invalidateSessionOverrides()
     }
 
     // -- Prompt Fragment --
@@ -1439,6 +1457,7 @@ class SkillRepository(private val context: Context) {
             if (importSource != ImportSource.BUNDLED && id !in onDisk && pruneAllowed) {
                 db.execSQL("DELETE FROM skills WHERE id=?", arrayOf(id))
                 db.execSQL("DELETE FROM session_skill_overrides WHERE skill_id=?", arrayOf(id))
+                invalidateSessionOverrides()
                 Log.i(TAG, "Pruned orphan skill row (no SKILL.md on disk): $id")
                 continue
             }

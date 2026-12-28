@@ -16644,6 +16644,28 @@ class ChatViewModel(
     /** Per-send memo of [buildSystemPrompt]; null = rebuild. */
     @Volatile private var sendSystemPrompt: String? = null
 
+    /**
+     * [T-android-jankdiag] Warm the prompt head cache off the main thread.
+     *
+     * On a cold start the first send builds the whole head right on the main
+     * thread: 171 ms at 18:02:29 on 25.12, stack sendMessage ->
+     * systemPromptForSend -> buildSystemPrompt -> loadRecentDailyMemoryFragment
+     * -> String.contains. The head is keyed by an input signature, so a
+     * warm-up from a prefetcher is always safe: any input that changes before
+     * the real send just makes the next call rebuild.
+     */
+    fun prewarmSystemPrompt() {
+        if (promptHeadCache != null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                buildSystemPrompt()
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                AppLogger.info(TAG, "[prewarmSystemPrompt] skipped: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+    }
+
     private fun buildSystemPrompt(): String? {
         // Cache-friendly layout: keep `base` byte-stable by stripping out anything
         // that varies per request, then append a "Runtime context" suffix at the

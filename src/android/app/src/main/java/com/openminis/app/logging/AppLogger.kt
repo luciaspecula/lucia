@@ -8,9 +8,6 @@ import java.io.FileWriter
 import java.io.OutputStream
 import java.io.PrintStream
 import java.io.PrintWriter
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Daily-rotating file logger that mirrors iOS LoggingManager.
@@ -25,8 +22,9 @@ object AppLogger {
     // (d83bc894). The previous 14 came from the March parity-scaffolding
     // batch with no recorded rationale — plain historical drift, not intent.
     private const val MAX_AGE_DAYS = 15
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private val timestampFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    // [T-android-jankdiag] Timestamps come from LogStamp now: SimpleDateFormat
+    // went through DecimalFormat/ICU and blocked the main thread for ~2 s
+    // while streaming (25.12, 15:46), on top of the per-line cost.
 
     private const val PREF_NAME = "logging_prefs"
     private const val KEY_ENABLED = "logging_enabled"
@@ -248,7 +246,7 @@ object AppLogger {
             }
         }
         try {
-            appendLine(dateFormat.format(Date()), "[LOGCAT] $rawLine")
+            appendLine(LogStamp.of(System.currentTimeMillis()).date, "[LOGCAT] $rawLine")
         } catch (_: Exception) {
             // Swallow — must not feed back into logcat or we loop forever.
         }
@@ -317,8 +315,8 @@ object AppLogger {
     private fun writeFileLine(channel: String, line: String) {
         if (!enabled) return
         try {
-            val now = Date()
-            appendLine(dateFormat.format(now), "[${timestampFormat.format(now)}] [$channel] $line")
+            val stamp = LogStamp.of(System.currentTimeMillis())
+            appendLine(stamp.date, "[${stamp.time}] [$channel] $line")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to write captured line: ${e.message}")
         }
@@ -429,9 +427,9 @@ object AppLogger {
         // logcat-only call (all DEBUG lines at the default level, and every
         // line with file logging off) paid a Date plus two SimpleDateFormat
         // formats for nothing.
-        val now = Date()
+        val stamp = LogStamp.of(System.currentTimeMillis())
         try {
-            appendLine(dateFormat.format(now), "[${timestampFormat.format(now)}] [$level] [$category] $message")
+            appendLine(stamp.date, "[${stamp.time}] [$level] [$category] $message")
         } catch (e: Exception) {
             Log.w(TAG, "Failed to write log: ${e.message}")
         }

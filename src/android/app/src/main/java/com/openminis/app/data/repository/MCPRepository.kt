@@ -295,6 +295,7 @@ class MCPRepository(private val context: Context) {
 
     fun delete(id: String) {
         db.execSQL("DELETE FROM mcp_session_overrides WHERE mcp_id=?", arrayOf(id))
+        invalidateSessionOverrides()
         _servers.value = _servers.value.filter { it.id != id }
         save()
         Log.i(TAG, "Deleted MCP server: $id")
@@ -314,14 +315,31 @@ class MCPRepository(private val context: Context) {
 
     // -- Session Overrides (mirror SkillRepository) --
 
-    fun isEnabledForSession(mcpId: String, sessionId: String): Boolean {
+    // [T-android-jankdiag] Session overrides cached in memory: the chat screen
+    // calls isEnabledForSession for every server during composition, and each
+    // call prepared + ran a SQLite query on the main thread (220 ms stall on
+    // 25.12, see SkillRepository for the twin cache). Writes drop the cache.
+    private val sessionOverridesCache = java.util.concurrent.ConcurrentHashMap<String, Map<String, Boolean>>()
+
+    private fun invalidateSessionOverrides() {
+        sessionOverridesCache.clear()
+    }
+
+    private fun sessionOverrides(sessionId: String): Map<String, Boolean> {
+        sessionOverridesCache[sessionId]?.let { return it }
+        val map = HashMap<String, Boolean>()
         val cursor = db.rawQuery(
-            "SELECT is_enabled FROM mcp_session_overrides WHERE session_id=? AND mcp_id=?",
-            arrayOf(sessionId, mcpId)
+            "SELECT mcp_id, is_enabled FROM mcp_session_overrides WHERE session_id=?",
+            arrayOf(sessionId)
         )
-        val override = if (cursor.moveToFirst()) cursor.getInt(0) == 1 else null
+        while (cursor.moveToNext()) map[cursor.getString(0)] = cursor.getInt(1) == 1
         cursor.close()
-        if (override != null) return override
+        sessionOverridesCache[sessionId] = map
+        return map
+    }
+
+    fun isEnabledForSession(mcpId: String, sessionId: String): Boolean {
+        sessionOverrides(sessionId)[mcpId]?.let { return it }
         return _servers.value.find { it.id == mcpId }?.enabled ?: false
     }
 
@@ -347,10 +365,12 @@ class MCPRepository(private val context: Context) {
                 arrayOf<Any>(sessionId, mcpId, if (enabled) 1 else 0)
             )
         }
+        invalidateSessionOverrides()
     }
 
     fun clearSessionOverrides(sessionId: String) {
         db.execSQL("DELETE FROM mcp_session_overrides WHERE session_id=?", arrayOf(sessionId))
+        invalidateSessionOverrides()
     }
 
     /**
@@ -367,14 +387,10 @@ class MCPRepository(private val context: Context) {
         val file = serversFile
         val stat = if (file.exists()) "${file.lastModified()}:${file.length()}" else "absent"
         val overrides = StringBuilder()
-        val cursor = db.rawQuery(
-            "SELECT mcp_id, is_enabled FROM mcp_session_overrides WHERE session_id=? ORDER BY mcp_id",
-            arrayOf(sessionId)
-        )
-        while (cursor.moveToNext()) {
-            overrides.append(cursor.getString(0)).append('=').append(cursor.getInt(1)).append(',')
+        val map = sessionOverrides(sessionId)
+        for (id in map.keys.sorted()) {
+            overrides.append(id).append('=').append(if (map[id] == true) 1 else 0).append(',')
         }
-        cursor.close()
         return "$stat|${_servers.value.hashCode()}|$overrides"
     }
 
@@ -393,6 +409,7 @@ class MCPRepository(private val context: Context) {
             "UPDATE OR REPLACE mcp_session_overrides SET session_id=? WHERE session_id=?",
             arrayOf<Any>(toReal, fromDraft),
         )
+        invalidateSessionOverrides()
     }
 
     // -- JSON Import (4 format variants, last-write-wins on name) --

@@ -38,12 +38,19 @@ class JankDiagGuardTest {
         }
     }
 
-    @Test fun `the looper printer only stores timestamps`() {
-        val printer = body("private fun installLooperMonitor()")
-        assertFalse(printer.contains("AppLogger."))
-        assertFalse(printer.contains("stackTrace"))
-        assertFalse(printer.contains("File("))
-        assertTrue("a long message is handed to the background thread", printer.contains("bg.post { reportStall("))
+    @Test fun `the lag probe installs no looper printer and only stores timestamps`() {
+        // 25.12 18:01:48: a 5.3 s mainStall was sampled inside Looper's own
+        // message-logging string building (Looper.loopOnce <- ActivityThread.main):
+        // a Printer makes the Looper build two Strings per message on the very
+        // thread JankDiag measures. The ping-based probe replaces it.
+        assertFalse("no Looper printer: it allocates 2 Strings per message on main",
+            src.contains("setMessageLogging {"))
+        assertFalse(src.contains("installLooperMonitor"))
+        val ping = body("private val ping = object : Runnable")
+        assertFalse(ping.contains("AppLogger."))
+        assertFalse(ping.contains("stackTrace"))
+        assertFalse(ping.contains("File("))
+        assertTrue("a lagging ping is handed to the background thread", ping.contains("bg.post { reportStall("))
     }
 
     @Test fun `frame metrics arrive on the background handler and are never logged per frame`() {

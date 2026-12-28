@@ -846,6 +846,13 @@ fun ChatScreen(
         }
     }
 
+    // [T-android-jankdiag] Build the system-prompt head off the main thread as
+    // soon as the session is on screen, so the first send finds the prompt head
+    // cache warm instead of paying ~171 ms on main (25.12, 18:02:29).
+    androidx.compose.runtime.LaunchedEffect(sessionId) {
+        viewModel.prewarmSystemPrompt()
+    }
+
     // Hang-detector quiet-period reset: if the user lands on a chat session
     // and stays for 10s without the watchdog firing again, the previous
     // hang count was a transient blip and the breaker can release. The call

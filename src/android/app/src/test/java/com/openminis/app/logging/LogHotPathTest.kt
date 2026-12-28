@@ -21,11 +21,13 @@ class LogHotPathTest {
     fun `timestamps are formatted only for a line that is written`() {
         val body = logger.substringAfter("private fun log(level: String, category: String, message: String) {")
             .substringBefore("\n    }\n")
-        val format = body.indexOf("dateFormat.format(now)")
+        val format = body.indexOf("LogStamp.of(")
         assertTrue("formats exist", format > 0)
         assertTrue("after the enabled check", format > body.indexOf("if (!enabled) return"))
         assertTrue("after the verbose check", format > body.indexOf("if (level == \"DEBUG\" && !verbose) return"))
-        assertTrue("the Date is created after the checks too", body.indexOf("val now = Date()") > body.indexOf("if (!enabled) return"))
+        // [T-android-jankdiag] SimpleDateFormat -> DecimalFormat -> ICU cost the
+        // main thread 1.98 s on 25.12 at 15:46; the hot path uses LogStamp now.
+        assertTrue("no SimpleDateFormat formatter left in the hot path", !logger.contains("SimpleDateFormat("))
     }
 
     @Test
