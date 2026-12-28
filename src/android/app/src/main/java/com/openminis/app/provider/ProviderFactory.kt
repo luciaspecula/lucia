@@ -239,6 +239,32 @@ object ProviderFactory {
                     )
                 }
             }
+            ProviderType.gigaChat -> {
+                // [T-gigachat-provider] Sber GigaChat: OpenAI-compatible chat
+                // at api.giga.chat/v1 (or a custom base). The stored API key
+                // is the OAuth Authorization Key, not a bearer token — every
+                // request asks GigaChatOAuthManager for a live access_token
+                // (exchanged client_credentials, cached until ~90 s before
+                // expiry). A null context (no token store) falls back to
+                // sending the key as a bearer, which lets non-Android callers
+                // (tests) still construct the provider.
+                val base = basePath ?: com.openminis.app.auth.GigaChatOAuthManager.API_BASE
+                if (context != null) {
+                    val manager = com.openminis.app.auth.GigaChatOAuthManager(
+                        context, instance.id, apiKey,
+                    )
+                    OpenAIProvider.oauthOpenAICompat(
+                        oauthTokenProvider = {
+                            manager.validAccessToken()
+                                ?: throw com.openminis.app.data.model.LLMError.InvalidApiKey()
+                        },
+                        model = model,
+                        basePath = base,
+                    )
+                } else {
+                    OpenAIProvider(apiKey = apiKey, model = model, basePath = base)
+                }
+            }
             ProviderType.githubCopilot -> {
                 // [T-copilot-provider] Chat is plain OpenAI Chat Completions at
                 // api.githubcopilot.com, so the existing provider carries it —

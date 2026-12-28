@@ -186,6 +186,8 @@ private val providerDisplayOrder = listOf(
     ProviderType.xAI,
     ProviderType.kimiCode,
     ProviderType.openRouter,
+    // [T-gigachat-provider] Sber GigaChat — Authorization Key, not OAuth login.
+    ProviderType.gigaChat,
 )
 
 // [T-copilot-provider] Copilot is appended to `providerDisplayOrder` at the
@@ -204,6 +206,7 @@ private fun providerIcon(type: ProviderType): Pair<ImageVector, Color> = when (t
     ProviderType.xAI -> Icons.Default.FlashOn to Color(0xFFFF7043)           // orange — Grok visual cue
     // [T-kimi-oauth] Indigo — matches iOS's Kimi accent.
     ProviderType.kimiCode -> Icons.Default.Terminal to Color(0xFF5C6BC0)
+    ProviderType.gigaChat -> Icons.Default.Hub to Color(0xFF00A95C)
     // [T-copilot-provider] GitHub purple.
     ProviderType.githubCopilot -> Icons.Default.Terminal to Color(0xFF6E5494)
     // [T-android-provider-type-parity] Types that arrive only from an iOS
@@ -229,6 +232,7 @@ private fun availableCredentials(type: ProviderType): List<ProviderCredential> {
         // [T-kimi-oauth] Primary target is the Coding Plan device-code
         // sign-in; a manual Moonshot API key remains available.
         ProviderType.kimiCode -> listOf(ProviderCredential.oauth, ProviderCredential.apiKey)
+        ProviderType.gigaChat -> listOf(ProviderCredential.apiKey)
         // [T-copilot-provider] OAuth ONLY. There is no user-obtainable API key
         // for the Copilot chat endpoint — offering a key field would invite
         // people to paste a GitHub PAT, which the endpoint rejects.
@@ -285,6 +289,7 @@ private fun ChooseProviderScreen(
                     ProviderType.openRouter -> "OpenRouter"
                     ProviderType.xAI -> "xAI (Grok)"
                     ProviderType.kimiCode -> "Kimi Code"
+                    ProviderType.gigaChat -> "GigaChat"
                     ProviderType.githubCopilot -> "GitHub Copilot"
                     // [T-android-provider-type-parity] Fall back to the enum's
                     // own display name for types this screen doesn't curate.
@@ -301,6 +306,7 @@ private fun ChooseProviderScreen(
                     ProviderType.openRouter -> R.string.add_provider_subtitle_openrouter
                     ProviderType.xAI -> R.string.add_provider_subtitle_xai
                     ProviderType.kimiCode -> R.string.add_provider_subtitle_kimi
+                    ProviderType.gigaChat -> R.string.add_provider_subtitle_gigachat
                     ProviderType.githubCopilot -> R.string.add_provider_subtitle_copilot
                     // [T-android-provider-type-parity] Not offered for
                     // creation; reuse the OpenAI copy for the Responses API and
@@ -406,6 +412,7 @@ private fun apiKeyDescription(type: ProviderType): String = when (type) {
     ProviderType.openRouter -> "Use an API key from your OpenRouter account"
     ProviderType.xAI -> "Use an API key from your xAI Console (api.x.ai)"
     ProviderType.kimiCode -> "Use an API key from your Moonshot account"
+    ProviderType.gigaChat -> "Paste your GigaChat Authorization Key (base64 of client_id:client_secret from developers.sber.ru)"
     // [T-copilot-provider] Never offered (availableCredentials returns OAuth
     // only); present because this helper is total over the enum.
     ProviderType.githubCopilot -> "GitHub Copilot requires signing in with GitHub"
@@ -421,6 +428,7 @@ private fun oauthDescription(type: ProviderType): String = when (type) {
     ProviderType.xAI -> "Sign in with xAI (requires SuperGrok or X Premium+)"
     ProviderType.openRouter -> "Sign in with OpenRouter"
     ProviderType.kimiCode -> "Sign in with your Kimi account (Coding Plan)"
+    ProviderType.gigaChat -> "GigaChat uses an Authorization Key, not sign-in"
     ProviderType.githubCopilot -> "Sign in with GitHub (requires a Copilot subscription)"
     ProviderType.openAIResponses -> "Sign in with OpenAI Codex"
     ProviderType.antigravity,
@@ -551,6 +559,7 @@ private fun ColumnScope.ApiKeyConfigSection(
         ProviderType.openRouter -> "sk-or-..."
         ProviderType.xAI -> "xai-..."
         ProviderType.kimiCode -> "sk-..."
+        ProviderType.gigaChat -> "Authorization Key (base64)..."
         // Unreachable: Copilot offers no API-key credential.
         ProviderType.githubCopilot -> ""
         ProviderType.openAIResponses -> "sk-..."
@@ -733,6 +742,7 @@ private fun ColumnScope.OAuthConfigSection(
         ProviderType.openRouter -> "Sign in with OpenRouter"
         ProviderType.xAI -> "Sign in with xAI"
         ProviderType.kimiCode -> "Sign in with Kimi Code"
+        ProviderType.gigaChat -> "Sign in with GigaChat"
         ProviderType.githubCopilot -> "Sign in with GitHub"
         ProviderType.openAIResponses -> "Sign in with OpenAI"
         ProviderType.antigravity,
@@ -1039,6 +1049,7 @@ private fun ColumnScope.OAuthConfigSection(
             ProviderType.xAI -> "https://api.x.ai/v1"
             // [T-kimi-oauth] /v1 is load-bearing (…/coding/… 404s without it).
             ProviderType.kimiCode -> "https://api.kimi.com/coding/v1"
+            ProviderType.gigaChat -> "https://api.giga.chat/v1"
             // [T-copilot-provider] API root, no /v1 — /chat/completions and
             // /models both hang directly off it.
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE

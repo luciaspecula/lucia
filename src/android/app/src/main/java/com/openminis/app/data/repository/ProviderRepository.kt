@@ -2164,9 +2164,9 @@ class ProviderRepository(private val context: Context) {
             return inst to entry
         }
 
-        voiceInputOverrideEntryId?.let { override ->
-            if (override.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) return systemChoice(override)
-            providerEntry(override)?.let { return VoiceInputChoice(null, it) }
+        voiceInputOverrideEntryId?.let { voiceOverrideId ->
+            if (voiceOverrideId.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) return systemChoice(voiceOverrideId)
+            providerEntry(voiceOverrideId)?.let { return VoiceInputChoice(null, it) }
             // Stale override (entry removed) — fall through to the group.
         }
         val gid = config.voiceInputGroupId
@@ -2219,10 +2219,10 @@ class ProviderRepository(private val context: Context) {
         }
 
         val out = mutableListOf<Pair<ProviderInstance, ModelEntry>>()
-        voiceInputOverrideEntryId?.let { override ->
+        voiceInputOverrideEntryId?.let { voiceOverrideEntryId ->
             // Explicit System override → System engine, no cloud candidates.
-            if (override.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) return emptyList()
-            providerEntry(override)?.let { out.add(it) }
+            if (voiceOverrideEntryId.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) return emptyList()
+            providerEntry(voiceOverrideEntryId)?.let { out.add(it) }
             // Stale override (entry removed) — fall through to the group.
         }
         val gid = config.voiceInputGroupId
@@ -2302,11 +2302,11 @@ class ProviderRepository(private val context: Context) {
             return inst to entry
         }
 
-        voiceOutputOverrideEntryId?.let { override ->
-            if (override.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) {
+        voiceOutputOverrideEntryId?.let { voiceOutId ->
+            if (voiceOutId.startsWith(SystemVoiceIds.BUILTIN_PROVIDER_ID)) {
                 return VoiceOutputChoice(isSystemEngine = true, entry = null)
             }
-            providerEntry(override)?.let { return VoiceOutputChoice(false, it) }
+            providerEntry(voiceOutId)?.let { return VoiceOutputChoice(false, it) }
             // Stale override (entry removed) — fall through to the group.
         }
         val gid = config.voiceOutputGroupId
@@ -2658,6 +2658,21 @@ class ProviderRepository(private val context: Context) {
             }
         }
 
+        // [T-gigachat-provider] GigaChat's stored key is the OAuth
+        // Authorization Key, not a bearer token: exchange it for a
+        // short-lived access_token for this refresh only. Never written
+        // back over the stored Authorization Key.
+        if (instance.providerType == ProviderType.gigaChat && apiKey != null) {
+            val authKey = apiKey!!
+            apiKey = try {
+                com.openminis.app.auth.GigaChatOAuthManager(context, instance.id, authKey)
+                    .validAccessToken() ?: authKey
+            } catch (e: Exception) {
+                android.util.Log.w("ProviderRepo", "GigaChat token exchange failed: ${e.message}")
+                authKey
+            }
+        }
+
         android.util.Log.i("ProviderRepo", "refreshModels: id=${instance.id} type=${instance.providerType} credential=${instance.credentialType} hasKey=${apiKey != null} keyLen=${apiKey?.length ?: 0} baseURL=${instance.effectiveBaseURL}")
 
         // [T-codex-dynamic-discovery GH#319] OpenAI Codex OAuth: three-tier
@@ -2792,6 +2807,16 @@ class ProviderRepository(private val context: Context) {
                         // [T-provider-default-modality-key] Kimi's own models,
                         // not a relay's: same relabel as xAI above.
                         .map { it.copy(provider = "Kimi") }
+                    // [T-gigachat-provider] GigaChat serves an OpenAI-shaped
+                    // /v1/models once the Authorization Key has been exchanged
+                    // for an access_token (done just above, in refreshModelsInner).
+                    ProviderType.gigaChat -> OpenAIModelsApi.fetchModels(
+                        apiKey,
+                        baseURL ?: com.openminis.app.auth.GigaChatOAuthManager.API_BASE,
+                        customUserAgent = instance.customUserAgent,
+                        netTag = netTag,
+                    )
+                        .map { it.copy(provider = "GigaChat") }
                     // [T-copilot-provider] Copilot's own /models, not the
                     // OpenAI-compatible helper: the call needs the short-lived
                     // session token plus the editor-identity headers, and the
@@ -3122,6 +3147,7 @@ class ProviderRepository(private val context: Context) {
             ProviderType.openRouter -> "https://openrouter.ai/api/v1"
             ProviderType.xAI -> "https://api.x.ai/v1"
             ProviderType.kimiCode -> "${com.openminis.app.auth.KimiDeviceFlow.CODING_API_BASE}/v1"
+            ProviderType.gigaChat -> com.openminis.app.auth.GigaChatOAuthManager.API_BASE
             // [T-copilot-provider] No /v1 suffix — Copilot serves
             // /chat/completions and /models straight off the API root.
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
@@ -3209,6 +3235,8 @@ class ProviderRepository(private val context: Context) {
         ProviderType.xAI -> com.openminis.app.auth.XAIOAuthManager(context, instance.id)
         ProviderType.gemini -> com.openminis.app.auth.GeminiOAuthManager(context, instance.id)
         ProviderType.kimiCode -> com.openminis.app.auth.KimiOAuthManager(context, instance.id)
+        ProviderType.gigaChat ->
+            com.openminis.app.auth.GigaChatOAuthManager(context, instance.id, loadApiKey(instance.id) ?: "")
         else -> null
     }
 

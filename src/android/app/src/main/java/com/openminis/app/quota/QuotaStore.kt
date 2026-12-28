@@ -889,6 +889,9 @@ object QuotaStore {
             ProviderType.xAI -> QuotaInstanceDescriptor.ProviderKind.xAI
             ProviderType.kimiCode -> QuotaInstanceDescriptor.ProviderKind.kimiCode
             ProviderType.githubCopilot -> QuotaInstanceDescriptor.ProviderKind.githubCopilot
+            // [T-gigachat-provider] No quota adapter for GigaChat yet — the
+            // descriptor falls into the generic "unknown" quota bucket.
+            ProviderType.gigaChat -> QuotaInstanceDescriptor.ProviderKind.unsupported
             ProviderType.unsupported -> QuotaInstanceDescriptor.ProviderKind.unsupported
         },
         isOAuth = instance.credentialType == ProviderCredential.oauth,
@@ -906,7 +909,7 @@ object QuotaStore {
      */
     fun isOpenCodeChannel(instance: ProviderInstance): Boolean = when (instance.providerType) {
         ProviderType.openAI, ProviderType.openAIResponses, ProviderType.openRouter, ProviderType.xAI,
-        ProviderType.kimiCode, ProviderType.githubCopilot ->
+        ProviderType.kimiCode, ProviderType.githubCopilot, ProviderType.gigaChat ->
             com.openminis.app.provider.OpenCodeSessionHeader.matches(instance.customBaseURL)
         ProviderType.anthropic, ProviderType.gemini, ProviderType.antigravity, ProviderType.unsupported -> false
     }

@@ -526,6 +526,7 @@ fun providerDotColor(providerType: ProviderType?): Color = when (providerType) {
     ProviderType.openRouter -> Color(0xFF00BCD4)
     ProviderType.xAI -> Color(0xFFFF7043)
     ProviderType.kimiCode -> Color(0xFF5C6BC0) // indigo — Kimi accent
+    ProviderType.gigaChat -> Color(0xFF00A95C) // green — GigaChat accent
     ProviderType.githubCopilot -> Color(0xFF6E5494) // purple — GitHub accent
     // [T-android-provider-type-parity] Responses API instances are
     // OpenAI under the hood — same green dot. Undrivable types share

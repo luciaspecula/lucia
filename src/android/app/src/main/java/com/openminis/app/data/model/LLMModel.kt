@@ -233,7 +233,18 @@ data class LLMModel(
 
         val allKimi = listOf(kimiK3, kimiK2)
 
-        val allModels = allAnthropic + allGemini + allOpenAI + allOpenRouter + allXAI + allKimi
+        // [T-gigachat-provider] GigaChat (Sber) built-in fallback catalog —
+        // the live GET /v1/models (called with an exchanged access_token)
+        // replaces it after the first refresh.
+        val gigaChat3Ultra = LLMModel("GigaChat-3-Ultra", "GigaChat 3 Ultra", "GigaChat")
+        val gigaChat2Max = LLMModel("GigaChat-2-Max", "GigaChat 2 Max", "GigaChat")
+        val gigaChat2Pro = LLMModel("GigaChat-2-Pro", "GigaChat 2 Pro", "GigaChat")
+        val gigaChat2 = LLMModel("GigaChat-2", "GigaChat 2", "GigaChat")
+
+        val allGigaChat = listOf(gigaChat3Ultra, gigaChat2Max, gigaChat2Pro, gigaChat2)
+
+        val allModels = allAnthropic + allGemini + allOpenAI + allOpenRouter + allXAI +
+            allKimi + allGigaChat
 
         /**
          * Heuristic display-name formatter for API model ids.

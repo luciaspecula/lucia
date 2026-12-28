@@ -112,6 +112,8 @@ object VoiceProviderFactory {
 
             // [T-kimi-oauth] Kimi Coding Plan serves no voice models.
             ProviderType.kimiCode -> null
+            // [T-gigachat-provider] GigaChat is chat-only here — no TTS/STT.
+            ProviderType.gigaChat -> null
             // [T-copilot-provider] Copilot is chat-only — no TTS/STT endpoints.
             ProviderType.githubCopilot -> null
             // [T-android-provider-type-parity] No voice support for types this

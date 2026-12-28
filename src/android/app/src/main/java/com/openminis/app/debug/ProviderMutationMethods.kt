@@ -212,6 +212,7 @@ internal object ProviderMutationMethods {
             ProviderType.openRouter -> "https://openrouter.ai/api/v1"
             ProviderType.xAI -> "https://api.x.ai/v1"
             ProviderType.kimiCode -> "https://api.kimi.com/coding/v1"
+            ProviderType.gigaChat -> "https://api.giga.chat/v1"
             ProviderType.githubCopilot -> com.openminis.app.auth.CopilotDeviceFlow.API_BASE
             ProviderType.antigravity, ProviderType.unsupported -> ""
         }
@@ -225,6 +226,7 @@ internal object ProviderMutationMethods {
             ProviderType.xAI -> if (baseURL.endsWith("/v1")) "$baseURL/models" else "$baseURL/v1/models"
             // Kimi Coding: OpenAI-compatible /models under /coding/v1.
             ProviderType.kimiCode -> if (baseURL.endsWith("/v1")) "$baseURL/models" else "$baseURL/v1/models"
+            ProviderType.gigaChat -> if (baseURL.endsWith("/v1")) "$baseURL/models" else "$baseURL/v1/models"
             // [T-copilot-provider] /models sits at the API root, no /v1.
             ProviderType.githubCopilot -> "$baseURL/models"
             // No probe endpoint for a type this build cannot drive.
@@ -248,6 +250,18 @@ internal object ProviderMutationMethods {
             ProviderType.xAI -> if (!key.isNullOrEmpty()) builder.header("Authorization", "Bearer $key")
             // Kimi Coding: OpenAI-compat bearer (OAuth access token or key).
             ProviderType.kimiCode -> if (!key.isNullOrEmpty()) builder.header("Authorization", "Bearer $key")
+            // [T-gigachat-provider] The stored key is the Authorization Key,
+            // not a bearer: exchange it; without context fall back to the raw key.
+            ProviderType.gigaChat -> {
+                val token = if (key.isNullOrEmpty()) null else runCatching {
+                    kotlinx.coroutines.runBlocking {
+                        com.openminis.app.auth.GigaChatOAuthManager(
+                            context, instance.id, key,
+                        ).validAccessToken()
+                    }
+                }.getOrNull()
+                if (!token.isNullOrEmpty()) builder.header("Authorization", "Bearer $token")
+            }
             // [T-copilot-provider] The mirrored `apikey_<id>` slot holds the
             // GITHUB account token, which /models does not accept — it wants
             // the short-lived session token. A meaningful probe would have to

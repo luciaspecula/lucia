@@ -23,6 +23,12 @@ enum class ProviderType(val displayName: String) {
     // name-based (ProviderCredential.valueOf), so appending is migration-safe.
     kimiCode("Kimi Code"),
 
+    // [T-gigachat-provider] GigaChat (Sber): OpenAI-compatible chat at
+    // api.giga.chat/v1. The stored api key is the OAuth **Authorization Key**
+    // (base64 of client_id:client_secret), exchanged for a ~30 min
+    // access_token by GigaChatOAuthManager (see ProviderFactory's branch).
+    gigaChat("GigaChat"),
+
     /**
      * [T-copilot-provider] GitHub Copilot via device-flow OAuth. Chat is
      * OpenAI-compatible at api.githubcopilot.com, but auth is two-tier (see
@@ -87,7 +93,7 @@ enum class ProviderType(val displayName: String) {
             // openAIResponses included: it routes through the OpenAI provider
             // with the Responses endpoint forced on.
             anthropic, gemini, openAI, openRouter, xAI, kimiCode, openAIResponses,
-            githubCopilot -> true
+            githubCopilot, gigaChat -> true
             antigravity, unsupported -> false
         }
 
@@ -99,6 +105,7 @@ enum class ProviderType(val displayName: String) {
             openRouter -> LLMModel.allOpenRouter
             xAI -> LLMModel.allXAI
             kimiCode -> LLMModel.allKimi
+            gigaChat -> LLMModel.allGigaChat
             // No built-in catalog for the decode-only types; models restored
             // alongside the instance still appear as custom entries.
             // [T-copilot-provider] Copilot's catalog is fetched live from
