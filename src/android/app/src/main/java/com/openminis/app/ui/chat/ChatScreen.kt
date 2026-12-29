@@ -7973,21 +7973,6 @@ fun ChatScreen(
                             Spacer(modifier = Modifier.weight(1f))
                         }
 
-                        // [T-android-voice-entry-always-available] The voice /
-                        // keyboard toggle is ALWAYS shown. It used to be gated on
-                        // `sttAvailable`, a runtime probe — so when the active
-                        // engine degraded mid-session the button disappeared while
-                        // `isVoiceActive` stayed true, leaving the user inside the
-                        // voice panel with no way back to the keyboard (the toggle
-                        // IS this button). Gating an escape hatch on the health of
-                        // the thing you're escaping from is the bug.
-                        //
-                        // Existence now depends only on a structural fact —
-                        // microphone hardware. "No speech service", "engine
-                        // degraded" and "no ASR provider configured" are all
-                        // RECOVERABLE states, explained inside the panel with a
-                        // link to the relevant settings rather than by silently
-                        // removing the control.
                         // Left: + button (iOS: 34×34 circle, secondary bg)
                         Box {
                             InputCircleButton(
@@ -8071,6 +8056,21 @@ fun ChatScreen(
                         // (справа), чтобы не попадать в них пальцем, когда начинаешь печатать.
                         Spacer(modifier = Modifier.width(8.dp))
 
+                        // [T-android-voice-entry-always-available] The voice /
+                        // keyboard toggle is ALWAYS shown. It used to be gated on
+                        // `sttAvailable`, a runtime probe — so when the active
+                        // engine degraded mid-session the button disappeared while
+                        // `isVoiceActive` stayed true, leaving the user inside the
+                        // voice panel with no way back to the keyboard (the toggle
+                        // IS this button). Gating an escape hatch on the health of
+                        // the thing you're escaping from is the bug.
+                        //
+                        // Existence now depends only on a structural fact —
+                        // microphone hardware. "No speech service", "engine
+                        // degraded" and "no ASR provider configured" are all
+                        // RECOVERABLE states, explained inside the panel with a
+                        // link to the relevant settings rather than by silently
+                        // removing the control.
                         if (com.openminis.app.speech.SpeechRecognitionManager.hasMicrophoneHardware) {
                             MicButton(
                                 isRecording = !com.openminis.app.ui.chat.voice.VoiceModePrefs.isVoiceActive &&
