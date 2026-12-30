@@ -2144,8 +2144,15 @@ class ProviderRepository(private val context: Context) {
         /** null → provider-backed; non-null → System engine (true = prefer offline). */
         val systemPreferOffline: Boolean?,
         val entry: Pair<ProviderInstance, ModelEntry>?,
+        /**
+         * [T-android-tinyasr-entry] Which on-device engine a System-family
+         * choice actually drives: "system" (Android SpeechRecognizer) or
+         * "tinyasr" (bundled TinyASR). Meaningless when [isSystem] is false.
+         */
+        val systemEngine: String = "system",
     ) {
         val isSystem: Boolean get() = entry == null
+        val isTinyAsr: Boolean get() = isSystem && systemEngine == "tinyasr"
     }
 
     fun resolveVoiceInputChoice(): VoiceInputChoice {
@@ -2155,6 +2162,7 @@ class ProviderRepository(private val context: Context) {
         fun systemChoice(memberId: String): VoiceInputChoice = VoiceInputChoice(
             systemPreferOffline = memberId.endsWith("/${SystemVoiceIds.SYSTEM_ASR_OFFLINE}"),
             entry = null,
+            systemEngine = if (memberId.endsWith("/${SystemVoiceIds.SYSTEM_ASR_TINYASR}")) "tinyasr" else "system",
         )
 
         fun providerEntry(memberId: String): Pair<ProviderInstance, ModelEntry>? {

@@ -2001,8 +2001,10 @@
     <string name="voice_system_tts_subtitle">Android built-in text-to-speech</string>
     <string name="voice_system_recognition_online">System Recognition (Online)</string>
     <string name="voice_system_recognition_offline">System Recognition (Offline)</string>
+    <string name="voice_system_recognition_tinyasr">TinyASR (On-device)</string>
     <string name="voice_system_online_subtitle">Android built-in, needs network</string>
     <string name="voice_system_offline_subtitle">Android built-in, works offline</string>
+    <string name="voice_system_tinyasr_subtitle">Bundled model, works offline</string>
     <string name="voice_input_picker_title">Voice Input</string>
     <string name="voice_input_picker_done">Done</string>
     <string name="voice_input_picker_groups">Model Groups</string>

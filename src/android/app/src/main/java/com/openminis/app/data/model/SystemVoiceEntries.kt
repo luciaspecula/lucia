@@ -40,6 +40,24 @@ object SystemVoiceEntries {
         uuid = "${SystemVoiceIds.BUILTIN_PROVIDER_ID}/${SystemVoiceIds.SYSTEM_ASR_OFFLINE}",
     )
 
+    /**
+     * [T-android-tinyasr-entry] TinyASR — bundled on-device engine (offline).
+     * Android-only; distinct from the System sentinels above so the picker can
+     * offer it as its own choice instead of silently swapping it in behind
+     * "System Recognition (Online)".
+     */
+    val asrTiny = ModelEntry(
+        providerInstanceId = SystemVoiceIds.BUILTIN_PROVIDER_ID,
+        baseModel = LLMModel(
+            id = SystemVoiceIds.SYSTEM_ASR_TINYASR,
+            displayName = "TinyASR (On-device)",
+            provider = "system",
+            inputModalities = listOf("audio"),
+        ),
+        isHidden = true,
+        uuid = "${SystemVoiceIds.BUILTIN_PROVIDER_ID}/${SystemVoiceIds.SYSTEM_ASR_TINYASR}",
+    )
+
     /** System TTS — best installed voice per reply language. */
     val tts = ModelEntry(
         providerInstanceId = SystemVoiceIds.BUILTIN_PROVIDER_ID,
@@ -53,7 +71,7 @@ object SystemVoiceEntries {
         uuid = "${SystemVoiceIds.BUILTIN_PROVIDER_ID}/${SystemVoiceIds.SYSTEM_TTS}",
     )
 
-    val all: List<ModelEntry> = listOf(asrOnline, asrOffline, tts)
+    val all: List<ModelEntry> = listOf(asrOnline, asrOffline, asrTiny, tts)
 
     /** Resolve a group member id to a virtual system entry, or null. */
     fun resolve(memberId: String): ModelEntry? = all.find { it.id == memberId }

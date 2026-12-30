@@ -883,5 +883,6 @@ private fun systemEntrySubtitle(entry: ModelEntry): String = when (entry.model.i
     SystemVoiceIds.SYSTEM_TTS -> stringResource(R.string.voice_system_tts_subtitle)
     SystemVoiceIds.SYSTEM_ASR_ONLINE -> stringResource(R.string.voice_system_online_subtitle)
     SystemVoiceIds.SYSTEM_ASR_OFFLINE -> stringResource(R.string.voice_system_offline_subtitle)
+    SystemVoiceIds.SYSTEM_ASR_TINYASR -> stringResource(R.string.voice_system_tinyasr_subtitle)
     else -> ""
 }

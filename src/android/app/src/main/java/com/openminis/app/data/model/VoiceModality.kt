@@ -30,6 +30,12 @@ object SystemVoiceIds {
     const val BUILTIN_PROVIDER_ID = "__builtin_system_speech__"
     const val SYSTEM_ASR_ONLINE = "system-asr-online"
     const val SYSTEM_ASR_OFFLINE = "system-asr-offline"
+    // [T-android-tinyasr-entry] Android-only virtual ASR entry: the bundled
+    // on-device TinyASR engine. Not an iOS sentinel (iOS has no such engine),
+    // so it is never seeded into default groups — it is only reachable as an
+    // explicit picker override and degrades to the System engine if its
+    // models are missing.
+    const val SYSTEM_ASR_TINYASR = "system-asr-tinyasr"
     const val SYSTEM_TTS = "system-tts"
 }
 

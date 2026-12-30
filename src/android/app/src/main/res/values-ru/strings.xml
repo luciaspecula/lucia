@@ -1699,8 +1699,10 @@
     <string name="voice_system_tts_subtitle">Встроенный в Android синтез речи</string>
     <string name="voice_system_recognition_online">Системное распознавание (онлайн)</string>
     <string name="voice_system_recognition_offline">Системное распознавание (офлайн)</string>
+    <string name="voice_system_recognition_tinyasr">TinyASR (на устройстве)</string>
     <string name="voice_system_online_subtitle">Встроено в Android, нужна сеть</string>
     <string name="voice_system_offline_subtitle">Встроено в Android, работает офлайн</string>
+    <string name="voice_system_tinyasr_subtitle">Встроенная модель, работает офлайн</string>
     <string name="voice_input_picker_title">Голосовой ввод</string>
     <string name="voice_input_picker_done">Готово</string>
     <string name="voice_input_picker_groups">Группы моделей</string>

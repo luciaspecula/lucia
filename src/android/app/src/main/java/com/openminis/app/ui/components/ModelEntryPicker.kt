@@ -87,7 +87,11 @@ enum class PickerModalityFilter {
 
     /** System virtual entries that serve this direction, in display order. */
     fun systemEntries(): List<ModelEntry> = when (this) {
-        AUDIO_INPUT -> listOf(SystemVoiceEntries.asrOnline, SystemVoiceEntries.asrOffline)
+        AUDIO_INPUT -> listOf(
+            SystemVoiceEntries.asrOnline,
+            SystemVoiceEntries.asrOffline,
+            SystemVoiceEntries.asrTiny,
+        )
         AUDIO_OUTPUT -> listOf(SystemVoiceEntries.tts)
         IMAGE_INPUT -> emptyList()
     }

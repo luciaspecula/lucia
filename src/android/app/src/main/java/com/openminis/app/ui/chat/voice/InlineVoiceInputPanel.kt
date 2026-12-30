@@ -475,7 +475,11 @@ internal fun InlineVoiceInputPanel(
         // on prepare/refresh).
         val engineId = when {
             !choice.isSystem -> "provider"
-            com.openminis.app.speech.TinyAsrEngine.isReady(panelContext) -> "tinyasr"
+            // [T-android-tinyasr-entry] Explicit choice only: TinyASR runs when
+            // the user picked its row (and the models are on disk). It used to
+            // be substituted silently for ANY system choice, which made the
+            // "Online" label a lie.
+            choice.isTinyAsr && com.openminis.app.speech.TinyAsrEngine.isReady(panelContext) -> "tinyasr"
             else -> "system"
         }
         com.openminis.app.speech.VoicePipelineLog.event("panel.start", "engine" to engineId)
