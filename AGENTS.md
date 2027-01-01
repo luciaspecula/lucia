@@ -53,6 +53,14 @@ APK: `app/build/outputs/apk/github/debug/app-github-debug.apk`.
 8. **После установки APK — живой `verify`** (скилл `verify`): `debug.appInfo` = `build` N,
    нет новых ошибок в `debug.logs.read`, сессия отвечает (`debug.llmRequests`), FGS-уведомление
    на месте. Тесты зелёные ≠ сборка работает.
+9. **Вывод команд — через `rtk`** (эксперимент с 02.01.2027, на неделю; Денис: «применять
+   по умолчанию, через неделю посмотреть, если что откатим»). `rtk` стоит в песочнице
+   (`/usr/local/bin/rtk`) и на Маке (`/opt/homebrew/bin/rtk`). Тяжёлые «посмотреть»-команды
+   гоняем в обёртке: `rtk git diff`, `rtk git log -n N`, `rtk git status`, `rtk ls`,
+   `rtk rg …`, `rtk test`, `rtk err …` — сжимает вывод обычно на 50–90 %.
+   Экономию видно в `rtk gain`. **Не** оборачивать: команды, чей вывод парсится дальше
+   (`| jq`, `| awk`, скрипты, `$(…)`) — только ручные вызовы для чтения. Через неделю
+   сверить `rtk gain` и решить: оставляем или откатываем.
 
 ## Грабли
 - **FGS с типом microphone из фона** (`AgentForegroundService.onStartCommand`): `RECORD_AUDIO`
